@@ -24,7 +24,10 @@ The unique card that forms a Set with two given cards.
 _Avoid_: third card, missing card
 
 **Near miss**:
-A card that matches the completing card on exactly three of the four attributes. Used as a decoy.
+A card that matches a card of a correct answer on exactly three of the four attributes. Used as a decoy. In Pick the Completer that card is the completing card; in Pair Up it is either card of a valid pair.
+
+**Valid pair**:
+In Pair Up, two Spread cards that form a Set with the given card. Any valid pair is a correct answer.
 
 ### Training
 

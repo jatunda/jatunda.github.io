@@ -47,6 +47,8 @@
   }
 
   const sameCard = (x, y) => x.every((v, i) => v === y[i]);
+  const isIn = (x, list) => list.some((y) => sameCard(x, y));
+  const oneOff = (x, y) => x.filter((v, i) => v !== y[i]).length === 1;
 
   const LEVELS = ["easy", "medium", "hard"];
 
@@ -107,7 +109,7 @@
 
   // Cards that differ from `card` on exactly one attribute: its 8 near misses.
   function nearMisses(card) {
-    return ALL_CARDS.filter((x) => x.filter((v, i) => v !== card[i]).length === 1);
+    return ALL_CARDS.filter((x) => oneOff(x, card));
   }
 
   // Returns a Puzzle: { drill, level, given, spread, hasSet }.
@@ -139,7 +141,6 @@
     const given = [pool[0], pool[1]];
     const completing = completingCard(given[0], given[1]);
     const misses = nearMisses(completing);
-    const isIn = (x, list) => list.some((y) => sameCard(x, y));
     const spread = [completing];
     if (level === "hard") {
       const planted = Math.floor(rng() * (MAX_HARD_NEAR_MISSES + 1));
@@ -159,10 +160,7 @@
   // make a Set with the given card) that match one of the pair's cards on
   // exactly 3 of 4 attributes, so they miss a Set by one attribute.
   function pairUpNearMissCount(given, spread) {
-    const pairs = [];
-    for (let i = 0; i < spread.length; i++)
-      for (let j = i + 1; j < spread.length; j++) if (isSet(given, spread[i], spread[j])) pairs.push([i, j]);
-    const oneOff = (x, y) => x.filter((v, i) => v !== y[i]).length === 1;
+    const pairs = [...combinations(spread.length, 2)].filter(([i, j]) => isSet(given, spread[i], spread[j]));
     return spread.filter((x, k) =>
       pairs.some(([i, j]) => k !== i && k !== j && (oneOff(x, spread[i]) || oneOff(x, spread[j])))
     ).length;
@@ -176,25 +174,24 @@
       const pool = shuffle(ALL_CARDS, rng);
       const given = pool[0];
       const spread = [pool[1], completingCard(given, pool[1])];
-      const isIn = (x, list) => list.some((y) => sameCard(x, y));
-      const target = level === "hard" ? Math.floor(rng() * (MAX_HARD_NEAR_MISSES + 1)) : 0;
+      const wanted = level === "hard" ? Math.floor(rng() * (MAX_HARD_NEAR_MISSES + 1)) : 0;
       // Adds x if it is new and brings the near-miss count to `want`.
       const tryAdd = (x, want) => {
         if (isIn(x, spread) || sameCard(x, given)) return;
         if (pairUpNearMissCount(given, [...spread, x]) === want) spread.push(x);
       };
-      if (target > 0) {
+      if (wanted > 0) {
         const candidates = shuffle([...nearMisses(spread[0]), ...nearMisses(spread[1])], rng);
         for (const m of candidates) {
           const count = pairUpNearMissCount(given, spread);
-          if (count === target) break;
+          if (count === wanted) break;
           tryAdd(m, count + 1);
         }
       }
-      const planted = pairUpNearMissCount(given, spread);
+      const reached = pairUpNearMissCount(given, spread);
       for (const x of pool.slice(2)) {
         if (spread.length === size) break;
-        tryAdd(x, planted);
+        tryAdd(x, reached);
       }
       // Rarely the fillers run out; start again from a fresh shuffle.
       if (spread.length === size) return { drill: "pair-up", level, given: [given], spread: shuffle(spread, rng), hasSet: true };

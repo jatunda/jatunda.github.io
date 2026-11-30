@@ -28,6 +28,18 @@ function findTrio(values, wantSet) {
   throw new Error("no such trio");
 }
 
+// Index pairs i < j that make a Set with the given card.
+function findPairs(given, values) {
+  const pairs = [];
+  for (let i = 0; i < values.length; i++)
+    for (let j = i + 1; j < values.length; j++) if (isSet(given, values[i], values[j])) pairs.push([i, j]);
+  return pairs;
+}
+
+// The key shown on the card at Spread position i.
+const cardKey = (i) => "123456789abcdef"[i];
+
+const givenCards = (page) => page.getByRole("group", { name: "Given cards" }).getByRole("img");
 const spreadCards = (page) => page.getByRole("group", { name: "Spread" }).getByRole("button");
 const names = (locator) => locator.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
 const cardNames = (page) => names(spreadCards(page));
@@ -41,4 +53,4 @@ async function readStats(page) {
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
-module.exports = { WORDS, parse, isSet, findTrio, spreadCards, names, cardNames, levelButton, readStats };
+module.exports = { WORDS, parse, isSet, findTrio, findPairs, cardKey, givenCards, spreadCards, names, cardNames, levelButton, readStats };

@@ -1,8 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { WORDS, parse, isSet, spreadCards, names, cardNames, levelButton, readStats } = require("./helpers");
-
-const givenCards = (page) => page.getByRole("group", { name: "Given cards" }).getByRole("img");
+const { WORDS, parse, isSet, givenCards, spreadCards, names, cardNames, levelButton, readStats } = require("./helpers");
 
 // Opens Pick the Completer and reads the Puzzle as the user sees it.
 async function open(page, seed, level = "Medium", size = 6) {
