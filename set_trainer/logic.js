@@ -53,20 +53,28 @@
   const SET_SIZE = 3; // cards in a Set
   const LEVELS = ["easy", "medium", "hard"];
 
-  // The six Drills, in tab order. spreadSizes gives each Level's Spread size
-  // (null for Drills without Levels); levels is derived from it. pickSize is
-  // how many Spread cards make one answer (null for Complete the Card, which
-  // is answered by Values). explains: a wrong answer comes with a reason
-  // (Drills 1-3). ready: the Drill can generate Puzzles yet.
+  // The six Drills, in tab order. Each Drill carries its own data, so the
+  // rest of the code never asks which Drill it is:
+  // - spreadSizes: each Level's Spread size (null for Drills without Levels);
+  //   levels is derived from it.
+  // - answerBy: "cards" (pick Spread cards) or "values" (name each Value of
+  //   the completing card). See ANSWERS.
+  // - pickSize: how many Spread cards make one answer ("cards" Drills).
+  // - explains: a wrong answer comes with a reason (Drills 1-3).
+  // - generate(level, size, rng): returns { given, spread, hasSet }; null
+  //   until the Drill is built. ready (derived): the Drill can generate.
   const DRILLS = [
-    { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, pickSize: null, explains: true, ready: true },
-    { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 10 }, pickSize: 1, explains: true, ready: true },
-    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, pickSize: 2, explains: true, ready: true },
-    { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, pickSize: 3, explains: false, ready: true },
-    { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 9, medium: 12, hard: 15 }, pickSize: 3, explains: false, ready: false },
-    { id: "full-game", name: "Full Game", spreadSizes: null, pickSize: 3, explains: false, ready: false },
+    { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, answerBy: "values", pickSize: null, explains: true, generate: completeTheCard },
+    { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 10 }, answerBy: "cards", pickSize: 1, explains: true, generate: pickTheCompleter },
+    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, answerBy: "cards", pickSize: 2, explains: true, generate: pairUp },
+    { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: false, generate: findASet },
+    { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 9, medium: 12, hard: 15 }, answerBy: "cards", pickSize: 3, explains: false, generate: null },
+    { id: "full-game", name: "Full Game", spreadSizes: null, answerBy: "cards", pickSize: 3, explains: false, generate: null },
   ];
-  for (const d of DRILLS) d.levels = d.spreadSizes ? LEVELS.filter((l) => l in d.spreadSizes) : [];
+  for (const d of DRILLS) {
+    d.levels = d.spreadSizes ? LEVELS.filter((l) => l in d.spreadSizes) : [];
+    d.ready = d.generate !== null;
+  }
 
   const drillById = (id) => DRILLS.find((d) => d.id === id);
 
@@ -113,17 +121,17 @@
     return ALL_CARDS.filter((x) => oneOff(x, card));
   }
 
-  // Returns a Puzzle: { drill, level, given, spread, hasSet }. Complete the
-  // Card has no Levels: any level is accepted and kept on the Puzzle.
+  // Returns a Puzzle: { drill, level, given, spread, hasSet }. A Drill
+  // without Levels accepts any level and keeps it on the Puzzle.
   function generatePuzzle(drill, level, rng) {
     const d = drillById(drill);
-    if (d && d.ready && drill === "complete-the-card") return completeTheCard(level, rng);
-    const size = d && d.ready && d.spreadSizes && d.spreadSizes[level];
-    if (!size) throw new Error(`Unknown Drill/Level: ${drill}/${level}`);
-    if (drill === "pick-the-completer") return pickTheCompleter(level, size, rng);
-    if (drill === "pair-up") return pairUp(level, size, rng);
+    const size = d && d.ready && (d.spreadSizes ? d.spreadSizes[level] : null);
+    if (!d || !d.ready || size === undefined) throw new Error(`Unknown Drill/Level: ${drill}/${level}`);
+    return { drill, level, ...d.generate(level, size, rng) };
+  }
 
-    // Find a Set: plant one Set, fill the rest at random.
+  // Find a Set: plant one Set, fill the rest at random.
+  function findASet(level, size, rng) {
     const pool = shuffle(ALL_CARDS, rng);
     const a = pool[0], b = pool[1];
     const c = completingCard(a, b);
@@ -131,13 +139,13 @@
     for (let i = 2; spread.length < size; i++) {
       if (!sameCard(pool[i], c)) spread.push(pool[i]);
     }
-    return { drill, level, given: [], spread: shuffle(spread, rng), hasSet: true };
+    return { given: [], spread: shuffle(spread, rng), hasSet: true };
   }
 
   // Complete the Card: two given cards and no Spread; you name the Values.
-  function completeTheCard(level, rng) {
+  function completeTheCard(level, size, rng) {
     const pool = shuffle(ALL_CARDS, rng);
-    return { drill: "complete-the-card", level, given: [pool[0], pool[1]], spread: [], hasSet: true };
+    return { given: [pool[0], pool[1]], spread: [], hasSet: true };
   }
 
   // Pick the Completer: two given cards; the Spread holds their completing
@@ -162,7 +170,7 @@
       if (spread.length === size) break;
       if (!isIn(x, misses) && !isIn(x, spread)) spread.push(x);
     }
-    return { drill: "pick-the-completer", level, given, spread: shuffle(spread, rng), hasSet: true };
+    return { given, spread: shuffle(spread, rng), hasSet: true };
   }
 
   // Pair Up near misses: Spread cards outside a valid pair (two cards that
@@ -205,10 +213,10 @@
         if (spread.length === size) break;
         tryAdd(x, reached);
       }
-      if (spread.length === size) return { drill: "pair-up", level, given: [given], spread: shuffle(spread, rng), hasSet: true };
+      if (spread.length === size) return { given: [given], spread: shuffle(spread, rng), hasSet: true };
     }
     const given = shuffle(ALL_CARDS, rng)[0];
-    return { drill: "pair-up", level, given: [given], spread: pairUpFallback(given, size, rng), hasSet: true };
+    return { given: [given], spread: pairUpFallback(given, size, rng), hasSet: true };
   }
 
   // A random Spread of `size` cards (never the given card). If it has no
@@ -246,9 +254,32 @@
     return { attribute, values, answer, rule };
   }
 
-  // Complete the Card is answered one attribute at a time:
-  // answer { attribute: "color", value: 0-2 }. A wrong Value comes with
-  // { reason } (see ruleReason).
+  // How each kind of answer (a Drill's answerBy) is checked and revealed.
+  //
+  // "values": one attribute at a time, answer { attribute: "color",
+  // value: 0-2 }. A wrong Value comes with { reason } (see ruleReason).
+  // Revealed as { card }: the completing card, whose Values check accepts.
+  //
+  // "cards": answer { picks: [spread indices] }. The picks plus the given
+  // cards must make three cards. A wrong trio comes with { reason } (see
+  // failureReason) in a Drill that explains mistakes. Revealed as { picks }
+  // that check accepts, or { picks: [] } when there is none.
+  const ANSWERS = {
+    values: { check: checkValue, reveal: (puzzle) => ({ card: completingCard(puzzle.given[0], puzzle.given[1]) }) },
+    cards: { check: checkPicks, reveal: revealPicks },
+  };
+
+  // Returns { correct }, plus { reason } for a wrong answer where the Drill
+  // explains. See ANSWERS for each answer's shape.
+  function checkAnswer(puzzle, answer) {
+    return ANSWERS[drillById(puzzle.drill).answerBy].check(puzzle, answer);
+  }
+
+  // An answer the player could have given; used by Give up. See ANSWERS.
+  function revealAnswer(puzzle) {
+    return ANSWERS[drillById(puzzle.drill).answerBy].reveal(puzzle);
+  }
+
   function checkValue(puzzle, answer) {
     const i = ATTRIBUTES.indexOf(answer.attribute);
     if (i < 0) return { correct: false };
@@ -257,12 +288,7 @@
     return { correct: false, reason: ruleReason(a, b, i) };
   }
 
-  // answer: { picks: [spread indices] }. The picks plus the given cards must
-  // make three cards. Returns { correct }, plus { reason } (see failureReason)
-  // for a wrong trio in a Drill that explains mistakes. Complete the Card
-  // takes a Value instead (see checkValue).
-  function checkAnswer(puzzle, answer) {
-    if (puzzle.drill === "complete-the-card") return checkValue(puzzle, answer);
+  function checkPicks(puzzle, answer) {
     const picks = answer.picks || [];
     const drill = drillById(puzzle.drill);
     const size = drill.pickSize;
@@ -274,15 +300,10 @@
     return drill.explains ? { correct: false, reason: failureReason(a, b, c) } : { correct: false };
   }
 
-  // An answer the player could have given: { picks: [spread indices] } that
-  // checkAnswer accepts, or { picks: [] } when there is none. Used by Give up.
-  // Complete the Card: { card } (the completing card), whose Values checkAnswer
-  // accepts.
-  function revealAnswer(puzzle) {
-    if (puzzle.drill === "complete-the-card") return { card: completingCard(puzzle.given[0], puzzle.given[1]) };
+  function revealPicks(puzzle) {
     const size = drillById(puzzle.drill).pickSize;
     for (const picks of combinations(puzzle.spread.length, size))
-      if (checkAnswer(puzzle, { picks }).correct) return { picks };
+      if (checkPicks(puzzle, { picks }).correct) return { picks };
     return { picks: [] };
   }
 

@@ -11,16 +11,16 @@
   const WRONG_FLASH_MS = 900;
   const CARD_KEYS = "123456789abcdef"; // key hint for each Spread position
   const STORAGE_KEY = "setTrainer.settings";
-  const HINTS = {
-    "complete-the-card": "Pick each Value of the card that makes a Set with the two given cards, or press its key.",
-    "pick-the-completer": "Tap the card that makes a Set with the two given cards, or press its key.",
-    "pair-up": "Tap two cards that make a Set with the given card, or press their keys.",
-    "find-a-set": "Tap three cards that form a Set, or press the key shown on each card.",
-  };
-  // How Give up introduces the cards it reveals, by Drill.
-  const REVEALED = {
-    "pick-the-completer": "Here is the completing card",
-    "pair-up": "Here is a pair",
+  // Each Drill's words: the hint under its title, and how Give up introduces
+  // the cards it reveals (default "Here is a Set").
+  const TEXT = {
+    "complete-the-card": { hint: "Pick each Value of the card that makes a Set with the two given cards, or press its key." },
+    "pick-the-completer": {
+      hint: "Tap the card that makes a Set with the two given cards, or press its key.",
+      revealed: "Here is the completing card",
+    },
+    "pair-up": { hint: "Tap two cards that make a Set with the given card, or press their keys.", revealed: "Here is a pair" },
+    "find-a-set": { hint: "Tap three cards that form a Set, or press the key shown on each card." },
   };
 
   // Symbol shapes, centred on (0, 0), about 70 wide and 28 tall.
@@ -222,12 +222,6 @@
   }
 
   function renderSpread() {
-    spreadEl.replaceChildren();
-    spreadEl.hidden = state.puzzle.spread.length === 0;
-    // Rows of cards on screen (given row included), so the cards fit a short
-    // screen. At least two, so the given row alone doesn't fill it.
-    const rows = Math.max(2, Math.ceil(state.puzzle.spread.length / 3) + (state.puzzle.given.length ? 1 : 0));
-    panelEl.style.setProperty("--rows", String(rows));
     state.puzzle.spread.forEach((card, i) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -252,12 +246,9 @@
     return Array.from(spreadEl.querySelectorAll(".card"));
   }
 
-  // Complete the Card: one row of three Value buttons per attribute, each
-  // with a key hint beside it.
+  // One row of three Value buttons per attribute, each with a key hint
+  // beside it.
   function renderValues() {
-    valuesEl.replaceChildren();
-    valuesEl.hidden = state.puzzle.drill !== "complete-the-card";
-    if (valuesEl.hidden) return;
     T.ATTRIBUTES.forEach((attribute, r) => {
       const rowEl = document.createElement("div");
       rowEl.className = "value-row";
@@ -292,9 +283,9 @@
     return Array.from(valuesEl.querySelectorAll(".value-row")[r].querySelectorAll(".value"));
   }
 
-  // Complete the Card: grade Value v for attribute row r at once.
+  // Grade Value v for attribute row r at once.
   function pickValue(r, v) {
-    if (state.over || state.rowsRight[r]) return;
+    if (state.over || r >= T.ATTRIBUTES.length || state.rowsRight[r]) return;
     const attribute = T.ATTRIBUTES[r];
     const buttons = valueButtons(r);
     const btn = buttons[v];
@@ -334,10 +325,18 @@
     nextBtn.disabled = true;
     giveUpBtn.disabled = false;
     statusEl.textContent = "";
-    for (const el of [spreadEl, valuesEl]) el.classList.remove("shake");
     renderGiven();
-    renderSpread();
-    renderValues();
+    // Rows of cards on screen (given row included), so the cards fit a short
+    // screen. At least two, so the given row alone doesn't fill it.
+    const rows = Math.max(2, Math.ceil(state.puzzle.spread.length / 3) + (state.puzzle.given.length ? 1 : 0));
+    panelEl.style.setProperty("--rows", String(rows));
+    const current = answerUi();
+    for (const ui of Object.values(ANSWER_UI)) {
+      ui.el.replaceChildren();
+      ui.el.classList.remove("shake");
+      ui.el.hidden = ui !== current;
+    }
+    current.render();
   }
 
   // Ends the Puzzle, solved or given up, and logs it for the stats: from now
@@ -403,28 +402,41 @@
     if (state.over) return;
     clearSelection();
     endPuzzle({ gaveUp: true });
-    if (state.puzzle.drill === "complete-the-card") {
-      // Fill in every row's right Value and draw the card.
-      const { card } = T.revealAnswer(state.puzzle);
-      card.forEach((v, r) => {
-        valueButtons(r).forEach((b, j) => {
-          b.disabled = j !== v;
-          if (j === v && !state.rowsRight[r]) b.classList.add("revealed");
-        });
-      });
-      showCompleting(card);
-      say(`Here is the completing card: ${T.cardName(card)}. Press Next to go on.`);
-      return;
-    }
-    const { picks } = T.revealAnswer(state.puzzle);
+    answerUi().giveUp(T.revealAnswer(state.puzzle));
+  }
+
+  // Give up, "cards" Drills: outline the revealed cards and name them, so the
+  // answer isn't only shown by an outline.
+  function revealPicks({ picks }) {
     const buttons = cardButtons();
     picks.forEach((i) => buttons[i].classList.add("revealed"));
-    // Name the revealed cards so the answer isn't only shown by an outline.
     const names = picks.map((i) => T.cardName(state.puzzle.spread[i])).join(", ");
+    const intro = (TEXT[settings.drill] || {}).revealed || "Here is a Set";
     statusEl.textContent = picks.length
-      ? `${REVEALED[settings.drill] || "Here is a Set"}: ${names}. Press Next to go on.`
+      ? `${intro}: ${names}. Press Next to go on.`
       : "There is no Set here. Press Next to go on.";
   }
+
+  // Give up, "values" Drills: fill in every row's right Value and draw the card.
+  function revealValues({ card }) {
+    card.forEach((v, r) => {
+      valueButtons(r).forEach((b, j) => {
+        b.disabled = j !== v;
+        if (j === v && !state.rowsRight[r]) b.classList.add("revealed");
+      });
+    });
+    showCompleting(card);
+    say(`Here is the completing card: ${T.cardName(card)}. Press Next to go on.`);
+  }
+
+  // The page side of each kind of answer (a Drill's answerBy): where it is
+  // shown, how it is drawn, what a key at position pos does, and how Give up
+  // shows the revealed answer.
+  const ANSWER_UI = {
+    cards: { el: spreadEl, render: renderSpread, key: toggle, giveUp: revealPicks },
+    values: { el: valuesEl, render: renderValues, key: (pos) => pickValue(Math.floor(pos / 3), pos % 3), giveUp: revealValues },
+  };
+  const answerUi = () => ANSWER_UI[T.drillById(settings.drill).answerBy];
 
   function next() {
     if (state.over) newPuzzle();
@@ -469,7 +481,7 @@
     }
     panelEl.setAttribute("aria-labelledby", "tab-" + drill.id);
     titleEl.textContent = drill.name;
-    hintEl.textContent = HINTS[drill.id] || "";
+    hintEl.textContent = (TEXT[drill.id] || {}).hint || "";
     levelsEl.hidden = drill.levels.length === 0;
     for (const btn of levelsEl.querySelectorAll("button")) {
       btn.setAttribute("aria-pressed", String(btn.dataset.level === settings.level));
@@ -501,10 +513,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const pos = CARD_KEYS.indexOf(e.key.toLowerCase());
-    if (e.key.length === 1 && pos >= 0) {
-      if (settings.drill !== "complete-the-card") toggle(pos);
-      else if (pos < T.ATTRIBUTES.length * 3) pickValue(Math.floor(pos / 3), pos % 3);
-    }
+    if (e.key.length === 1 && pos >= 0) answerUi().key(pos);
     else if (e.key === "n" || e.key === "N" || e.key === "Enter") {
       if (e.key === "Enter" && document.activeElement && document.activeElement.tagName === "BUTTON") return;
       next();

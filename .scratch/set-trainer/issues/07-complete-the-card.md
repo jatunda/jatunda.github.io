@@ -27,9 +27,15 @@ Review follow-ups:
 - The "?" slot count comes from the logic module's `SET_SIZE`, so the page doesn't hard-code a Set's size.
 - Left as is:
   - The page tracks which rows are right and calls the Puzzle solved when all four are. This is per-Puzzle UI progress; each Value is still graded by `checkAnswer`.
-  - `revealAnswer` returns `{ card }` here and `{ picks }` for the other Drills, so `giveUp` branches on the Drill.
-  - Drill-specific `if`s now total seven across the two modules (logic: generate/check/reveal; page: values, Give up, keys, hint). Moving `generate`/`check`/`reveal` onto each `DRILLS` entry would remove them. That is worth doing before Set or No Set and Full Game add more.
+  - `revealAnswer` returns `{ card }` here and `{ picks }` for the other Drills.
   - `ruleReason` builds the rule's wording in the logic module, because the wording is the rule. `failureReason` returns data that the page words.
   - A Value already picked wrong stays enabled, and picking it again counts as another wrong pick.
   - Number Values are named "1"/"2"/"3", read within the "number" group.
   - `say()` (repeat-safe live region) is only used by this Drill so far.
+
+Drill dispatch refactor (follow-up, at the user's request): the seven Drill-specific `if`s are gone.
+
+- Each `DRILLS` entry carries `generate(level, size, rng)` and `answerBy` (`"cards"` or `"values"`). `ready` is derived from `generate`, and `generatePuzzle` adds `drill` and `level` to the result.
+- `checkAnswer` and `revealAnswer` dispatch through `ANSWERS[answerBy]`, which holds `{ check, reveal }`.
+- The page dispatches through `ANSWER_UI[answerBy]`: `{ el, render, key, giveUp }`. Hints and Give up wording are one `TEXT` map keyed by Drill.
+- A new Drill adds one `DRILLS` entry (plus a `TEXT` entry), and a new answer kind (the No Set call) adds one `ANSWERS` and one `ANSWER_UI` entry.

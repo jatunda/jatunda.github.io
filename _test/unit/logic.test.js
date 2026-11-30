@@ -149,6 +149,14 @@ test("DRILLS: only Drills that can generate Puzzles are ready", () => {
   );
 });
 
+test("DRILLS: each is answered by cards (with a pick size) or by Values", () => {
+  assert.deepEqual(
+    T.DRILLS.map((d) => d.answerBy),
+    ["values", "cards", "cards", "cards", "cards", "cards"]
+  );
+  for (const d of T.DRILLS) assert.equal(d.pickSize === null, d.answerBy === "values", d.id);
+});
+
 test("pick size: a Find a Set pick is three cards", () => {
   assert.equal(T.drillById("find-a-set").pickSize, 3);
   assert.equal(T.drillById("pair-up").pickSize, 2);
