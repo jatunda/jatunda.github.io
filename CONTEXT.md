@@ -46,3 +46,23 @@ _Avoid_: board, table, x cards
 
 **No Set call**:
 Your claim that the current Spread contains no Set.
+
+### Drills
+
+**Complete the Card**:
+The Drill where you name each attribute value of the completing card for two given cards.
+
+**Pick the Completer**:
+The Drill where you choose the completing card for two given cards from a Spread.
+
+**Pair Up**:
+The Drill where you pick two cards from a Spread that form a Set with one given card.
+
+**Find a Set**:
+The Drill where you find a Set in a Spread that is guaranteed to contain one.
+
+**Set or No Set**:
+The Drill where the Spread may or may not contain a Set, and you either find one or make a No Set call.
+
+**Full Game**:
+The Drill that plays out a whole game from a shuffled 81-card deck: find Sets, call No Set, until the deck runs out.
