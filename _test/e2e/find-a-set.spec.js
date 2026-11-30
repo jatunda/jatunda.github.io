@@ -32,7 +32,8 @@ test("a wrong pick flashes red and the Puzzle stays up", async ({ page }) => {
   for (const i of trio) await cards.nth(i).click();
 
   for (const i of trio) await expect(cards.nth(i)).toHaveClass(/wrong/);
-  await expect(page.getByRole("status")).toContainText("Not a Set");
+  // Find a Set gives no explanation, only "Not a Set".
+  await expect(page.getByRole("status")).toHaveText("Not a Set. Try again.");
   // Selection clears for a retry; the same Spread is still shown.
   for (const i of trio) await expect(cards.nth(i)).toHaveAttribute("aria-pressed", "false");
   expect((await readSpread(page)).names).toEqual(names);

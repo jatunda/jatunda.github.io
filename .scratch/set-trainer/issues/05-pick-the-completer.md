@@ -26,3 +26,12 @@ Ticket 04 review follow-ups:
 - Page tests still assert internal CSS classes (`correct`, `wrong`, `revealed`, `shake`) in `_test/e2e/find-a-set.spec.js` and `_test/e2e/wrong-answer.spec.js`. Stats added no visible text or ARIA state for these. If this Drill adds some (e.g. a visible "wrong" reason), switch those assertions to it.
 - `spreadCards` and `cardNames` now live in `_test/e2e/helpers.js`; `find-a-set.spec.js` still defines its own copies.
 - Stats: a Puzzle left by switching Drill or Level isn't logged; a solve after a wrong pick leaves the streak at 0. Both follow the spec as written.
+
+## Comments
+
+Review follow-ups (left for later):
+
+- `failureReason` returns Values as display strings ("1", "red"), so the logic module makes a presentation choice. This is fine while the page is the only caller.
+- Drill-specific code is still in `generatePuzzle` (an `if` on the Drill id) and in the page's `HINTS`/`REVEALED` maps. As more Drills are added, consider making a generator a field on each `DRILLS` entry.
+- Design choice: Hard always plants exactly 2 near misses. Easy and Medium never have any. The spec says "up to two". If Hard feels too predictable, pick 0–2 at random.
+- Older page tests still use `.revealed`, `correct` and `wrong` classes to find cards. Give up now names the revealed cards in the status, and the tests check that text.

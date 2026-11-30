@@ -1,13 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio, spreadCards, cardNames } = require("./helpers");
-
-// The stats panel as { label: value }, read from its visible text.
-async function readStats(page) {
-  const panel = page.getByRole("region", { name: "Stats" });
-  const terms = await panel.getByRole("term").allInnerTexts();
-  const values = await panel.getByRole("definition").allInnerTexts();
-  return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
-}
+const { parse, findTrio, spreadCards, cardNames, readStats } = require("./helpers");
 
 async function pick(page, wantSet) {
   await expect(spreadCards(page)).toHaveCount(9);

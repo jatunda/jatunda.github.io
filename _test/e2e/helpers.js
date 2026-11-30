@@ -29,6 +29,16 @@ function findTrio(values, wantSet) {
 }
 
 const spreadCards = (page) => page.getByRole("group", { name: "Spread" }).getByRole("button");
-const cardNames = (page) => spreadCards(page).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+const names = (locator) => locator.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+const cardNames = (page) => names(spreadCards(page));
+const levelButton = (page, name) => page.getByRole("group", { name: "Level" }).getByRole("button", { name });
 
-module.exports = { parse, isSet, findTrio, spreadCards, cardNames };
+// The stats panel as { label: value }, read from its visible text.
+async function readStats(page) {
+  const panel = page.getByRole("region", { name: "Stats" });
+  const terms = await panel.getByRole("term").allInnerTexts();
+  const values = await panel.getByRole("definition").allInnerTexts();
+  return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
+}
+
+module.exports = { WORDS, parse, isSet, findTrio, spreadCards, names, cardNames, levelButton, readStats };

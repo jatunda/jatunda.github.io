@@ -15,9 +15,9 @@
     "pick-the-completer": "Tap the card that makes a Set with the two given cards, or press its key.",
     "find-a-set": "Tap three cards that form a Set, or press the key shown on each card.",
   };
-  // What Give up shows, by how many cards it reveals.
+  // How Give up introduces the cards it reveals, by Drill.
   const REVEALED = {
-    "pick-the-completer": "Here is the completing card. Press Next to go on.",
+    "pick-the-completer": "Here is the completing card",
   };
 
   // Symbol shapes, centred on (0, 0), about 70 wide and 28 tall.
@@ -304,8 +304,10 @@
     const { picks } = T.revealAnswer(state.puzzle);
     const buttons = cardButtons();
     picks.forEach((i) => buttons[i].classList.add("revealed"));
+    // Name the revealed cards so the answer isn't only shown by an outline.
+    const names = picks.map((i) => T.cardName(state.puzzle.spread[i])).join(", ");
     statusEl.textContent = picks.length
-      ? REVEALED[settings.drill] || "Here is a Set. Press Next to go on."
+      ? `${REVEALED[settings.drill] || "Here is a Set"}: ${names}. Press Next to go on.`
       : "There is no Set here. Press Next to go on.";
   }
 

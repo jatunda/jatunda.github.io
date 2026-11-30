@@ -1,9 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 
-const { spreadCards, cardNames } = require("./helpers");
-
-const levelButton = (page, name) => page.getByRole("group", { name: "Level" }).getByRole("button", { name });
+const { spreadCards, cardNames, levelButton } = require("./helpers");
 
 test("six Drill tabs in order; Pick the Completer and Find a Set are playable", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=d1");

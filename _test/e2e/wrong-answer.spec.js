@@ -74,7 +74,9 @@ test("Give up reveals a valid Set, then Next moves on", async ({ page }) => {
   await expect(revealed).toHaveCount(3);
   const values = (await revealed.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).map(parse);
   expect(isSet(...values)).toBe(true);
-  await expect(page.getByRole("status")).toContainText("Here is a Set");
+  // The status names the revealed cards, so the answer isn't only an outline.
+  for (const name of await revealed.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))))
+    await expect(page.getByRole("status")).toContainText(name);
   await expect(page.getByRole("button", { name: "Give up" })).toBeDisabled();
   await expect(spread(page).locator('[aria-pressed="true"]')).toHaveCount(0);
 
