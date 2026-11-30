@@ -114,6 +114,17 @@
     return { correct: isSet(a, b, c) };
   }
 
+  // An answer the player could have given: { picks: [spread indices] } of the
+  // first Set in the Spread, or { picks: [] } when it holds none. Used by Give up.
+  function revealAnswer(puzzle) {
+    const s = puzzle.spread;
+    for (let i = 0; i < s.length; i++)
+      for (let j = i + 1; j < s.length; j++)
+        for (let k = j + 1; k < s.length; k++)
+          if (isSet(s[i], s[j], s[k])) return { picks: [i, j, k] };
+    return { picks: [] };
+  }
+
   const VALUES = {
     number: [1, 2, 3],
     shape: ["diamond", "oval", "squiggle"],
@@ -131,6 +142,6 @@
   return {
     ALL_CARDS, VALUES, isSet, completingCard, cardName,
     LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings,
-    createRng, generatePuzzle, checkAnswer,
+    createRng, generatePuzzle, checkAnswer, revealAnswer,
   };
 });

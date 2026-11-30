@@ -39,6 +39,7 @@
   const spreadEl = document.getElementById("spread");
   const statusEl = document.getElementById("status");
   const nextBtn = document.getElementById("next");
+  const giveUpBtn = document.getElementById("give-up");
 
   // Browser storage can be blocked; the page then runs on defaults.
   function loadSettings() {
@@ -62,10 +63,46 @@
   const state = {
     puzzle: null,
     selected: [],
-    solved: false,
+    solved: false, // solved or given up: waiting for Next
     flashingWrong: false,
     advanceTimer: null,
+    wrongTimer: null,
   };
+
+  // A short, low two-tone buzz made with Web Audio (no audio file).
+  let audio = null;
+  function buzz() {
+    if (settings.muted) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      audio = audio || new Ctx();
+      if (audio.state === "suspended") audio.resume();
+      const t = audio.currentTime;
+      const gain = audio.createGain();
+      gain.gain.setValueAtTime(0.15, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+      gain.connect(audio.destination);
+      for (const freq of [110, 116]) {
+        const osc = audio.createOscillator();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(freq, t);
+        osc.connect(gain);
+        osc.start(t);
+        osc.stop(t + 0.3);
+      }
+    } catch (e) {
+      // no sound available; the visual feedback still shows
+    }
+  }
+
+  // Restart the shake on the card area only.
+  function shake() {
+    spreadEl.classList.remove("shake");
+    void spreadEl.offsetWidth; // reflow so the animation replays
+    spreadEl.classList.add("shake");
+  }
+  spreadEl.addEventListener("animationend", () => spreadEl.classList.remove("shake"));
 
   function svgEl(tag, attrs) {
     const node = document.createElementNS(SVG_NS, tag);
@@ -135,13 +172,34 @@
 
   function newPuzzle() {
     clearTimeout(state.advanceTimer);
+    clearTimeout(state.wrongTimer);
     state.puzzle = T.generatePuzzle(settings.drill, settings.level, rng);
     state.selected = [];
     state.solved = false;
     state.flashingWrong = false;
     nextBtn.disabled = true;
+    giveUpBtn.disabled = false;
     statusEl.textContent = "";
+    spreadEl.classList.remove("shake");
     renderSpread();
+  }
+
+  // Ends the Puzzle: from now on only Next (or auto-advance) moves on.
+  function finish() {
+    state.solved = true;
+    nextBtn.disabled = false;
+    giveUpBtn.disabled = true;
+  }
+
+  // Drop the current selection and any red flash.
+  function clearSelection() {
+    clearTimeout(state.wrongTimer);
+    state.selected = [];
+    state.flashingWrong = false;
+    for (const b of cardButtons()) {
+      b.classList.remove("wrong");
+      b.setAttribute("aria-pressed", "false");
+    }
   }
 
   function toggle(i) {
@@ -156,26 +214,30 @@
   function check() {
     const buttons = state.selected.map((i) => cardButtons()[i]);
     if (T.checkAnswer(state.puzzle, { picks: state.selected }).correct) {
-      state.solved = true;
+      finish();
       buttons.forEach((b) => b.classList.add("correct"));
       statusEl.textContent = "Set!";
-      nextBtn.disabled = false;
       state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
     } else {
       state.flashingWrong = true;
-      const puzzle = state.puzzle;
       buttons.forEach((b) => b.classList.add("wrong"));
       statusEl.textContent = "Not a Set. Try again.";
-      setTimeout(() => {
-        if (state.puzzle !== puzzle) return; // a Drill or Level switch replaced it
-        buttons.forEach((b) => {
-          b.classList.remove("wrong");
-          b.setAttribute("aria-pressed", "false");
-        });
-        state.selected = [];
-        state.flashingWrong = false;
-      }, WRONG_FLASH_MS);
+      buzz();
+      shake();
+      state.wrongTimer = setTimeout(clearSelection, WRONG_FLASH_MS);
     }
+  }
+
+  function giveUp() {
+    if (state.solved) return;
+    clearSelection();
+    finish();
+    const { picks } = T.revealAnswer(state.puzzle);
+    const buttons = cardButtons();
+    picks.forEach((i) => buttons[i].classList.add("revealed"));
+    statusEl.textContent = picks.length
+      ? "Here is a Set. Press Next to go on."
+      : "There is no Set here. Press Next to go on.";
   }
 
   function next() {
@@ -251,6 +313,7 @@
   });
 
   nextBtn.addEventListener("click", next);
+  giveUpBtn.addEventListener("click", giveUp);
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const pos = CARD_KEYS.indexOf(e.key.toLowerCase());

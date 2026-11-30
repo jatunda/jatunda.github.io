@@ -6,9 +6,9 @@
 
 **Status:** ready-for-agent
 
-- [ ] A wrong pick plays a short buzzer (no audio file) unless muted.
-- [ ] A mute toggle is available.
-- [ ] Only the card area shakes; the selection flashes red and then clears; the same Puzzle stays up.
-- [ ] Give up highlights a valid Set and then lets you move on with Next.
-- [ ] Correct, wrong and give-up messages go to a screen-reader live region.
-- [ ] Playwright: a wrong pick keeps the same Puzzle and clears the selection; Give up reveals a valid Set; axe scan passes.
+- [x] A wrong pick plays a short buzzer (no audio file) unless muted.
+- [x] A mute toggle is available.
+- [x] Only the card area shakes; the selection flashes red and then clears; the same Puzzle stays up.
+- [x] Give up highlights a valid Set and then lets you move on with Next.
+- [x] Correct, wrong and give-up messages go to a screen-reader live region.
+- [x] Playwright: a wrong pick keeps the same Puzzle and clears the selection; Give up reveals a valid Set; axe scan passes.

@@ -1,0 +1,143 @@
+const { test, expect } = require("@playwright/test");
+const AxeBuilder = require("@axe-core/playwright").default;
+
+// Read card names back into Values ("2 red striped ovals"), as a user would.
+const WORDS = [
+  ["1", "2", "3"],
+  ["diamond", "oval", "squiggle"],
+  ["red", "green", "purple"],
+  ["solid", "striped", "empty"],
+];
+function parse(name) {
+  const [n, color, shading, shape] = name.trim().split(/\s+/);
+  return [
+    WORDS[0].indexOf(n),
+    WORDS[1].indexOf(shape.replace(/s$/, "")),
+    WORDS[2].indexOf(color),
+    WORDS[3].indexOf(shading),
+  ];
+}
+const isSet = (a, b, c) => [0, 1, 2, 3].every((i) => (a[i] + b[i] + c[i]) % 3 === 0);
+
+const spread = (page) => page.getByRole("group", { name: "Spread" });
+const spreadCards = (page) => spread(page).getByRole("button");
+const cardNames = (page) => spreadCards(page).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+
+function findTrio(values, wantSet) {
+  for (let i = 0; i < values.length; i++)
+    for (let j = i + 1; j < values.length; j++)
+      for (let k = j + 1; k < values.length; k++)
+        if (isSet(values[i], values[j], values[k]) === wantSet) return [i, j, k];
+  throw new Error("no such trio");
+}
+
+// Replace Web Audio with a stub that counts how many sounds start.
+async function countBuzzes(page) {
+  await page.addInitScript(() => {
+    window.__buzzes = 0;
+    const node = () => ({
+      connect() { return this; },
+      start() { window.__buzzes++; },
+      stop() {},
+      frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      type: "",
+    });
+    window.AudioContext = function () {
+      return { currentTime: 0, state: "running", resume() {}, destination: {}, createOscillator: node, createGain: node };
+    };
+  });
+}
+
+async function pickWrong(page) {
+  await expect(spreadCards(page)).toHaveCount(9);
+  const trio = findTrio((await cardNames(page)).map(parse), false);
+  for (const i of trio) await spreadCards(page).nth(i).click();
+  return trio;
+}
+
+test("a wrong pick buzzes, shakes only the card area, then clears for a retry", async ({ page }) => {
+  await countBuzzes(page);
+  await page.goto("/set_trainer.html?seed=w1");
+  const names = await cardNames(page);
+  const trio = await pickWrong(page);
+
+  await expect(spread(page)).toHaveClass(/shake/);
+  await expect(page.locator("main")).not.toHaveClass(/shake/);
+  await expect(page.locator("body")).not.toHaveClass(/shake/);
+  for (const i of trio) await expect(spreadCards(page).nth(i)).toHaveClass(/wrong/);
+  await expect(page.getByRole("status")).toContainText("Not a Set");
+  expect(await page.evaluate(() => window.__buzzes)).toBeGreaterThan(0);
+
+  // Red clears, nothing stays selected, same Puzzle.
+  for (const i of trio) {
+    await expect(spreadCards(page).nth(i)).not.toHaveClass(/wrong/);
+    await expect(spreadCards(page).nth(i)).toHaveAttribute("aria-pressed", "false");
+  }
+  await expect(spread(page)).not.toHaveClass(/shake/);
+  expect(await cardNames(page)).toEqual(names);
+});
+
+test("muted: a wrong pick makes no sound", async ({ page }) => {
+  await countBuzzes(page);
+  await page.goto("/set_trainer.html?seed=w1");
+  await page.getByRole("button", { name: "Mute" }).click();
+  await pickWrong(page);
+  await expect(page.getByRole("status")).toContainText("Not a Set");
+  expect(await page.evaluate(() => window.__buzzes)).toBe(0);
+});
+
+test("Give up reveals a valid Set, then Next moves on", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=w2");
+  await expect(spreadCards(page)).toHaveCount(9);
+  const names = await cardNames(page);
+  const nextBtn = page.getByRole("button", { name: /Next/ });
+  await expect(nextBtn).toBeDisabled();
+
+  await spreadCards(page).nth(0).click(); // a part-made pick is cleared by Give up
+  await page.getByRole("button", { name: "Give up" }).click();
+
+  const revealed = spread(page).locator(".revealed");
+  await expect(revealed).toHaveCount(3);
+  const values = (await revealed.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).map(parse);
+  expect(isSet(...values)).toBe(true);
+  await expect(page.getByRole("status")).toContainText("Here is a Set");
+  await expect(page.getByRole("button", { name: "Give up" })).toBeDisabled();
+  await expect(spread(page).locator('[aria-pressed="true"]')).toHaveCount(0);
+
+  // The revealed Puzzle waits for Next; taps do nothing.
+  await spreadCards(page).nth(0).click();
+  await expect(spread(page).locator('[aria-pressed="true"]')).toHaveCount(0);
+  await expect(nextBtn).toBeEnabled();
+  await nextBtn.click();
+  await expect(spread(page).locator(".revealed")).toHaveCount(0);
+  expect(await cardNames(page)).not.toEqual(names);
+  await expect(page.getByRole("button", { name: "Give up" })).toBeEnabled();
+});
+
+test("Give up during the red flash still reveals a Set", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=w3");
+  await pickWrong(page);
+  await page.getByRole("button", { name: "Give up" }).click();
+  await expect(spread(page).locator(".revealed")).toHaveCount(3);
+  await expect(spread(page).locator(".wrong")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("Here is a Set");
+});
+
+test("feedback goes to a polite live region", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=w1");
+  const status = page.getByRole("status");
+  await expect(status).toHaveCount(1);
+  // role=status is implicitly aria-live=polite; make sure nothing overrides it.
+  expect(await status.getAttribute("aria-live")).not.toBe("off");
+});
+
+test("axe: no serious or critical violations after a Give up", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=w2");
+  await expect(spreadCards(page)).toHaveCount(9);
+  await page.getByRole("button", { name: "Give up" }).click();
+  await expect(spread(page).locator(".revealed")).toHaveCount(3);
+  const results = await new AxeBuilder({ page }).analyze();
+  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
+  expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
+});

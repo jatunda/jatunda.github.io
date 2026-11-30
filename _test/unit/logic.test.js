@@ -175,3 +175,20 @@ test("parseSettings: keeps valid saved values, replaces invalid ones field by fi
     { drill: "find-a-set", level: "easy", muted: true }
   );
 });
+
+test("revealAnswer (Find a Set): returns a pick that checkAnswer accepts (many seeds)", () => {
+  for (const level of T.LEVELS) {
+    for (let s = 0; s < 100; s++) {
+      const p = T.generatePuzzle("find-a-set", level, T.createRng("reveal-" + level + s));
+      const answer = T.revealAnswer(p);
+      assert.equal(T.checkAnswer(p, answer).correct, true, `seed ${s} ${level}`);
+    }
+  }
+});
+
+test("revealAnswer: a Spread with no Set reveals no picks", () => {
+  // Four cards, no three of which form a Set.
+  const spread = [[0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0], [1, 1, 0, 0]];
+  const p = { drill: "find-a-set", level: "easy", given: [], spread, hasSet: false };
+  assert.deepEqual(T.revealAnswer(p), { picks: [] });
+});
