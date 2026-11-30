@@ -129,7 +129,10 @@ test("DRILLS: six Drills in order, Levels only for Drills 2-5", () => {
     T.DRILLS.map((d) => d.levels.length > 0),
     [false, true, true, true, true, false]
   );
-  for (const d of T.DRILLS.filter((d) => d.levels.length)) assert.deepEqual(d.levels, T.LEVELS);
+  for (const d of T.DRILLS.filter((d) => d.levels.length)) {
+    assert.deepEqual(d.levels, T.LEVELS);
+    assert.deepEqual(Object.keys(d.spreadSizes), T.LEVELS);
+  }
   assert.deepEqual(T.LEVELS, ["easy", "medium", "hard"]);
 });
 
@@ -140,7 +143,7 @@ test("DRILLS: only Drills that can generate Puzzles are ready", () => {
       assert.doesNotThrow(() => T.generatePuzzle(d.id, level, T.createRng(1)));
     }
   }
-  assert.deepEqual(T.DRILLS.filter((d) => d.ready).map((d) => d.id), ["find-a-set"]);
+  assert.deepEqual(T.DRILLS.filter((d) => d.ready).map((d) => d.id), ["pick-the-completer", "find-a-set"]);
 });
 
 test("pick size: a Find a Set pick is three cards", () => {
@@ -169,6 +172,7 @@ test("parseSettings: keeps valid saved values, replaces invalid ones field by fi
     T.parseSettings(JSON.stringify({ drill: "bogus", level: "extreme", muted: "yes" })),
     T.DEFAULT_SETTINGS
   );
+  assert.equal(T.parseSettings(JSON.stringify({ drill: "pick-the-completer" })).drill, "pick-the-completer");
   // A Drill that isn't ready yet falls back to the default Drill.
   assert.deepEqual(
     T.parseSettings(JSON.stringify({ drill: "full-game", level: "easy", muted: true })),
@@ -191,6 +195,97 @@ test("revealAnswer: a Spread with no Set reveals no picks", () => {
   const spread = [[0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0], [1, 1, 0, 0]];
   const p = { drill: "set-or-no-set", level: "easy", given: [], spread, hasSet: false };
   assert.deepEqual(T.revealAnswer(p), { picks: [] });
+});
+
+// --- Pick the Completer ---
+
+// Attributes on which two cards differ.
+const diffCount = (x, y) => x.filter((v, i) => v !== y[i]).length;
+
+test("Pick the Completer: Spread size, one completing card, no duplicates, near misses only on Hard", () => {
+  const sizes = { easy: 3, medium: 6, hard: 10 };
+  for (const [level, size] of Object.entries(sizes)) {
+    let planted = 0;
+    for (let seed = 0; seed < 500; seed++) {
+      const p = T.generatePuzzle("pick-the-completer", level, T.createRng("ptc" + seed));
+      const [a, b] = p.given;
+      assert.equal(p.given.length, 2);
+      assert.equal(p.spread.length, size);
+      const all = [...p.given, ...p.spread].map(key);
+      assert.equal(new Set(all).size, size + 2, `duplicate card (seed ${seed}, ${level})`);
+      assert.equal(p.spread.filter((c) => T.isSet(a, b, c)).length, 1, `seed ${seed}, ${level}`);
+      const c = T.completingCard(a, b);
+      const nearMisses = p.spread.filter((x) => diffCount(x, c) === 1).length;
+      if (level === "hard") assert.ok(nearMisses <= 2, `${nearMisses} near misses (seed ${seed})`);
+      else assert.equal(nearMisses, 0, `near miss on ${level} (seed ${seed})`);
+      planted += nearMisses;
+      assert.equal(p.hasSet, true);
+    }
+    // Hard really uses its near misses.
+    if (level === "hard") assert.equal(planted, 2 * 500);
+  }
+});
+
+test("Pick the Completer: checkAnswer accepts only the completing card", () => {
+  for (const level of T.LEVELS) {
+    for (let seed = 0; seed < 100; seed++) {
+      const p = T.generatePuzzle("pick-the-completer", level, T.createRng("chk" + seed));
+      const [a, b] = p.given;
+      p.spread.forEach((card, i) => {
+        const result = T.checkAnswer(p, { picks: [i] });
+        assert.equal(result.correct, T.isSet(a, b, card));
+        if (result.correct) assert.equal(result.reason, undefined);
+        else assert.deepEqual(result.reason, T.failureReason(a, b, card));
+      });
+      assert.equal(T.checkAnswer(p, { picks: [] }).correct, false);
+      assert.equal(T.checkAnswer(p, { picks: [0, 1] }).correct, false);
+    }
+  }
+});
+
+test("Pick the Completer: revealAnswer picks the completing card", () => {
+  for (let seed = 0; seed < 100; seed++) {
+    const p = T.generatePuzzle("pick-the-completer", "hard", T.createRng("rev" + seed));
+    const answer = T.revealAnswer(p);
+    assert.equal(answer.picks.length, 1);
+    assert.equal(T.checkAnswer(p, answer).correct, true);
+  }
+});
+
+test("Find a Set: a wrong pick has no reason (no explanation in real play)", () => {
+  const p = T.generatePuzzle("find-a-set", "hard", T.createRng(3));
+  for (const [i, j, k] of trios(p.spread.length)) {
+    const r = T.checkAnswer(p, { picks: [i, j, k] });
+    if (!r.correct) {
+      assert.equal(r.reason, undefined);
+      return;
+    }
+  }
+  assert.fail("no wrong trio found");
+});
+
+test("failureReason names exactly the broken attributes, with their values in order", () => {
+  // 1 red solid diamond, 2 green solid ovals, 3 green solid squiggles: color is two-and-one.
+  assert.deepEqual(T.failureReason([0, 0, 0, 0], [1, 1, 1, 0], [2, 2, 1, 0]), [
+    { attribute: "color", values: ["red", "green", "green"] },
+  ]);
+  // number and shading both broken
+  assert.deepEqual(T.failureReason([0, 0, 0, 0], [0, 1, 1, 1], [1, 2, 2, 1]), [
+    { attribute: "number", values: ["1", "1", "2"] },
+    { attribute: "shading", values: ["solid", "striped", "striped"] },
+  ]);
+  assert.deepEqual(T.failureReason([0, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2]), []);
+});
+
+test("failureReason agrees with the brute-force rule across all trios", () => {
+  const C = T.ALL_CARDS;
+  const names = ["number", "shape", "color", "shading"];
+  for (let i = 0; i < 81; i += 4)
+    for (let j = 0; j < 81; j++)
+      for (let k = 0; k < 81; k++) {
+        const broken = names.filter((_, a) => new Set([C[i][a], C[j][a], C[k][a]]).size === 2);
+        assert.deepEqual(T.failureReason(C[i], C[j], C[k]).map((r) => r.attribute), broken);
+      }
 });
 
 // --- Stats ---

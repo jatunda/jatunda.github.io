@@ -1,18 +1,19 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 
-const spreadCards = (page) => page.getByRole("group", { name: "Spread" }).getByRole("button");
-const levelButton = (page, name) => page.getByRole("group", { name: "Level" }).getByRole("button", { name });
-const cardNames = (page) => spreadCards(page).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+const { spreadCards, cardNames } = require("./helpers");
 
-test("six Drill tabs in order; only Find a Set is playable for now", async ({ page }) => {
+const levelButton = (page, name) => page.getByRole("group", { name: "Level" }).getByRole("button", { name });
+
+test("six Drill tabs in order; Pick the Completer and Find a Set are playable", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=d1");
   const tabs = page.getByRole("tablist", { name: "Drill" }).getByRole("tab");
   await expect(tabs).toHaveText([
     "Complete the Card", "Pick the Completer", "Pair Up", "Find a Set", "Set or No Set", "Full Game",
   ]);
   await expect(tabs.nth(3)).toHaveAttribute("aria-selected", "true");
-  for (const i of [0, 1, 2, 4, 5]) await expect(tabs.nth(i)).toBeDisabled();
+  for (const i of [0, 2, 4, 5]) await expect(tabs.nth(i)).toBeDisabled();
+  await expect(tabs.nth(1)).toBeEnabled();
   await expect(page.getByRole("tabpanel", { name: "Find a Set" })).toBeVisible();
 });
 
@@ -62,6 +63,24 @@ test("Level and mute persist after a reload", async ({ page }) => {
   await expect(levelButton(page, "Hard")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("tab", { name: "Find a Set" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("the chosen Drill persists after a reload", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=d10");
+  await page.getByRole("tab", { name: "Pick the Completer" }).click();
+  await expect(page.getByRole("tabpanel", { name: "Pick the Completer" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Pick the Completer" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("group", { name: "Given cards" }).getByRole("img")).toHaveCount(2);
+});
+
+test("arrow keys move between the playable Drill tabs", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=d11");
+  await page.getByRole("tab", { name: "Find a Set" }).focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Pick the Completer" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Pick the Completer" })).toHaveAttribute("aria-selected", "true");
+  await expect(spreadCards(page)).toHaveCount(6);
 });
 
 test("with browser storage blocked, the page still works with defaults", async ({ page }) => {

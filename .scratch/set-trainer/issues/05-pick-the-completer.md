@@ -4,22 +4,22 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] Generation: the right Spread size, exactly one completing card, no duplicates, and at most 2 near misses on Hard (Node tests over many seeds).
-- [ ] Logic module returns the broken attribute(s) and their values for a failed trio (Node tested).
-- [ ] Selecting one card checks it immediately.
-- [ ] A wrong pick gives the full wrong-answer feedback plus the explanation.
-- [ ] Stats, Give up and keyboard selection work for this Drill.
-- [ ] Playwright: seeded correct and wrong picks; the explanation appears; axe scan passes.
+- [x] Generation: the right Spread size, exactly one completing card, no duplicates, and at most 2 near misses on Hard (Node tests over many seeds).
+- [x] Logic module returns the broken attribute(s) and their values for a failed trio (Node tested).
+- [x] Selecting one card checks it immediately.
+- [x] A wrong pick gives the full wrong-answer feedback plus the explanation.
+- [x] Stats, Give up and keyboard selection work for this Drill.
+- [x] Playwright: seeded correct and wrong picks; the explanation appears; axe scan passes.
 
 **Follow-ups from the ticket 02 review** (do these as part of this ticket):
 
-- [ ] Keep each Drill's Levels in one place: `set_trainer/logic.js` lists them in both `DRILLS[].levels` and `SPREAD_SIZES`, so enabling a Drill means editing both. Move the Spread sizes into each `DRILLS` entry and derive the Levels from them.
-- [ ] `checkAnswer` (`set_trainer/logic.js`) compares the pick count with the Drill's `pickSize` but then always checks three cards (`const [a, b, c] = …`). Make it check correctly for a one-card pick here (and two-card picks for Pair Up in ticket 06).
-- [ ] Clearer names in `set_trainer/page.js`: `renderChoices()` draws the tabs, title, hint, Level buttons and mute (e.g. `renderSettings`); `choose(change)` applies a settings change (e.g. `applySettings`).
-- [ ] The mute click handler in `set_trainer/page.js` repeats `choose`'s update → save → redraw steps without starting a new Puzzle. Share one path for both.
-- [ ] Once Pick the Completer is enabled, add a Playwright test that the chosen Drill persists after a reload (ticket 02 could only test Level and mute). The test that Level buttons are hidden for Complete the Card and Full Game waits for ticket 07 or 09.
+- [x] Keep each Drill's Levels in one place: `set_trainer/logic.js` lists them in both `DRILLS[].levels` and `SPREAD_SIZES`, so enabling a Drill means editing both. Move the Spread sizes into each `DRILLS` entry and derive the Levels from them.
+- [x] `checkAnswer` (`set_trainer/logic.js`) compares the pick count with the Drill's `pickSize` but then always checks three cards (`const [a, b, c] = …`). Make it check correctly for a one-card pick here (and two-card picks for Pair Up in ticket 06).
+- [x] Clearer names in `set_trainer/page.js`: `renderChoices()` draws the tabs, title, hint, Level buttons and mute (e.g. `renderSettings`); `choose(change)` applies a settings change (e.g. `applySettings`).
+- [x] The mute click handler in `set_trainer/page.js` repeats `choose`'s update → save → redraw steps without starting a new Puzzle. Share one path for both.
+- [x] Once Pick the Completer is enabled, add a Playwright test that the chosen Drill persists after a reload (ticket 02 could only test Level and mute). The test that Level buttons are hidden for Complete the Card and Full Game waits for ticket 07 or 09.
 
 Ticket 04 review follow-ups:
 

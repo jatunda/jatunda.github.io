@@ -12,7 +12,12 @@
   const CARD_KEYS = "123456789abcdef"; // key hint for each Spread position
   const STORAGE_KEY = "setTrainer.settings";
   const HINTS = {
+    "pick-the-completer": "Tap the card that makes a Set with the two given cards, or press its key.",
     "find-a-set": "Tap three cards that form a Set, or press the key shown on each card.",
+  };
+  // What Give up shows, by how many cards it reveals.
+  const REVEALED = {
+    "pick-the-completer": "Here is the completing card. Press Next to go on.",
   };
 
   // Symbol shapes, centred on (0, 0), about 70 wide and 28 tall.
@@ -36,6 +41,7 @@
   const muteBtn = document.getElementById("mute");
   const titleEl = document.getElementById("drill-title");
   const hintEl = document.getElementById("hint");
+  const givenEl = document.getElementById("given");
   const spreadEl = document.getElementById("spread");
   const statusEl = document.getElementById("status");
   const nextBtn = document.getElementById("next");
@@ -166,9 +172,33 @@
     return svg;
   }
 
+  // The given cards, then an empty slot where the answer goes.
+  function renderGiven() {
+    const { given } = state.puzzle;
+    givenEl.replaceChildren();
+    givenEl.hidden = given.length === 0;
+    for (const card of given) {
+      const el = document.createElement("div");
+      el.className = "card given-card";
+      el.setAttribute("role", "img");
+      el.setAttribute("aria-label", T.cardName(card));
+      el.appendChild(drawCard(card));
+      givenEl.appendChild(el);
+    }
+    if (given.length) {
+      const blank = document.createElement("div");
+      blank.className = "card blank";
+      blank.setAttribute("aria-hidden", "true");
+      blank.textContent = "?";
+      givenEl.appendChild(blank);
+    }
+  }
+
   function renderSpread() {
     spreadEl.replaceChildren();
-    spreadEl.style.setProperty("--rows", String(Math.ceil(state.puzzle.spread.length / 3)));
+    // Rows of cards on screen (given row included), so the cards fit a short screen.
+    const rows = Math.ceil(state.puzzle.spread.length / 3) + (state.puzzle.given.length ? 1 : 0);
+    panelEl.style.setProperty("--rows", String(rows));
     state.puzzle.spread.forEach((card, i) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -204,6 +234,7 @@
     giveUpBtn.disabled = false;
     statusEl.textContent = "";
     spreadEl.classList.remove("shake");
+    renderGiven();
     renderSpread();
   }
 
@@ -240,9 +271,15 @@
     if (state.selected.length === T.drillById(settings.drill).pickSize) check();
   }
 
+  // "color: red, green, green; shading: …" for a wrong pick's reason.
+  function explain(reason) {
+    return reason.map((r) => `${r.attribute}: ${r.values.join(", ")}`).join("; ");
+  }
+
   function check() {
     const buttons = state.selected.map((i) => cardButtons()[i]);
-    if (T.checkAnswer(state.puzzle, { picks: state.selected }).correct) {
+    const result = T.checkAnswer(state.puzzle, { picks: state.selected });
+    if (result.correct) {
       endPuzzle({ gaveUp: false });
       buttons.forEach((b) => b.classList.add("correct"));
       statusEl.textContent = "Set!";
@@ -251,7 +288,9 @@
       state.flashingWrong = true;
       state.wrongPicks++;
       buttons.forEach((b) => b.classList.add("wrong"));
-      statusEl.textContent = "Not a Set. Try again.";
+      statusEl.textContent = result.reason
+        ? `Not a Set (${explain(result.reason)}). Try again.`
+        : "Not a Set. Try again.";
       buzz();
       shake();
       state.wrongTimer = setTimeout(clearSelection, WRONG_FLASH_MS);
@@ -266,7 +305,7 @@
     const buttons = cardButtons();
     picks.forEach((i) => buttons[i].classList.add("revealed"));
     statusEl.textContent = picks.length
-      ? "Here is a Set. Press Next to go on."
+      ? REVEALED[settings.drill] || "Here is a Set. Press Next to go on."
       : "There is no Set here. Press Next to go on.";
   }
 
@@ -286,7 +325,7 @@
       tab.dataset.drill = drill.id;
       tab.textContent = drill.name;
       tab.disabled = !drill.ready;
-      tab.addEventListener("click", () => chooseDrill(drill.id));
+      tab.addEventListener("click", () => applySettings({ drill: drill.id }));
       tabsEl.appendChild(tab);
     });
     // Arrow keys move between the enabled tabs (roving focus).
@@ -299,11 +338,12 @@
       e.preventDefault();
       const tab = tabs[(to + tabs.length) % tabs.length];
       tab.focus();
-      chooseDrill(tab.dataset.drill);
+      applySettings({ drill: tab.dataset.drill });
     });
   }
 
-  function renderChoices() {
+  // Draws the settings: Drill tabs, title, hint, Level buttons and mute.
+  function renderSettings() {
     const drill = T.drillById(settings.drill);
     for (const tab of tabsEl.querySelectorAll('[role="tab"]')) {
       const on = tab.dataset.drill === drill.id;
@@ -320,28 +360,24 @@
     muteBtn.setAttribute("aria-pressed", String(settings.muted));
   }
 
-  function choose(change) {
-    const changed = Object.keys(change).some((k) => settings[k] !== change[k]);
-    if (!changed) return;
+  // Applies a settings change: save it, redraw, and start a fresh Puzzle if
+  // the Drill or Level changed.
+  function applySettings(change) {
+    const changed = Object.keys(change).filter((k) => settings[k] !== change[k]);
+    if (!changed.length) return;
     Object.assign(settings, change);
     saveSettings();
-    renderChoices();
-    renderStats();
-    newPuzzle();
-  }
-
-  function chooseDrill(id) {
-    choose({ drill: id });
+    renderSettings();
+    if (changed.includes("drill") || changed.includes("level")) {
+      renderStats();
+      newPuzzle();
+    }
   }
 
   for (const btn of levelsEl.querySelectorAll("button")) {
-    btn.addEventListener("click", () => choose({ level: btn.dataset.level }));
+    btn.addEventListener("click", () => applySettings({ level: btn.dataset.level }));
   }
-  muteBtn.addEventListener("click", () => {
-    settings.muted = !settings.muted;
-    saveSettings();
-    renderChoices();
-  });
+  muteBtn.addEventListener("click", () => applySettings({ muted: !settings.muted }));
 
   nextBtn.addEventListener("click", next);
   giveUpBtn.addEventListener("click", giveUp);
@@ -357,7 +393,7 @@
 
   buildPatterns();
   buildTabs();
-  renderChoices();
+  renderSettings();
   renderStats();
   newPuzzle();
 })();

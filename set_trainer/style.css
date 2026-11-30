@@ -126,6 +126,31 @@ h2 {
   margin: 0 auto;
 }
 
+/* Given cards sit above the Spread, at the same card size. */
+.given {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  max-width: max(240px, calc(3 * (100vh - 280px) / (1.4 * var(--rows, 3))));
+  margin: 0 auto 14px;
+}
+.given[hidden] {
+  display: none;
+}
+.card.given-card {
+  cursor: default;
+}
+.card.blank {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  background: transparent;
+  color: var(--muted);
+  font-size: 2rem;
+  cursor: default;
+}
+
 .card {
   position: relative;
   display: block;
