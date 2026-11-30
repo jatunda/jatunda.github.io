@@ -5,9 +5,15 @@
   const T = window.SetTrainer;
 
   const SVG_NS = "http://www.w3.org/2000/svg";
-  const COLORS = ["#c8102e", "#1b7f3a", "#6b2c91"]; // red, green, purple
+  const INK = { red: "#c8102e", green: "#1b7f3a", purple: "#6b2c91" };
+  const COLORS = T.VALUES.color.map((name) => INK[name]);
   const AUTO_ADVANCE_MS = 1500;
   const WRONG_FLASH_MS = 900;
+  const CARD_KEYS = "123456789abcdef"; // key hint for each Spread position
+  const STORAGE_KEY = "setTrainer.settings";
+  const HINTS = {
+    "find-a-set": "Tap three cards that form a Set, or press the key shown on each card.",
+  };
 
   // Symbol shapes, centred on (0, 0), about 70 wide and 28 tall.
   const SHAPES = [
@@ -24,17 +30,44 @@
   const seed = params.get("seed");
   const rng = seed !== null ? T.createRng(seed) : Math.random;
 
+  const tabsEl = document.getElementById("drill-tabs");
+  const panelEl = document.getElementById("drill-panel");
+  const levelsEl = document.getElementById("levels");
+  const muteBtn = document.getElementById("mute");
+  const titleEl = document.getElementById("drill-title");
+  const hintEl = document.getElementById("hint");
   const spreadEl = document.getElementById("spread");
   const statusEl = document.getElementById("status");
   const nextBtn = document.getElementById("next");
 
-  let puzzle = null;
-  let selected = [];
-  let solved = false;
-  let busy = false; // during wrong-answer flash
-  let advanceTimer = null;
+  // Browser storage can be blocked; the page then runs on defaults.
+  function loadSettings() {
+    try {
+      return T.parseSettings(localStorage.getItem(STORAGE_KEY));
+    } catch (e) {
+      return T.parseSettings(null);
+    }
+  }
+  function saveSettings() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    } catch (e) {
+      // not saved; nothing else to do
+    }
+  }
 
-  function el(tag, attrs) {
+  const settings = loadSettings();
+
+  // The current Puzzle and what the player has done with it.
+  const state = {
+    puzzle: null,
+    selected: [],
+    solved: false,
+    flashingWrong: false,
+    advanceTimer: null,
+  };
+
+  function svgEl(tag, attrs) {
     const node = document.createElementNS(SVG_NS, tag);
     for (const k in attrs) node.setAttribute(k, attrs[k]);
     return node;
@@ -43,24 +76,24 @@
   function buildPatterns() {
     const defs = document.getElementById("card-defs");
     COLORS.forEach((color, i) => {
-      const p = el("pattern", {
+      const p = svgEl("pattern", {
         id: "stripes-" + i,
         width: "5",
         height: "5",
         patternUnits: "userSpaceOnUse",
       });
-      p.appendChild(el("line", { x1: "1.5", y1: "0", x2: "1.5", y2: "5", stroke: color, "stroke-width": "1.8" }));
+      p.appendChild(svgEl("line", { x1: "1.5", y1: "0", x2: "1.5", y2: "5", stroke: color, "stroke-width": "1.8" }));
       defs.appendChild(p);
     });
   }
 
   function drawCard(card) {
     const [n, shape, color, shading] = card;
-    const svg = el("svg", { viewBox: "0 0 100 140", "aria-hidden": "true", focusable: "false" });
+    const svg = svgEl("svg", { viewBox: "0 0 100 140", "aria-hidden": "true", focusable: "false" });
     const fill = [COLORS[color], `url(#stripes-${color})`, "none"][shading];
     for (const y of STACKS[n]) {
       svg.appendChild(
-        el("path", {
+        svgEl("path", {
           d: SHAPES[shape],
           transform: `translate(50 ${y})`,
           fill,
@@ -73,9 +106,10 @@
     return svg;
   }
 
-  function render() {
+  function renderSpread() {
     spreadEl.replaceChildren();
-    puzzle.spread.forEach((card, i) => {
+    spreadEl.style.setProperty("--rows", String(Math.ceil(state.puzzle.spread.length / 3)));
+    state.puzzle.spread.forEach((card, i) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "card";
@@ -87,7 +121,7 @@
       const key = document.createElement("span");
       key.className = "key";
       key.setAttribute("aria-hidden", "true");
-      key.textContent = String(i + 1);
+      key.textContent = CARD_KEYS[i];
       const slot = document.createElement("div");
       slot.className = "slot";
       slot.append(btn, key);
@@ -100,56 +134,127 @@
   }
 
   function newPuzzle() {
-    clearTimeout(advanceTimer);
-    puzzle = T.generatePuzzle("find-a-set", "medium", rng);
-    selected = [];
-    solved = false;
-    busy = false;
+    clearTimeout(state.advanceTimer);
+    state.puzzle = T.generatePuzzle(settings.drill, settings.level, rng);
+    state.selected = [];
+    state.solved = false;
+    state.flashingWrong = false;
     nextBtn.disabled = true;
     statusEl.textContent = "";
-    render();
+    renderSpread();
   }
 
   function toggle(i) {
-    if (solved || busy || !puzzle.spread[i]) return;
-    const at = selected.indexOf(i);
-    if (at >= 0) selected.splice(at, 1);
-    else selected.push(i);
-    cardButtons().forEach((b, j) => b.setAttribute("aria-pressed", String(selected.includes(j))));
-    if (selected.length === 3) check();
+    if (state.solved || state.flashingWrong || !state.puzzle.spread[i]) return;
+    const at = state.selected.indexOf(i);
+    if (at >= 0) state.selected.splice(at, 1);
+    else state.selected.push(i);
+    cardButtons().forEach((b, j) => b.setAttribute("aria-pressed", String(state.selected.includes(j))));
+    if (state.selected.length === T.drillById(settings.drill).pickSize) check();
   }
 
   function check() {
-    const buttons = selected.map((i) => cardButtons()[i]);
-    if (T.checkAnswer(puzzle, { picks: selected }).correct) {
-      solved = true;
+    const buttons = state.selected.map((i) => cardButtons()[i]);
+    if (T.checkAnswer(state.puzzle, { picks: state.selected }).correct) {
+      state.solved = true;
       buttons.forEach((b) => b.classList.add("correct"));
       statusEl.textContent = "Set!";
       nextBtn.disabled = false;
-      advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
+      state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
     } else {
-      busy = true;
+      state.flashingWrong = true;
+      const puzzle = state.puzzle;
       buttons.forEach((b) => b.classList.add("wrong"));
       statusEl.textContent = "Not a Set. Try again.";
       setTimeout(() => {
+        if (state.puzzle !== puzzle) return; // a Drill or Level switch replaced it
         buttons.forEach((b) => {
           b.classList.remove("wrong");
           b.setAttribute("aria-pressed", "false");
         });
-        selected = [];
-        busy = false;
+        state.selected = [];
+        state.flashingWrong = false;
       }, WRONG_FLASH_MS);
     }
   }
 
   function next() {
-    if (solved) newPuzzle();
+    if (state.solved) newPuzzle();
   }
+
+  // --- Drill tabs, Level buttons, mute ---
+
+  function buildTabs() {
+    T.DRILLS.forEach((drill) => {
+      const tab = document.createElement("button");
+      tab.type = "button";
+      tab.id = "tab-" + drill.id;
+      tab.setAttribute("role", "tab");
+      tab.setAttribute("aria-controls", panelEl.id);
+      tab.dataset.drill = drill.id;
+      tab.textContent = drill.name;
+      tab.disabled = !drill.ready;
+      tab.addEventListener("click", () => chooseDrill(drill.id));
+      tabsEl.appendChild(tab);
+    });
+    // Arrow keys move between the enabled tabs (roving focus).
+    tabsEl.addEventListener("keydown", (e) => {
+      const tabs = Array.from(tabsEl.querySelectorAll('[role="tab"]:not(:disabled)'));
+      const at = tabs.indexOf(document.activeElement);
+      if (at < 0) return;
+      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      const tab = tabs[(to + tabs.length) % tabs.length];
+      tab.focus();
+      chooseDrill(tab.dataset.drill);
+    });
+  }
+
+  function renderChoices() {
+    const drill = T.drillById(settings.drill);
+    for (const tab of tabsEl.querySelectorAll('[role="tab"]')) {
+      const on = tab.dataset.drill === drill.id;
+      tab.setAttribute("aria-selected", String(on));
+      tab.tabIndex = on ? 0 : -1;
+    }
+    panelEl.setAttribute("aria-labelledby", "tab-" + drill.id);
+    titleEl.textContent = drill.name;
+    hintEl.textContent = HINTS[drill.id] || "";
+    levelsEl.hidden = drill.levels.length === 0;
+    for (const btn of levelsEl.querySelectorAll("button")) {
+      btn.setAttribute("aria-pressed", String(btn.dataset.level === settings.level));
+    }
+    muteBtn.setAttribute("aria-pressed", String(settings.muted));
+  }
+
+  function choose(change) {
+    const changed = Object.keys(change).some((k) => settings[k] !== change[k]);
+    if (!changed) return;
+    Object.assign(settings, change);
+    saveSettings();
+    renderChoices();
+    newPuzzle();
+  }
+
+  function chooseDrill(id) {
+    choose({ drill: id });
+  }
+
+  for (const btn of levelsEl.querySelectorAll("button")) {
+    btn.addEventListener("click", () => choose({ level: btn.dataset.level }));
+  }
+  muteBtn.addEventListener("click", () => {
+    settings.muted = !settings.muted;
+    saveSettings();
+    renderChoices();
+  });
 
   nextBtn.addEventListener("click", next);
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^[1-9]$/.test(e.key)) toggle(Number(e.key) - 1);
+    const pos = CARD_KEYS.indexOf(e.key.toLowerCase());
+    if (e.key.length === 1 && pos >= 0) toggle(pos);
     else if (e.key === "n" || e.key === "N" || e.key === "Enter") {
       if (e.key === "Enter" && document.activeElement && document.activeElement.tagName === "BUTTON") return;
       next();
@@ -157,5 +262,7 @@
   });
 
   buildPatterns();
+  buildTabs();
+  renderChoices();
   newPuzzle();
 })();

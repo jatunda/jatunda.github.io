@@ -16,15 +16,29 @@
 
     <main>
       <h1>Set Trainer</h1>
-      <h2 id="drill-title">Find a Set</h2>
-      <p class="hint">Tap three cards (or press 1–9) that form a Set.</p>
 
-      <div id="spread" class="spread" role="group" aria-label="Spread"></div>
+      <div class="drill-tabs" role="tablist" aria-label="Drill" id="drill-tabs"></div>
 
-      <div class="controls">
-        <p id="status" class="status" role="status"></p>
-        <button id="next" type="button" class="action" disabled>Next (N)</button>
-      </div>
+      <section id="drill-panel" role="tabpanel">
+        <div class="toolbar">
+          <div class="levels" role="group" aria-label="Level" id="levels">
+            <button type="button" data-level="easy">Easy</button>
+            <button type="button" data-level="medium">Medium</button>
+            <button type="button" data-level="hard">Hard</button>
+          </div>
+          <button type="button" id="mute" class="mute" aria-pressed="false">Mute</button>
+        </div>
+
+        <h2 id="drill-title"></h2>
+        <p class="hint" id="hint"></p>
+
+        <div id="spread" class="spread" role="group" aria-label="Spread"></div>
+
+        <div class="controls">
+          <p id="status" class="status" role="status"></p>
+          <button id="next" type="button" class="action" disabled>Next (N)</button>
+        </div>
+      </section>
     </main>
 
     <!-- Shared striped-shading patterns, referenced by every card. -->

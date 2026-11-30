@@ -2,6 +2,13 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const T = require("../../set_trainer/logic.js");
 
+// Every index trio i < j < k below n.
+function* trios(n) {
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++)
+      for (let k = j + 1; k < n; k++) yield [i, j, k];
+}
+
 test("there are 81 distinct cards, each with four values 0-2", () => {
   assert.equal(T.ALL_CARDS.length, 81);
   const keys = new Set(T.ALL_CARDS.map((c) => c.join("")));
@@ -29,13 +36,11 @@ test("isSet matches the brute-force rule across all trios", () => {
   // Independent oracle: count distinct values per attribute (1 or 3 allowed).
   let sets = 0;
   const C = T.ALL_CARDS;
-  for (let i = 0; i < 81; i++)
-    for (let j = i + 1; j < 81; j++)
-      for (let k = j + 1; k < 81; k++) {
-        const ok = [0, 1, 2, 3].every((a) => new Set([C[i][a], C[j][a], C[k][a]]).size !== 2);
-        assert.equal(T.isSet(C[i], C[j], C[k]), ok);
-        if (ok) sets++;
-      }
+  for (const [i, j, k] of trios(81)) {
+    const ok = [0, 1, 2, 3].every((a) => new Set([C[i][a], C[j][a], C[k][a]]).size !== 2);
+    assert.equal(T.isSet(C[i], C[j], C[k]), ok);
+    if (ok) sets++;
+  }
   assert.equal(sets, 1080); // known count of Sets in the 81-card deck
 });
 
@@ -57,10 +62,8 @@ test("every pair has exactly one completing card, and it forms a Set", () => {
 
 const key = (c) => c.join("");
 function containsSet(spread) {
-  for (let i = 0; i < spread.length; i++)
-    for (let j = i + 1; j < spread.length; j++)
-      for (let k = j + 1; k < spread.length; k++)
-        if (T.isSet(spread[i], spread[j], spread[k])) return true;
+  for (const [i, j, k] of trios(spread.length))
+    if (T.isSet(spread[i], spread[j], spread[k])) return true;
   return false;
 }
 
@@ -97,12 +100,10 @@ test("checkAnswer (Find a Set): accepts every valid Set, rejects every other tri
   for (let seed = 0; seed < 50; seed++) {
     const p = T.generatePuzzle("find-a-set", "hard", T.createRng(seed));
     const s = p.spread;
-    for (let i = 0; i < s.length; i++)
-      for (let j = i + 1; j < s.length; j++)
-        for (let k = j + 1; k < s.length; k++) {
-          const expected = [0, 1, 2, 3].every((a) => new Set([s[i][a], s[j][a], s[k][a]]).size !== 2);
-          assert.equal(T.checkAnswer(p, { picks: [k, i, j] }).correct, expected);
-        }
+    for (const [i, j, k] of trios(s.length)) {
+      const expected = [0, 1, 2, 3].every((a) => new Set([s[i][a], s[j][a], s[k][a]]).size !== 2);
+      assert.equal(T.checkAnswer(p, { picks: [k, i, j] }).correct, expected);
+    }
   }
 });
 
@@ -117,4 +118,60 @@ test("cardName reads like the real card", () => {
   assert.equal(T.cardName([1, 1, 0, 1]), "2 red striped ovals");
   assert.equal(T.cardName([0, 0, 2, 0]), "1 purple solid diamond");
   assert.equal(T.cardName([2, 2, 1, 2]), "3 green empty squiggles");
+});
+
+test("DRILLS: six Drills in order, Levels only for Drills 2-5", () => {
+  assert.deepEqual(
+    T.DRILLS.map((d) => d.name),
+    ["Complete the Card", "Pick the Completer", "Pair Up", "Find a Set", "Set or No Set", "Full Game"]
+  );
+  assert.deepEqual(
+    T.DRILLS.map((d) => d.levels.length > 0),
+    [false, true, true, true, true, false]
+  );
+  for (const d of T.DRILLS.filter((d) => d.levels.length)) assert.deepEqual(d.levels, T.LEVELS);
+  assert.deepEqual(T.LEVELS, ["easy", "medium", "hard"]);
+});
+
+test("DRILLS: only Drills that can generate Puzzles are ready", () => {
+  for (const d of T.DRILLS) {
+    if (!d.ready) continue;
+    for (const level of d.levels) {
+      assert.doesNotThrow(() => T.generatePuzzle(d.id, level, T.createRng(1)));
+    }
+  }
+  assert.deepEqual(T.DRILLS.filter((d) => d.ready).map((d) => d.id), ["find-a-set"]);
+});
+
+test("pick size: a Find a Set pick is three cards", () => {
+  assert.equal(T.drillById("find-a-set").pickSize, 3);
+  assert.equal(T.drillById("pair-up").pickSize, 2);
+  assert.equal(T.drillById("pick-the-completer").pickSize, 1);
+  assert.equal(T.drillById("nope"), undefined);
+});
+
+test("parseSettings: defaults when storage is empty or garbage", () => {
+  const def = { drill: "find-a-set", level: "medium", muted: false };
+  assert.deepEqual(T.DEFAULT_SETTINGS, def);
+  assert.deepEqual(T.parseSettings(null), def);
+  assert.deepEqual(T.parseSettings(""), def);
+  assert.deepEqual(T.parseSettings("{not json"), def);
+  assert.deepEqual(T.parseSettings("42"), def);
+  assert.deepEqual(T.parseSettings("null"), def);
+});
+
+test("parseSettings: keeps valid saved values, replaces invalid ones field by field", () => {
+  assert.deepEqual(
+    T.parseSettings(JSON.stringify({ drill: "find-a-set", level: "hard", muted: true })),
+    { drill: "find-a-set", level: "hard", muted: true }
+  );
+  assert.deepEqual(
+    T.parseSettings(JSON.stringify({ drill: "bogus", level: "extreme", muted: "yes" })),
+    T.DEFAULT_SETTINGS
+  );
+  // A Drill that isn't ready yet falls back to the default Drill.
+  assert.deepEqual(
+    T.parseSettings(JSON.stringify({ drill: "full-game", level: "easy", muted: true })),
+    { drill: "find-a-set", level: "easy", muted: true }
+  );
 });

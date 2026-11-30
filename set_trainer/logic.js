@@ -48,9 +48,46 @@
 
   const sameCard = (x, y) => x.every((v, i) => v === y[i]);
 
+  const LEVELS = ["easy", "medium", "hard"];
+
   const SPREAD_SIZES = {
     "find-a-set": { easy: 6, medium: 9, hard: 12 },
   };
+
+  // The six Drills, in tab order. pickSize is how many Spread cards make one
+  // answer (null for Complete the Card, which is answered by Values).
+  // ready: the Drill can generate Puzzles yet.
+  const DRILLS = [
+    { id: "complete-the-card", name: "Complete the Card", levels: [], pickSize: null, ready: false },
+    { id: "pick-the-completer", name: "Pick the Completer", levels: LEVELS, pickSize: 1, ready: false },
+    { id: "pair-up", name: "Pair Up", levels: LEVELS, pickSize: 2, ready: false },
+    { id: "find-a-set", name: "Find a Set", levels: LEVELS, pickSize: 3, ready: true },
+    { id: "set-or-no-set", name: "Set or No Set", levels: LEVELS, pickSize: 3, ready: false },
+    { id: "full-game", name: "Full Game", levels: [], pickSize: 3, ready: false },
+  ];
+
+  const drillById = (id) => DRILLS.find((d) => d.id === id);
+
+  // Saved settings: last Drill and Level, and mute.
+  const DEFAULT_SETTINGS = { drill: "find-a-set", level: "medium", muted: false };
+
+  // Reads stored settings (a JSON string, or null), keeping each valid field
+  // and falling back to the default for anything missing or invalid.
+  function parseSettings(raw) {
+    let saved = null;
+    try {
+      saved = JSON.parse(raw);
+    } catch (e) {
+      // garbage in storage: use defaults
+    }
+    if (!saved || typeof saved !== "object") saved = {};
+    const d = drillById(saved.drill);
+    return {
+      drill: d && d.ready ? d.id : DEFAULT_SETTINGS.drill,
+      level: LEVELS.includes(saved.level) ? saved.level : DEFAULT_SETTINGS.level,
+      muted: typeof saved.muted === "boolean" ? saved.muted : DEFAULT_SETTINGS.muted,
+    };
+  }
 
   // Returns a Puzzle: { drill, level, given, spread, hasSet }.
   function generatePuzzle(drill, level, rng) {
@@ -58,12 +95,12 @@
     if (!size) throw new Error(`Unknown Drill/Level: ${drill}/${level}`);
 
     // Find a Set: plant one Set, fill the rest at random.
-    const deck = shuffle(ALL_CARDS, rng);
-    const a = deck[0], b = deck[1];
+    const pool = shuffle(ALL_CARDS, rng);
+    const a = pool[0], b = pool[1];
     const c = completingCard(a, b);
     const spread = [a, b, c];
     for (let i = 2; spread.length < size; i++) {
-      if (!sameCard(deck[i], c)) spread.push(deck[i]);
+      if (!sameCard(pool[i], c)) spread.push(pool[i]);
     }
     return { drill, level, given: [], spread: shuffle(spread, rng), hasSet: true };
   }
@@ -71,7 +108,8 @@
   // answer: { picks: [spread indices] }. Returns { correct }.
   function checkAnswer(puzzle, answer) {
     const picks = answer.picks || [];
-    if (picks.length !== 3 || new Set(picks).size !== 3) return { correct: false };
+    const size = drillById(puzzle.drill).pickSize;
+    if (picks.length !== size || new Set(picks).size !== size) return { correct: false };
     const [a, b, c] = picks.map((i) => puzzle.spread[i]);
     return { correct: isSet(a, b, c) };
   }
@@ -92,6 +130,7 @@
 
   return {
     ALL_CARDS, VALUES, isSet, completingCard, cardName,
+    LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings,
     createRng, generatePuzzle, checkAnswer,
   };
 });

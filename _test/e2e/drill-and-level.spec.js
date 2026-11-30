@@ -1,0 +1,118 @@
+const { test, expect } = require("@playwright/test");
+const AxeBuilder = require("@axe-core/playwright").default;
+
+const spreadCards = (page) => page.getByRole("group", { name: "Spread" }).getByRole("button");
+const levelButton = (page, name) => page.getByRole("group", { name: "Level" }).getByRole("button", { name });
+const cardNames = (page) => spreadCards(page).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+
+test("six Drill tabs in order; only Find a Set is playable for now", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=d1");
+  const tabs = page.getByRole("tablist", { name: "Drill" }).getByRole("tab");
+  await expect(tabs).toHaveText([
+    "Complete the Card", "Pick the Completer", "Pair Up", "Find a Set", "Set or No Set", "Full Game",
+  ]);
+  await expect(tabs.nth(3)).toHaveAttribute("aria-selected", "true");
+  for (const i of [0, 1, 2, 4, 5]) await expect(tabs.nth(i)).toBeDisabled();
+  await expect(page.getByRole("tabpanel", { name: "Find a Set" })).toBeVisible();
+});
+
+test("Level buttons change the Spread size and start a new Puzzle at once", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=d2");
+  await expect(levelButton(page, "Medium")).toHaveAttribute("aria-pressed", "true");
+  await expect(spreadCards(page)).toHaveCount(9);
+
+  await levelButton(page, "Easy").click();
+  await expect(levelButton(page, "Easy")).toHaveAttribute("aria-pressed", "true");
+  await expect(levelButton(page, "Medium")).toHaveAttribute("aria-pressed", "false");
+  await expect(spreadCards(page)).toHaveCount(6);
+
+  await levelButton(page, "Hard").click();
+  await expect(spreadCards(page)).toHaveCount(12);
+});
+
+test("Level switch clears a part-made selection", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=d3");
+  await spreadCards(page).nth(0).click();
+  await levelButton(page, "Hard").click();
+  await expect(spreadCards(page)).toHaveCount(12);
+  await expect(page.locator('[aria-pressed="true"]', { has: page.locator("svg") })).toHaveCount(0);
+});
+
+test("on Hard, cards 10-12 are on keys a-c", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=d4");
+  await levelButton(page, "Hard").click();
+  await expect(spreadCards(page)).toHaveCount(12);
+  await page.keyboard.press("c");
+  await expect(spreadCards(page).nth(11)).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("a");
+  await expect(spreadCards(page).nth(9)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Level and mute persist after a reload", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=d5");
+  const mute = page.getByRole("button", { name: "Mute" });
+  await expect(mute).toHaveAttribute("aria-pressed", "false");
+  await mute.click();
+  await expect(mute).toHaveAttribute("aria-pressed", "true");
+  await levelButton(page, "Hard").click();
+  await expect(spreadCards(page)).toHaveCount(12);
+
+  await page.reload();
+  await expect(spreadCards(page)).toHaveCount(12);
+  await expect(levelButton(page, "Hard")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("tab", { name: "Find a Set" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("with browser storage blocked, the page still works with defaults", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() {
+        throw new DOMException("blocked", "SecurityError");
+      },
+    });
+  });
+  await page.goto("/set_trainer.html?seed=d6");
+  await expect(spreadCards(page)).toHaveCount(9);
+  await levelButton(page, "Easy").click();
+  await expect(spreadCards(page)).toHaveCount(6);
+  await page.getByRole("button", { name: "Mute" }).click();
+  expect(errors).toEqual([]);
+});
+
+test("cards keep playing-card proportions on a short screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 420 });
+  await page.goto("/set_trainer.html?seed=d7");
+  for (const level of ["Easy", "Medium", "Hard"]) {
+    await levelButton(page, level).click();
+    const boxes = await spreadCards(page).evaluateAll((els) =>
+      els.map((e) => e.getBoundingClientRect().toJSON())
+    );
+    for (const b of boxes) expect(b.height / b.width).toBeCloseTo(1.4, 1);
+  }
+});
+
+test("the same seed gives the same Hard Spread after a reload", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=d8");
+  await levelButton(page, "Hard").click();
+  await expect(spreadCards(page)).toHaveCount(12);
+  await page.reload();
+  await expect(spreadCards(page)).toHaveCount(12);
+  const first = await cardNames(page);
+  await page.reload();
+  await expect(spreadCards(page)).toHaveCount(12);
+  expect(await cardNames(page)).toEqual(first);
+});
+
+test("axe: no serious or critical violations on each Level", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=d9");
+  for (const level of ["Easy", "Medium", "Hard"]) {
+    await levelButton(page, level).click();
+    await expect(levelButton(page, level)).toHaveAttribute("aria-pressed", "true");
+    const results = await new AxeBuilder({ page }).analyze();
+    const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
+    expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
+  }
+});
