@@ -35,7 +35,7 @@ test("Level switch clears a part-made selection", async ({ page }) => {
   await spreadCards(page).nth(0).click();
   await levelButton(page, "Hard").click();
   await expect(spreadCards(page)).toHaveCount(12);
-  await expect(page.locator('[aria-pressed="true"]', { has: page.locator("svg") })).toHaveCount(0);
+  await expect(spreadCards(page).and(page.locator('[aria-pressed="true"]'))).toHaveCount(0);
 });
 
 test("on Hard, cards 10-12 are on keys a-c", async ({ page }) => {
