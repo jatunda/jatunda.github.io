@@ -143,7 +143,10 @@ test("DRILLS: only Drills that can generate Puzzles are ready", () => {
       assert.doesNotThrow(() => T.generatePuzzle(d.id, level, T.createRng(1)));
     }
   }
-  assert.deepEqual(T.DRILLS.filter((d) => d.ready).map((d) => d.id), ["pick-the-completer", "pair-up", "find-a-set"]);
+  assert.deepEqual(
+    T.DRILLS.filter((d) => d.ready).map((d) => d.id),
+    ["complete-the-card", "pick-the-completer", "pair-up", "find-a-set"]
+  );
 });
 
 test("pick size: a Find a Set pick is three cards", () => {
@@ -443,4 +446,72 @@ test("statsKey: separate per Drill and Level; Drills without Levels ignore the L
   assert.equal(keys.size, expected);
   assert.equal(T.statsKey("full-game", "easy"), T.statsKey("full-game", "hard"));
   assert.notEqual(T.statsKey("find-a-set", "easy"), T.statsKey("find-a-set", "hard"));
+});
+
+// --- Complete the Card ---
+
+test("Complete the Card: two distinct given cards, no Spread, any Level", () => {
+  for (let seed = 0; seed < 300; seed++) {
+    for (const level of ["easy", "medium", "hard", undefined]) {
+      const p = T.generatePuzzle("complete-the-card", level, T.createRng("ctc" + seed));
+      assert.equal(p.drill, "complete-the-card");
+      assert.equal(p.given.length, 2);
+      assert.notEqual(key(p.given[0]), key(p.given[1]));
+      assert.deepEqual(p.spread, []);
+      assert.equal(p.hasSet, true);
+    }
+  }
+  const x = T.generatePuzzle("complete-the-card", "easy", T.createRng("same"));
+  const y = T.generatePuzzle("complete-the-card", "easy", T.createRng("same"));
+  assert.deepEqual(x, y);
+});
+
+test("Complete the Card: checkAnswer grades one attribute Value at a time", () => {
+  for (let seed = 0; seed < 200; seed++) {
+    const p = T.generatePuzzle("complete-the-card", "medium", T.createRng("ctck" + seed));
+    const c = T.completingCard(p.given[0], p.given[1]);
+    T.ATTRIBUTES.forEach((attribute, i) => {
+      for (let value = 0; value < 3; value++) {
+        const result = T.checkAnswer(p, { attribute, value });
+        assert.equal(result.correct, value === c[i]);
+        if (result.correct) assert.equal(result.reason, undefined);
+        else assert.deepEqual(result.reason, T.ruleReason(p.given[0], p.given[1], i));
+      }
+    });
+    assert.equal(T.checkAnswer(p, { attribute: "size", value: 0 }).correct, false);
+    assert.equal(T.checkAnswer(p, { attribute: "color", value: 3 }).correct, false);
+    assert.equal(T.checkAnswer(p, { picks: [0] }).correct, false);
+  }
+});
+
+test("ruleReason explains the rule for one attribute in words", () => {
+  // red + green, both striped
+  const a = [0, 1, 0, 1], b = [1, 1, 1, 1];
+  assert.deepEqual(T.ruleReason(a, b, 2), {
+    attribute: "color",
+    values: ["red", "green"],
+    answer: "purple",
+    rule: "red + green → purple: when two differ, take the third",
+  });
+  assert.deepEqual(T.ruleReason(a, b, 3), {
+    attribute: "shading",
+    values: ["striped", "striped"],
+    answer: "striped",
+    rule: "both striped → striped: when two match, keep it",
+  });
+  assert.equal(T.ruleReason(a, b, 0).rule, "1 + 2 → 3: when two differ, take the third");
+  assert.equal(T.ruleReason([2, 0, 0, 0], [2, 1, 0, 0], 1).rule, "diamond + oval → squiggle: when two differ, take the third");
+});
+
+test("Complete the Card: revealAnswer gives the completing card", () => {
+  for (let seed = 0; seed < 50; seed++) {
+    const p = T.generatePuzzle("complete-the-card", "medium", T.createRng("ctcr" + seed));
+    const { card } = T.revealAnswer(p);
+    assert.deepEqual(card, T.completingCard(p.given[0], p.given[1]));
+    T.ATTRIBUTES.forEach((attribute, i) => assert.equal(T.checkAnswer(p, { attribute, value: card[i] }).correct, true));
+  }
+});
+
+test("Complete the Card: stats are kept per Drill, whatever the Level", () => {
+  assert.equal(T.statsKey("complete-the-card", "easy"), T.statsKey("complete-the-card", "hard"));
 });

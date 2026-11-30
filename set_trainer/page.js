@@ -12,6 +12,7 @@
   const CARD_KEYS = "123456789abcdef"; // key hint for each Spread position
   const STORAGE_KEY = "setTrainer.settings";
   const HINTS = {
+    "complete-the-card": "Pick each Value of the card that makes a Set with the two given cards, or press its key.",
     "pick-the-completer": "Tap the card that makes a Set with the two given cards, or press its key.",
     "pair-up": "Tap two cards that make a Set with the given card, or press their keys.",
     "find-a-set": "Tap three cards that form a Set, or press the key shown on each card.",
@@ -45,6 +46,7 @@
   const hintEl = document.getElementById("hint");
   const givenEl = document.getElementById("given");
   const spreadEl = document.getElementById("spread");
+  const valuesEl = document.getElementById("values");
   const statusEl = document.getElementById("status");
   const nextBtn = document.getElementById("next");
   const giveUpBtn = document.getElementById("give-up");
@@ -77,6 +79,7 @@
   const state = {
     puzzle: null,
     selected: [],
+    rowsRight: [], // Complete the Card: which attribute rows are right
     over: false, // solved or given up (failed): waiting for Next
     startedAt: 0, // when the Puzzle appeared (performance.now)
     wrongPicks: 0,
@@ -127,13 +130,24 @@
     }
   }
 
-  // Restart the shake on the card area only.
-  function shake() {
-    spreadEl.classList.remove("shake");
-    void spreadEl.offsetWidth; // reflow so the animation replays
-    spreadEl.classList.add("shake");
+  // Restart the shake on the answer area only (the Spread or the Value rows).
+  function shake(el) {
+    el.classList.remove("shake");
+    void el.offsetWidth; // reflow so the animation replays
+    el.classList.add("shake");
   }
-  spreadEl.addEventListener("animationend", () => spreadEl.classList.remove("shake"));
+  for (const el of [spreadEl, valuesEl]) el.addEventListener("animationend", () => el.classList.remove("shake"));
+
+  // Sets the live-region text. A message that repeats is cleared first and
+  // set a moment later, so screen readers announce it again.
+  function say(text) {
+    if (statusEl.textContent !== text || !text) {
+      statusEl.textContent = text;
+      return;
+    }
+    statusEl.textContent = "";
+    setTimeout(() => (statusEl.textContent = text), 50);
+  }
 
   function svgEl(tag, attrs) {
     const node = document.createElementNS(SVG_NS, tag);
@@ -174,20 +188,24 @@
     return svg;
   }
 
-  // The given cards, then an empty slot for each card of the answer.
+  // A card shown (not picked): a labelled image.
+  function shownCard(card) {
+    const el = document.createElement("div");
+    el.className = "card given-card";
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", T.cardName(card));
+    el.appendChild(drawCard(card));
+    return el;
+  }
+
+  // The given cards, then an empty slot for each card still needed to make
+  // three (each card of the answer).
   function renderGiven() {
     const { given } = state.puzzle;
     givenEl.replaceChildren();
     givenEl.hidden = given.length === 0;
-    for (const card of given) {
-      const el = document.createElement("div");
-      el.className = "card given-card";
-      el.setAttribute("role", "img");
-      el.setAttribute("aria-label", T.cardName(card));
-      el.appendChild(drawCard(card));
-      givenEl.appendChild(el);
-    }
-    const slots = given.length ? T.drillById(state.puzzle.drill).pickSize : 0;
+    for (const card of given) givenEl.appendChild(shownCard(card));
+    const slots = given.length ? 3 - given.length : 0;
     for (let k = 0; k < slots; k++) {
       const blank = document.createElement("div");
       blank.className = "card blank";
@@ -197,10 +215,18 @@
     }
   }
 
+  // Draws the completing card in the first "?" slot.
+  function showCompleting(card) {
+    const blank = givenEl.querySelector(".blank");
+    if (blank) blank.replaceWith(shownCard(card));
+  }
+
   function renderSpread() {
     spreadEl.replaceChildren();
-    // Rows of cards on screen (given row included), so the cards fit a short screen.
-    const rows = Math.ceil(state.puzzle.spread.length / 3) + (state.puzzle.given.length ? 1 : 0);
+    spreadEl.hidden = state.puzzle.spread.length === 0;
+    // Rows of cards on screen (given row included), so the cards fit a short
+    // screen. At least two, so the given row alone doesn't fill it.
+    const rows = Math.max(2, Math.ceil(state.puzzle.spread.length / 3) + (state.puzzle.given.length ? 1 : 0));
     panelEl.style.setProperty("--rows", String(rows));
     state.puzzle.spread.forEach((card, i) => {
       const btn = document.createElement("button");
@@ -226,6 +252,77 @@
     return Array.from(spreadEl.querySelectorAll(".card"));
   }
 
+  // Complete the Card: one row of three Value buttons per attribute, each
+  // with a key hint beside it.
+  function renderValues() {
+    valuesEl.replaceChildren();
+    valuesEl.hidden = state.puzzle.drill !== "complete-the-card";
+    if (valuesEl.hidden) return;
+    T.ATTRIBUTES.forEach((attribute, r) => {
+      const rowEl = document.createElement("div");
+      rowEl.className = "value-row";
+      rowEl.setAttribute("role", "group");
+      rowEl.setAttribute("aria-label", attribute);
+      const label = document.createElement("span");
+      label.className = "value-label";
+      label.setAttribute("aria-hidden", "true");
+      label.textContent = attribute;
+      rowEl.appendChild(label);
+      T.VALUES[attribute].forEach((value, v) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "value";
+        btn.textContent = String(value);
+        btn.setAttribute("aria-pressed", "false");
+        btn.addEventListener("click", () => pickValue(r, v));
+        const key = document.createElement("span");
+        key.className = "key";
+        key.setAttribute("aria-hidden", "true");
+        key.textContent = CARD_KEYS[r * 3 + v];
+        const slot = document.createElement("div");
+        slot.className = "slot";
+        slot.append(btn, key);
+        rowEl.appendChild(slot);
+      });
+      valuesEl.appendChild(rowEl);
+    });
+  }
+
+  function valueButtons(r) {
+    return Array.from(valuesEl.querySelectorAll(".value-row")[r].querySelectorAll(".value"));
+  }
+
+  // Complete the Card: grade Value v for attribute row r at once.
+  function pickValue(r, v) {
+    if (state.over || state.rowsRight[r]) return;
+    const attribute = T.ATTRIBUTES[r];
+    const buttons = valueButtons(r);
+    const btn = buttons[v];
+    const result = T.checkAnswer(state.puzzle, { attribute, value: v });
+    if (result.correct) {
+      state.rowsRight[r] = true;
+      btn.classList.remove("wrong");
+      btn.classList.add("correct");
+      btn.setAttribute("aria-pressed", "true");
+      buttons.forEach((b) => (b.disabled = b !== btn));
+      if (state.rowsRight.every(Boolean)) {
+        endPuzzle({ gaveUp: false });
+        showCompleting(T.revealAnswer(state.puzzle).card);
+        say("Set!");
+        state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
+      } else {
+        say(`Right: ${attribute} ${btn.textContent}.`);
+      }
+    } else {
+      state.wrongPicks++;
+      btn.classList.add("wrong");
+      setTimeout(() => btn.classList.remove("wrong"), WRONG_FLASH_MS);
+      say(`Wrong ${attribute} (${result.reason.rule}). Try again.`);
+      buzz();
+      shake(valuesEl);
+    }
+  }
+
   function newPuzzle() {
     clearTimeout(state.advanceTimer);
     clearSelection();
@@ -233,12 +330,15 @@
     state.over = false;
     state.startedAt = performance.now();
     state.wrongPicks = 0;
+    state.rowsRight = T.ATTRIBUTES.map(() => false);
     nextBtn.disabled = true;
     giveUpBtn.disabled = false;
     statusEl.textContent = "";
     spreadEl.classList.remove("shake");
+    valuesEl.classList.remove("shake");
     renderGiven();
     renderSpread();
+    renderValues();
   }
 
   // Ends the Puzzle, solved or given up, and logs it for the stats: from now
@@ -295,7 +395,7 @@
         ? `Not a Set (${explain(result.reason)}). Try again.`
         : "Not a Set. Try again.";
       buzz();
-      shake();
+      shake(spreadEl);
       state.wrongTimer = setTimeout(clearSelection, WRONG_FLASH_MS);
     }
   }
@@ -304,6 +404,19 @@
     if (state.over) return;
     clearSelection();
     endPuzzle({ gaveUp: true });
+    if (state.puzzle.drill === "complete-the-card") {
+      // Fill in every row's right Value and draw the card.
+      const { card } = T.revealAnswer(state.puzzle);
+      card.forEach((v, r) => {
+        valueButtons(r).forEach((b, j) => {
+          b.disabled = j !== v;
+          if (j === v && !state.rowsRight[r]) b.classList.add("revealed");
+        });
+      });
+      showCompleting(card);
+      say(`Here is the completing card: ${T.cardName(card)}. Press Next to go on.`);
+      return;
+    }
     const { picks } = T.revealAnswer(state.puzzle);
     const buttons = cardButtons();
     picks.forEach((i) => buttons[i].classList.add("revealed"));
@@ -389,7 +502,10 @@
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const pos = CARD_KEYS.indexOf(e.key.toLowerCase());
-    if (e.key.length === 1 && pos >= 0) toggle(pos);
+    if (e.key.length === 1 && pos >= 0) {
+      if (settings.drill !== "complete-the-card") toggle(pos);
+      else if (pos < T.ATTRIBUTES.length * 3) pickValue(Math.floor(pos / 3), pos % 3);
+    }
     else if (e.key === "n" || e.key === "N" || e.key === "Enter") {
       if (e.key === "Enter" && document.activeElement && document.activeElement.tagName === "BUTTON") return;
       next();
