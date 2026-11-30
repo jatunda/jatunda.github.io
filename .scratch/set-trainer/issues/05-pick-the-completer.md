@@ -33,5 +33,5 @@ Review follow-ups (left for later):
 
 - `failureReason` returns Values as display strings ("1", "red"), so the logic module makes a presentation choice. This is fine while the page is the only caller.
 - Drill-specific code is still in `generatePuzzle` (an `if` on the Drill id) and in the page's `HINTS`/`REVEALED` maps. As more Drills are added, consider making a generator a field on each `DRILLS` entry.
-- Design choice: Hard always plants exactly 2 near misses. Easy and Medium never have any. The spec says "up to two". If Hard feels too predictable, pick 0–2 at random.
+- Hard now plants 0, 1 or 2 near misses, chosen at random for each Puzzle. Easy and Medium never have any.
 - Older page tests still use `.revealed`, `correct` and `wrong` classes to find cards. Give up now names the revealed cards in the status, and the tests check that text.

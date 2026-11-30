@@ -205,7 +205,7 @@ const diffCount = (x, y) => x.filter((v, i) => v !== y[i]).length;
 test("Pick the Completer: Spread size, one completing card, no duplicates, near misses only on Hard", () => {
   const sizes = { easy: 3, medium: 6, hard: 10 };
   for (const [level, size] of Object.entries(sizes)) {
-    let planted = 0;
+    const counts = [0, 0, 0];
     for (let seed = 0; seed < 500; seed++) {
       const p = T.generatePuzzle("pick-the-completer", level, T.createRng("ptc" + seed));
       const [a, b] = p.given;
@@ -218,11 +218,11 @@ test("Pick the Completer: Spread size, one completing card, no duplicates, near 
       const nearMisses = p.spread.filter((x) => diffCount(x, c) === 1).length;
       if (level === "hard") assert.ok(nearMisses <= 2, `${nearMisses} near misses (seed ${seed})`);
       else assert.equal(nearMisses, 0, `near miss on ${level} (seed ${seed})`);
-      planted += nearMisses;
+      if (level === "hard") counts[nearMisses]++;
       assert.equal(p.hasSet, true);
     }
-    // Hard really uses its near misses.
-    if (level === "hard") assert.equal(planted, 2 * 500);
+    // Hard plants 0, 1 or 2 near misses at random: each count turns up often.
+    if (level === "hard") for (const n of counts) assert.ok(n > 100, `near-miss counts ${counts}`);
   }
 });
 

@@ -130,9 +130,9 @@
 
   // Pick the Completer: two given cards; the Spread holds their completing
   // card plus fillers. Only one card can complete a pair, so no filler does.
-  // Hard plants 2 near misses as decoys; otherwise fillers are never near
-  // misses, so Hard is the only Level with them.
-  const HARD_NEAR_MISSES = 2;
+  // Hard plants 0-2 near misses (at random) as decoys; otherwise fillers are
+  // never near misses, so Hard is the only Level with them.
+  const MAX_HARD_NEAR_MISSES = 2;
   function pickTheCompleter(level, size, rng) {
     const pool = shuffle(ALL_CARDS, rng);
     const given = [pool[0], pool[1]];
@@ -141,8 +141,9 @@
     const isIn = (x, list) => list.some((y) => sameCard(x, y));
     const spread = [completing];
     if (level === "hard") {
+      const planted = Math.floor(rng() * (MAX_HARD_NEAR_MISSES + 1));
       for (const m of shuffle(misses, rng)) {
-        if (spread.length > HARD_NEAR_MISSES) break;
+        if (spread.length > planted) break;
         if (!isIn(m, given)) spread.push(m);
       }
     }
