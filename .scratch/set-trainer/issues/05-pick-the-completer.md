@@ -12,3 +12,11 @@
 - [ ] A wrong pick gives the full wrong-answer feedback plus the explanation.
 - [ ] Stats, Give up and keyboard selection work for this Drill.
 - [ ] Playwright: seeded correct and wrong picks; the explanation appears; axe scan passes.
+
+**Follow-ups from the ticket 02 review** (do these as part of this ticket):
+
+- [ ] Keep each Drill's Levels in one place: `set_trainer/logic.js` lists them in both `DRILLS[].levels` and `SPREAD_SIZES`, so enabling a Drill means editing both. Move the Spread sizes into each `DRILLS` entry and derive the Levels from them.
+- [ ] `checkAnswer` (`set_trainer/logic.js`) compares the pick count with the Drill's `pickSize` but then always checks three cards (`const [a, b, c] = …`). Make it check correctly for a one-card pick here (and two-card picks for Pair Up in ticket 06).
+- [ ] Clearer names in `set_trainer/page.js`: `renderChoices()` draws the tabs, title, hint, Level buttons and mute (e.g. `renderSettings`); `choose(change)` applies a settings change (e.g. `applySettings`).
+- [ ] The mute click handler in `set_trainer/page.js` repeats `choose`'s update → save → redraw steps without starting a new Puzzle. Share one path for both.
+- [ ] Once Pick the Completer is enabled, add a Playwright test that the chosen Drill persists after a reload (ticket 02 could only test Level and mute). The test that Level buttons are hidden for Complete the Card and Full Game waits for ticket 07 or 09.
