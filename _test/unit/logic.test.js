@@ -295,6 +295,22 @@ test("Pair Up: Spread size, at least one valid pair, no duplicates, near misses 
   }
 });
 
+// Most random 5-card Spreads have no valid pair, so this also checks the
+// fallback's swap-in of a correct answer.
+test("Pair Up fallback: right size, no duplicates, always a valid pair (many seeds)", () => {
+  for (const size of [5, 8, 12]) {
+    for (let seed = 0; seed < 500; seed++) {
+      const rng = T.createRng("fb" + size + "-" + seed);
+      const given = T.ALL_CARDS[seed % 81];
+      const spread = T.pairUpFallback(given, size, rng);
+      const p = { drill: "pair-up", level: "hard", given: [given], spread, hasSet: true };
+      assert.equal(spread.length, size);
+      assert.equal(new Set([given, ...spread].map(key)).size, size + 1, `duplicate (seed ${seed}, size ${size})`);
+      assert.ok(validPairs(p).length >= 1, `no valid pair (seed ${seed}, size ${size})`);
+    }
+  }
+});
+
 test("Pair Up: generation is repeatable for a seed", () => {
   const a = T.generatePuzzle("pair-up", "hard", T.createRng("same"));
   const b = T.generatePuzzle("pair-up", "hard", T.createRng("same"));

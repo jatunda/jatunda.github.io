@@ -24,6 +24,6 @@ Review follow-ups:
 
 - CONTEXT.md: **Near miss** now covers Pair Up (one attribute off either card of a valid pair), and **Valid pair** is a glossary term.
 - Shared `isIn`/`oneOff` helpers in `logic.js`; pair finding uses `combinations`. Page tests share `givenCards`, `findPairs` and `cardKey` from `helpers.js`.
-- The `pairUp` restart loop never fired over 6000 generated Puzzles (2000 per Level); it stays as a safety net.
+- The `pairUp` restart loop never fired over 6000 generated Puzzles (2000 per Level). It is now capped at 20 builds; after that, `pairUpFallback` deals a random Spread and, if it has no valid pair, swaps one card for the card completing a pair with another. The fallback keeps the valid-pair guarantee but not the near-miss limits.
 - Left as is: Easy/Medium have no near misses, and Hard aims for an exact 0/1/2 at random, matching Pick the Completer. The spec says only "at most 2" on Hard and "fill the rest at random" otherwise. The page picks the "?" slot count from `pickSize`, which is presentation of Drill data. Drill-specific `if`s in `generatePuzzle` and the page's `HINTS`/`REVEALED` maps keep growing with each Drill (noted in ticket 05).
 - Page tests check the explanation and retry on a wrong pair, not the buzz/shake (those are covered in `wrong-answer.spec.js` for Find a Set).

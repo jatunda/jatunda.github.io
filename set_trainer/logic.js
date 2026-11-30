@@ -169,8 +169,11 @@
   // Pair Up: one given card; the Spread holds a planted valid pair plus
   // fillers. Hard plants 0-2 near misses (at random) as decoys. Fillers are
   // random cards that don't add a near miss; they may form extra valid pairs.
+  // If fillers run out, the build starts again; after PAIR_UP_MAX_BUILDS
+  // tries it falls back to pairUpFallback (which ignores the near-miss rule).
+  const PAIR_UP_MAX_BUILDS = 20;
   function pairUp(level, size, rng) {
-    for (;;) {
+    for (let build = 0; build < PAIR_UP_MAX_BUILDS; build++) {
       const pool = shuffle(ALL_CARDS, rng);
       const given = pool[0];
       const spread = [pool[1], completingCard(given, pool[1])];
@@ -193,9 +196,24 @@
         if (spread.length === size) break;
         tryAdd(x, reached);
       }
-      // Rarely the fillers run out; start again from a fresh shuffle.
       if (spread.length === size) return { drill: "pair-up", level, given: [given], spread: shuffle(spread, rng), hasSet: true };
     }
+    const given = shuffle(ALL_CARDS, rng)[0];
+    return { drill: "pair-up", level, given: [given], spread: pairUpFallback(given, size, rng), hasSet: true };
+  }
+
+  // A random Spread of `size` cards (never the given card). If it has no
+  // valid pair, one card is replaced by the card that completes a pair with
+  // another, so there is always a correct answer.
+  function pairUpFallback(given, size, rng) {
+    const spread = shuffle(ALL_CARDS.filter((x) => !sameCard(x, given)), rng).slice(0, size);
+    const hasPair = [...combinations(size, 2)].some(([i, j]) => isSet(given, spread[i], spread[j]));
+    if (!hasPair) {
+      // Not in the Spread (else there'd be a pair) and never the given card.
+      const k = 1 + Math.floor(rng() * (size - 1));
+      spread[k] = completingCard(given, spread[0]);
+    }
+    return spread;
   }
 
   // Every way to choose k of the indices 0..n-1, in increasing order.
@@ -264,5 +282,6 @@
     LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings,
     createRng, generatePuzzle, checkAnswer, revealAnswer,
     statsKey, computeStats,
+    pairUpFallback, // exported for its unit test
   };
 });
