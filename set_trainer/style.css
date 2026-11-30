@@ -1,0 +1,142 @@
+:root {
+  --bg: #f6f5f1;
+  --text: #1d1d1f;
+  --muted: #4a4a4f;
+  --card: #ffffff;
+  --card-border: #c9c6bd;
+  --select: #1d4ed8;
+  --correct: #15803d;
+  --correct-bg: #dcfce7;
+  --wrong: #b91c1c;
+  --wrong-bg: #fee2e2;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.4;
+}
+
+.site-nav {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--card-border);
+}
+.site-nav a {
+  color: var(--select);
+}
+
+main {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 8px 16px 32px;
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin: 8px 0 0;
+}
+h2 {
+  font-size: 1.15rem;
+  margin: 4px 0;
+}
+.hint {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.spread {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.card {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 100 / 140;
+  max-height: 34vh;
+  padding: 6px;
+  background: var(--card);
+  border: 2px solid var(--card-border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: transform 0.1s, border-color 0.1s, background-color 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.card svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.slot {
+  position: relative;
+}
+.key {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  pointer-events: none;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.card[aria-pressed="true"] {
+  border: 4px solid var(--select);
+  padding: 4px;
+  transform: translateY(-3px);
+}
+.card:focus-visible {
+  outline: 3px solid var(--select);
+  outline-offset: 2px;
+}
+.card.correct {
+  border-color: var(--correct);
+  background: var(--correct-bg);
+}
+.card.wrong {
+  border-color: var(--wrong);
+  background: var(--wrong-bg);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+.status {
+  margin: 0;
+  min-height: 1.4em;
+  font-weight: 600;
+}
+.action {
+  min-height: 44px;
+  padding: 0 18px;
+  font: inherit;
+  border-radius: 8px;
+  border: 2px solid var(--select);
+  background: var(--select);
+  color: #fff;
+  cursor: pointer;
+}
+.action:disabled {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--card-border);
+  cursor: default;
+}
+
+/* Holds the shared pattern defs without taking space (display:none would break patterns). */
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}

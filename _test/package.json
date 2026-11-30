@@ -1,0 +1,15 @@
+{
+  "name": "set-trainer-tests",
+  "private": true,
+  "description": "Dev-only test setup. Lives in _test/ so GitHub Pages (Jekyll) does not publish it.",
+  "scripts": {
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test \"unit/*.test.js\"",
+    "test:e2e": "playwright test --trace off"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.63.0",
+    "http-server": "14.1.1"
+  }
+}

@@ -1,0 +1,120 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const T = require("../../set_trainer/logic.js");
+
+test("there are 81 distinct cards, each with four values 0-2", () => {
+  assert.equal(T.ALL_CARDS.length, 81);
+  const keys = new Set(T.ALL_CARDS.map((c) => c.join("")));
+  assert.equal(keys.size, 81);
+  for (const c of T.ALL_CARDS) {
+    assert.equal(c.length, 4);
+    for (const v of c) assert.ok([0, 1, 2].includes(v));
+  }
+});
+
+test("isSet: every attribute all-same or all-different", () => {
+  // all different on every attribute
+  assert.equal(T.isSet([0, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2]), true);
+  // same number, rest all different
+  assert.equal(T.isSet([1, 0, 2, 0], [1, 1, 0, 2], [1, 2, 1, 1]), true);
+  // three of four attributes same, one all different
+  assert.equal(T.isSet([2, 1, 1, 0], [2, 1, 1, 1], [2, 1, 1, 2]), true);
+  // shading is two-and-one: not a Set
+  assert.equal(T.isSet([0, 0, 0, 0], [1, 1, 1, 0], [2, 2, 2, 1]), false);
+  // number two-and-one: not a Set
+  assert.equal(T.isSet([0, 1, 2, 0], [0, 1, 2, 1], [1, 1, 2, 2]), false);
+});
+
+test("isSet matches the brute-force rule across all trios", () => {
+  // Independent oracle: count distinct values per attribute (1 or 3 allowed).
+  let sets = 0;
+  const C = T.ALL_CARDS;
+  for (let i = 0; i < 81; i++)
+    for (let j = i + 1; j < 81; j++)
+      for (let k = j + 1; k < 81; k++) {
+        const ok = [0, 1, 2, 3].every((a) => new Set([C[i][a], C[j][a], C[k][a]]).size !== 2);
+        assert.equal(T.isSet(C[i], C[j], C[k]), ok);
+        if (ok) sets++;
+      }
+  assert.equal(sets, 1080); // known count of Sets in the 81-card deck
+});
+
+test("completingCard: worked example", () => {
+  // 1 red solid diamond + 2 green solid ovals -> 3 purple solid squiggles
+  assert.deepEqual(T.completingCard([0, 0, 0, 0], [1, 1, 1, 0]), [2, 2, 2, 0]);
+});
+
+test("every pair has exactly one completing card, and it forms a Set", () => {
+  const C = T.ALL_CARDS;
+  for (let i = 0; i < 81; i++)
+    for (let j = 0; j < 81; j++) {
+      if (i === j) continue;
+      const matches = C.filter((k) => T.isSet(C[i], C[j], k));
+      assert.equal(matches.length, 1);
+      assert.deepEqual(T.completingCard(C[i], C[j]), matches[0]);
+    }
+});
+
+const key = (c) => c.join("");
+function containsSet(spread) {
+  for (let i = 0; i < spread.length; i++)
+    for (let j = i + 1; j < spread.length; j++)
+      for (let k = j + 1; k < spread.length; k++)
+        if (T.isSet(spread[i], spread[j], spread[k])) return true;
+  return false;
+}
+
+test("createRng: same seed gives the same sequence, values in [0, 1)", () => {
+  const a = T.createRng("abc"), b = T.createRng("abc"), c = T.createRng("xyz");
+  const sa = Array.from({ length: 20 }, a);
+  const sb = Array.from({ length: 20 }, b);
+  const sc = Array.from({ length: 20 }, c);
+  assert.deepEqual(sa, sb);
+  assert.notDeepEqual(sa, sc);
+  for (const v of sa) assert.ok(v >= 0 && v < 1);
+});
+
+test("Find a Set: right Spread size, always a Set, no duplicates (many seeds)", () => {
+  const sizes = { easy: 6, medium: 9, hard: 12 };
+  for (const [level, size] of Object.entries(sizes)) {
+    for (let seed = 0; seed < 500; seed++) {
+      const p = T.generatePuzzle("find-a-set", level, T.createRng(seed));
+      assert.equal(p.spread.length, size);
+      assert.equal(new Set(p.spread.map(key)).size, size, "duplicate card");
+      assert.ok(containsSet(p.spread), `no Set (seed ${seed}, ${level})`);
+      assert.equal(p.hasSet, true);
+    }
+  }
+});
+
+test("Find a Set: generation is repeatable for a seed", () => {
+  const p1 = T.generatePuzzle("find-a-set", "medium", T.createRng(42));
+  const p2 = T.generatePuzzle("find-a-set", "medium", T.createRng(42));
+  assert.deepEqual(p1, p2);
+});
+
+test("checkAnswer (Find a Set): accepts every valid Set, rejects every other trio", () => {
+  for (let seed = 0; seed < 50; seed++) {
+    const p = T.generatePuzzle("find-a-set", "hard", T.createRng(seed));
+    const s = p.spread;
+    for (let i = 0; i < s.length; i++)
+      for (let j = i + 1; j < s.length; j++)
+        for (let k = j + 1; k < s.length; k++) {
+          const expected = [0, 1, 2, 3].every((a) => new Set([s[i][a], s[j][a], s[k][a]]).size !== 2);
+          assert.equal(T.checkAnswer(p, { picks: [k, i, j] }).correct, expected);
+        }
+  }
+});
+
+test("checkAnswer (Find a Set): a pick that isn't three distinct cards is wrong", () => {
+  const p = T.generatePuzzle("find-a-set", "medium", T.createRng(1));
+  assert.equal(T.checkAnswer(p, { picks: [0, 1] }).correct, false);
+  assert.equal(T.checkAnswer(p, { picks: [0, 0, 0] }).correct, false);
+});
+
+test("cardName reads like the real card", () => {
+  // [number, shape, color, shading]
+  assert.equal(T.cardName([1, 1, 0, 1]), "2 red striped ovals");
+  assert.equal(T.cardName([0, 0, 2, 0]), "1 purple solid diamond");
+  assert.equal(T.cardName([2, 2, 1, 2]), "3 green empty squiggles");
+});
