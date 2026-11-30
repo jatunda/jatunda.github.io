@@ -205,7 +205,7 @@
     givenEl.replaceChildren();
     givenEl.hidden = given.length === 0;
     for (const card of given) givenEl.appendChild(shownCard(card));
-    const slots = given.length ? 3 - given.length : 0;
+    const slots = given.length ? T.SET_SIZE - given.length : 0;
     for (let k = 0; k < slots; k++) {
       const blank = document.createElement("div");
       blank.className = "card blank";
@@ -334,8 +334,7 @@
     nextBtn.disabled = true;
     giveUpBtn.disabled = false;
     statusEl.textContent = "";
-    spreadEl.classList.remove("shake");
-    valuesEl.classList.remove("shake");
+    for (const el of [spreadEl, valuesEl]) el.classList.remove("shake");
     renderGiven();
     renderSpread();
     renderValues();

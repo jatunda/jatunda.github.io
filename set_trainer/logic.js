@@ -50,6 +50,7 @@
   const isIn = (x, list) => list.some((y) => sameCard(x, y));
   const oneOff = (x, y) => x.filter((v, i) => v !== y[i]).length === 1;
 
+  const SET_SIZE = 3; // cards in a Set
   const LEVELS = ["easy", "medium", "hard"];
 
   // The six Drills, in tab order. spreadSizes gives each Level's Spread size
@@ -316,7 +317,7 @@
   }
 
   return {
-    ALL_CARDS, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, cardName,
+    ALL_CARDS, SET_SIZE, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, cardName,
     LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings,
     createRng, generatePuzzle, checkAnswer, revealAnswer,
     statsKey, computeStats,
