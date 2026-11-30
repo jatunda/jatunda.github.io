@@ -164,6 +164,10 @@ Drills 2–5 each have Easy, Medium and Hard Levels, which change the Spread siz
   - Keyboard shortcuts select cards and advance.
   - Mute and the last Drill/Level persist after a reload.
   - The mistake explanation appears in Drills 1–3 and not in Drills 4–6.
+- **Accessibility scan (axe), on the same Playwright seam:** run an axe-core scan on each Drill, plus the Full Game end screen, and fail on any serious or critical violation. This catches missing labels, poor contrast and controls that keyboard users can't reach. It needs these from the page:
+  - every card is a labelled button, e.g. "2 red striped ovals";
+  - every Value button in Complete the Card has a name;
+  - feedback text (correct, wrong, mistake explanations) is announced to screen readers through a live region.
 - **Not automated:** how the cards look. Check that by eye once during the build, on a phone-width and a desktop-width viewport.
 - **Prior art:** none. The repo has no tests yet, so these are the first.
 
@@ -173,7 +177,7 @@ Drills 2–5 each have Easy, Medium and Hard Levels, which change the Spread siz
 - Saving stats between sittings, best-time leaderboards or accounts.
 - Multiplayer, or a computer opponent in Full Game.
 - Levels for Complete the Card and Full Game.
-- Pixel-comparison screenshot tests and automated accessibility scans.
+- Pixel-comparison screenshot tests.
 - Variants of the game (four-attribute subsets, "Ultra Set", etc.).
 
 ## Further Notes
