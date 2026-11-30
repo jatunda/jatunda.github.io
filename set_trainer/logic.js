@@ -58,7 +58,7 @@
   const DRILLS = [
     { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, pickSize: null, explains: true, ready: false },
     { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 10 }, pickSize: 1, explains: true, ready: true },
-    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, pickSize: 2, explains: true, ready: false },
+    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, pickSize: 2, explains: true, ready: true },
     { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, pickSize: 3, explains: false, ready: true },
     { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 9, medium: 12, hard: 15 }, pickSize: 3, explains: false, ready: false },
     { id: "full-game", name: "Full Game", spreadSizes: null, pickSize: 3, explains: false, ready: false },
@@ -116,6 +116,7 @@
     const size = d && d.ready && d.spreadSizes && d.spreadSizes[level];
     if (!size) throw new Error(`Unknown Drill/Level: ${drill}/${level}`);
     if (drill === "pick-the-completer") return pickTheCompleter(level, size, rng);
+    if (drill === "pair-up") return pairUp(level, size, rng);
 
     // Find a Set: plant one Set, fill the rest at random.
     const pool = shuffle(ALL_CARDS, rng);
@@ -152,6 +153,52 @@
       if (!isIn(x, misses) && !isIn(x, spread)) spread.push(x);
     }
     return { drill: "pick-the-completer", level, given, spread: shuffle(spread, rng), hasSet: true };
+  }
+
+  // Pair Up near misses: Spread cards outside a valid pair (two cards that
+  // make a Set with the given card) that match one of the pair's cards on
+  // exactly 3 of 4 attributes, so they miss a Set by one attribute.
+  function pairUpNearMissCount(given, spread) {
+    const pairs = [];
+    for (let i = 0; i < spread.length; i++)
+      for (let j = i + 1; j < spread.length; j++) if (isSet(given, spread[i], spread[j])) pairs.push([i, j]);
+    const oneOff = (x, y) => x.filter((v, i) => v !== y[i]).length === 1;
+    return spread.filter((x, k) =>
+      pairs.some(([i, j]) => k !== i && k !== j && (oneOff(x, spread[i]) || oneOff(x, spread[j])))
+    ).length;
+  }
+
+  // Pair Up: one given card; the Spread holds a planted valid pair plus
+  // fillers. Hard plants 0-2 near misses (at random) as decoys. Fillers are
+  // random cards that don't add a near miss; they may form extra valid pairs.
+  function pairUp(level, size, rng) {
+    for (;;) {
+      const pool = shuffle(ALL_CARDS, rng);
+      const given = pool[0];
+      const spread = [pool[1], completingCard(given, pool[1])];
+      const isIn = (x, list) => list.some((y) => sameCard(x, y));
+      const target = level === "hard" ? Math.floor(rng() * (MAX_HARD_NEAR_MISSES + 1)) : 0;
+      // Adds x if it is new and brings the near-miss count to `want`.
+      const tryAdd = (x, want) => {
+        if (isIn(x, spread) || sameCard(x, given)) return;
+        if (pairUpNearMissCount(given, [...spread, x]) === want) spread.push(x);
+      };
+      if (target > 0) {
+        const candidates = shuffle([...nearMisses(spread[0]), ...nearMisses(spread[1])], rng);
+        for (const m of candidates) {
+          const count = pairUpNearMissCount(given, spread);
+          if (count === target) break;
+          tryAdd(m, count + 1);
+        }
+      }
+      const planted = pairUpNearMissCount(given, spread);
+      for (const x of pool.slice(2)) {
+        if (spread.length === size) break;
+        tryAdd(x, planted);
+      }
+      // Rarely the fillers run out; start again from a fresh shuffle.
+      if (spread.length === size) return { drill: "pair-up", level, given: [given], spread: shuffle(spread, rng), hasSet: true };
+    }
   }
 
   // Every way to choose k of the indices 0..n-1, in increasing order.

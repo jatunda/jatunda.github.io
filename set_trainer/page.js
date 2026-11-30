@@ -13,11 +13,13 @@
   const STORAGE_KEY = "setTrainer.settings";
   const HINTS = {
     "pick-the-completer": "Tap the card that makes a Set with the two given cards, or press its key.",
+    "pair-up": "Tap two cards that make a Set with the given card, or press their keys.",
     "find-a-set": "Tap three cards that form a Set, or press the key shown on each card.",
   };
   // How Give up introduces the cards it reveals, by Drill.
   const REVEALED = {
     "pick-the-completer": "Here is the completing card",
+    "pair-up": "Here is a pair",
   };
 
   // Symbol shapes, centred on (0, 0), about 70 wide and 28 tall.
@@ -172,7 +174,7 @@
     return svg;
   }
 
-  // The given cards, then an empty slot where the answer goes.
+  // The given cards, then an empty slot for each card of the answer.
   function renderGiven() {
     const { given } = state.puzzle;
     givenEl.replaceChildren();
@@ -185,7 +187,8 @@
       el.appendChild(drawCard(card));
       givenEl.appendChild(el);
     }
-    if (given.length) {
+    const slots = given.length ? T.drillById(state.puzzle.drill).pickSize : 0;
+    for (let k = 0; k < slots; k++) {
       const blank = document.createElement("div");
       blank.className = "card blank";
       blank.setAttribute("aria-hidden", "true");

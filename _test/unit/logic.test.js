@@ -143,7 +143,7 @@ test("DRILLS: only Drills that can generate Puzzles are ready", () => {
       assert.doesNotThrow(() => T.generatePuzzle(d.id, level, T.createRng(1)));
     }
   }
-  assert.deepEqual(T.DRILLS.filter((d) => d.ready).map((d) => d.id), ["pick-the-completer", "find-a-set"]);
+  assert.deepEqual(T.DRILLS.filter((d) => d.ready).map((d) => d.id), ["pick-the-completer", "pair-up", "find-a-set"]);
 });
 
 test("pick size: a Find a Set pick is three cards", () => {
@@ -249,6 +249,105 @@ test("Pick the Completer: revealAnswer picks the completing card", () => {
     const answer = T.revealAnswer(p);
     assert.equal(answer.picks.length, 1);
     assert.equal(T.checkAnswer(p, answer).correct, true);
+  }
+});
+
+// --- Pair Up ---
+
+// Index pairs i < j of the Spread that make a Set with the given card.
+function validPairs(p) {
+  const pairs = [];
+  for (let i = 0; i < p.spread.length; i++)
+    for (let j = i + 1; j < p.spread.length; j++)
+      if (T.isSet(p.given[0], p.spread[i], p.spread[j])) pairs.push([i, j]);
+  return pairs;
+}
+
+// Near misses: Spread cards outside a valid pair that match one of its cards
+// on exactly 3 of 4 attributes (so with the given card and the pair's other
+// card they miss a Set by one attribute).
+function pairUpNearMisses(p) {
+  const pairs = validPairs(p);
+  return p.spread.filter((x, k) =>
+    pairs.some(([i, j]) => k !== i && k !== j && (diffCount(x, p.spread[i]) === 1 || diffCount(x, p.spread[j]) === 1))
+  ).length;
+}
+
+test("Pair Up: Spread size, at least one valid pair, no duplicates, near misses only on Hard", () => {
+  const sizes = { easy: 5, medium: 8, hard: 12 };
+  for (const [level, size] of Object.entries(sizes)) {
+    const counts = [0, 0, 0];
+    for (let seed = 0; seed < 500; seed++) {
+      const p = T.generatePuzzle("pair-up", level, T.createRng("pu" + seed));
+      assert.equal(p.given.length, 1);
+      assert.equal(p.spread.length, size);
+      const all = [...p.given, ...p.spread].map(key);
+      assert.equal(new Set(all).size, size + 1, `duplicate card (seed ${seed}, ${level})`);
+      assert.ok(validPairs(p).length >= 1, `no valid pair (seed ${seed}, ${level})`);
+      const misses = pairUpNearMisses(p);
+      if (level === "hard") assert.ok(misses <= 2, `${misses} near misses (seed ${seed})`);
+      else assert.equal(misses, 0, `near miss on ${level} (seed ${seed})`);
+      if (level === "hard") counts[misses]++;
+      assert.equal(p.hasSet, true);
+    }
+    // Hard plants 0, 1 or 2 near misses at random: each count turns up often.
+    if (level === "hard") for (const n of counts) assert.ok(n > 100, `near-miss counts ${counts}`);
+  }
+});
+
+test("Pair Up: generation is repeatable for a seed", () => {
+  const a = T.generatePuzzle("pair-up", "hard", T.createRng("same"));
+  const b = T.generatePuzzle("pair-up", "hard", T.createRng("same"));
+  assert.deepEqual(a, b);
+});
+
+test("Pair Up: checkAnswer accepts every valid pair and explains every wrong one", () => {
+  for (const level of T.LEVELS) {
+    for (let seed = 0; seed < 100; seed++) {
+      const p = T.generatePuzzle("pair-up", level, T.createRng("puchk" + seed));
+      const g = p.given[0];
+      for (let i = 0; i < p.spread.length; i++)
+        for (let j = 0; j < p.spread.length; j++) {
+          if (i === j) continue;
+          const result = T.checkAnswer(p, { picks: [i, j] });
+          assert.equal(result.correct, T.isSet(g, p.spread[i], p.spread[j]));
+          if (result.correct) assert.equal(result.reason, undefined);
+          else assert.deepEqual(result.reason, T.failureReason(g, p.spread[i], p.spread[j]));
+        }
+      assert.equal(T.checkAnswer(p, { picks: [0] }).correct, false);
+      assert.equal(T.checkAnswer(p, { picks: [0, 0] }).correct, false);
+      assert.equal(T.checkAnswer(p, { picks: [0, 1, 2] }).correct, false);
+    }
+  }
+});
+
+test("Pair Up: any of several valid pairs is accepted", () => {
+  // Given 1 red solid diamond; two pairs complete it.
+  const given = [[0, 0, 0, 0]];
+  const spread = [[1, 1, 1, 1], [2, 2, 2, 2], [0, 1, 0, 0], [0, 2, 0, 0], [1, 0, 0, 0]];
+  const p = { drill: "pair-up", level: "easy", given, spread, hasSet: true };
+  assert.equal(T.checkAnswer(p, { picks: [0, 1] }).correct, true);
+  assert.equal(T.checkAnswer(p, { picks: [3, 2] }).correct, true);
+  // 1 red solid diamond + 2 green striped ovals + 2 red solid diamonds: every attribute breaks.
+  assert.deepEqual(T.checkAnswer(p, { picks: [0, 4] }), {
+    correct: false,
+    reason: [
+      { attribute: "number", values: ["1", "2", "2"] },
+      { attribute: "shape", values: ["diamond", "oval", "diamond"] },
+      { attribute: "color", values: ["red", "green", "red"] },
+      { attribute: "shading", values: ["solid", "striped", "solid"] },
+    ],
+  });
+});
+
+test("Pair Up: revealAnswer picks a valid pair", () => {
+  for (const level of T.LEVELS) {
+    for (let seed = 0; seed < 100; seed++) {
+      const p = T.generatePuzzle("pair-up", level, T.createRng("purev" + seed));
+      const answer = T.revealAnswer(p);
+      assert.equal(answer.picks.length, 2);
+      assert.equal(T.checkAnswer(p, answer).correct, true);
+    }
   }
 });
 

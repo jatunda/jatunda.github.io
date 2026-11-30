@@ -3,15 +3,15 @@ const AxeBuilder = require("@axe-core/playwright").default;
 
 const { spreadCards, cardNames, levelButton } = require("./helpers");
 
-test("six Drill tabs in order; Pick the Completer and Find a Set are playable", async ({ page }) => {
+test("six Drill tabs in order; Pick the Completer, Pair Up and Find a Set are playable", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=d1");
   const tabs = page.getByRole("tablist", { name: "Drill" }).getByRole("tab");
   await expect(tabs).toHaveText([
     "Complete the Card", "Pick the Completer", "Pair Up", "Find a Set", "Set or No Set", "Full Game",
   ]);
   await expect(tabs.nth(3)).toHaveAttribute("aria-selected", "true");
-  for (const i of [0, 2, 4, 5]) await expect(tabs.nth(i)).toBeDisabled();
-  await expect(tabs.nth(1)).toBeEnabled();
+  for (const i of [0, 4, 5]) await expect(tabs.nth(i)).toBeDisabled();
+  for (const i of [1, 2]) await expect(tabs.nth(i)).toBeEnabled();
   await expect(page.getByRole("tabpanel", { name: "Find a Set" })).toBeVisible();
 });
 
@@ -76,8 +76,11 @@ test("arrow keys move between the playable Drill tabs", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=d11");
   await page.getByRole("tab", { name: "Find a Set" }).focus();
   await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "Pair Up" })).toBeFocused();
+  await expect(page.getByRole("tab", { name: "Pair Up" })).toHaveAttribute("aria-selected", "true");
+  await expect(spreadCards(page)).toHaveCount(8);
+  await page.keyboard.press("ArrowLeft");
   await expect(page.getByRole("tab", { name: "Pick the Completer" })).toBeFocused();
-  await expect(page.getByRole("tab", { name: "Pick the Completer" })).toHaveAttribute("aria-selected", "true");
   await expect(spreadCards(page)).toHaveCount(6);
 });
 
