@@ -63,7 +63,7 @@
   const state = {
     puzzle: null,
     selected: [],
-    solved: false, // solved or given up: waiting for Next
+    over: false, // solved or given up (failed): waiting for Next
     flashingWrong: false,
     advanceTimer: null,
     wrongTimer: null,
@@ -172,11 +172,9 @@
 
   function newPuzzle() {
     clearTimeout(state.advanceTimer);
-    clearTimeout(state.wrongTimer);
+    clearSelection();
     state.puzzle = T.generatePuzzle(settings.drill, settings.level, rng);
-    state.selected = [];
-    state.solved = false;
-    state.flashingWrong = false;
+    state.over = false;
     nextBtn.disabled = true;
     giveUpBtn.disabled = false;
     statusEl.textContent = "";
@@ -184,9 +182,10 @@
     renderSpread();
   }
 
-  // Ends the Puzzle: from now on only Next (or auto-advance) moves on.
-  function finish() {
-    state.solved = true;
+  // Ends the Puzzle, solved or given up: from now on only Next (or
+  // auto-advance) moves on.
+  function endPuzzle() {
+    state.over = true;
     nextBtn.disabled = false;
     giveUpBtn.disabled = true;
   }
@@ -203,7 +202,10 @@
   }
 
   function toggle(i) {
-    if (state.solved || state.flashingWrong || !state.puzzle.spread[i]) return;
+    if (state.over || state.flashingWrong || !state.puzzle.spread[i]) return;
+    // Starting a new attempt clears the last message, so the live region
+    // announces a repeat "Not a Set" too.
+    if (state.selected.length === 0) statusEl.textContent = "";
     const at = state.selected.indexOf(i);
     if (at >= 0) state.selected.splice(at, 1);
     else state.selected.push(i);
@@ -214,7 +216,7 @@
   function check() {
     const buttons = state.selected.map((i) => cardButtons()[i]);
     if (T.checkAnswer(state.puzzle, { picks: state.selected }).correct) {
-      finish();
+      endPuzzle();
       buttons.forEach((b) => b.classList.add("correct"));
       statusEl.textContent = "Set!";
       state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
@@ -229,9 +231,9 @@
   }
 
   function giveUp() {
-    if (state.solved) return;
+    if (state.over) return;
     clearSelection();
-    finish();
+    endPuzzle();
     const { picks } = T.revealAnswer(state.puzzle);
     const buttons = cardButtons();
     picks.forEach((i) => buttons[i].classList.add("revealed"));
@@ -241,7 +243,7 @@
   }
 
   function next() {
-    if (state.solved) newPuzzle();
+    if (state.over) newPuzzle();
   }
 
   // --- Drill tabs, Level buttons, mute ---

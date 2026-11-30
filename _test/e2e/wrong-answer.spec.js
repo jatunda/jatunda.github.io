@@ -1,35 +1,10 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-
-// Read card names back into Values ("2 red striped ovals"), as a user would.
-const WORDS = [
-  ["1", "2", "3"],
-  ["diamond", "oval", "squiggle"],
-  ["red", "green", "purple"],
-  ["solid", "striped", "empty"],
-];
-function parse(name) {
-  const [n, color, shading, shape] = name.trim().split(/\s+/);
-  return [
-    WORDS[0].indexOf(n),
-    WORDS[1].indexOf(shape.replace(/s$/, "")),
-    WORDS[2].indexOf(color),
-    WORDS[3].indexOf(shading),
-  ];
-}
-const isSet = (a, b, c) => [0, 1, 2, 3].every((i) => (a[i] + b[i] + c[i]) % 3 === 0);
+const { parse, isSet, findTrio } = require("./helpers");
 
 const spread = (page) => page.getByRole("group", { name: "Spread" });
 const spreadCards = (page) => spread(page).getByRole("button");
 const cardNames = (page) => spreadCards(page).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-
-function findTrio(values, wantSet) {
-  for (let i = 0; i < values.length; i++)
-    for (let j = i + 1; j < values.length; j++)
-      for (let k = j + 1; k < values.length; k++)
-        if (isSet(values[i], values[j], values[k]) === wantSet) return [i, j, k];
-  throw new Error("no such trio");
-}
 
 // Replace Web Audio with a stub that counts how many sounds start.
 async function countBuzzes(page) {
@@ -124,6 +99,22 @@ test("Give up during the red flash still reveals a Set", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("Here is a Set");
 });
 
+test("a second wrong pick is announced again", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=w1");
+  const status = page.getByRole("status");
+  const trio = await pickWrong(page);
+  await expect(status).toContainText("Not a Set");
+  await expect(spreadCards(page).nth(trio[0])).toHaveAttribute("aria-pressed", "false");
+
+  // The message stays up until the next attempt starts, then clears, so the
+  // same text is a fresh change for screen readers.
+  await expect(status).toContainText("Not a Set");
+  await spreadCards(page).nth(trio[0]).click();
+  await expect(status).toHaveText("");
+  for (const i of trio.slice(1)) await spreadCards(page).nth(i).click();
+  await expect(status).toContainText("Not a Set");
+});
+
 test("feedback goes to a polite live region", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=w1");
   const status = page.getByRole("status");
@@ -132,12 +123,23 @@ test("feedback goes to a polite live region", async ({ page }) => {
   expect(await status.getAttribute("aria-live")).not.toBe("off");
 });
 
+async function expectNoSeriousAxe(page) {
+  const results = await new AxeBuilder({ page }).analyze();
+  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
+  expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
+}
+
+test("axe: no serious or critical violations during the red flash", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=w1");
+  await pickWrong(page);
+  await expect(spread(page).locator(".wrong")).toHaveCount(3);
+  await expectNoSeriousAxe(page);
+});
+
 test("axe: no serious or critical violations after a Give up", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=w2");
   await expect(spreadCards(page)).toHaveCount(9);
   await page.getByRole("button", { name: "Give up" }).click();
   await expect(spread(page).locator(".revealed")).toHaveCount(3);
-  const results = await new AxeBuilder({ page }).analyze();
-  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-  expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
+  await expectNoSeriousAxe(page);
 });

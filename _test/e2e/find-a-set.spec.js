@@ -1,24 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-
-// Parse a card's accessible name ("2 red striped ovals") back into Values.
-// This is the test's own oracle: it only uses what a user can read.
-const WORDS = [
-  ["1", "2", "3"],
-  ["diamond", "oval", "squiggle"],
-  ["red", "green", "purple"],
-  ["solid", "striped", "empty"],
-];
-function parse(name) {
-  const [n, color, shading, shape] = name.trim().split(/\s+/);
-  return [
-    WORDS[0].indexOf(n),
-    WORDS[1].indexOf(shape.replace(/s$/, "")),
-    WORDS[2].indexOf(color),
-    WORDS[3].indexOf(shading),
-  ];
-}
-const isSet = (a, b, c) => [0, 1, 2, 3].every((i) => (a[i] + b[i] + c[i]) % 3 === 0);
+const { parse, isSet, findTrio } = require("./helpers");
 
 async function readSpread(page) {
   const cards = page.getByRole("group", { name: "Spread" }).getByRole("button");
@@ -27,13 +9,6 @@ async function readSpread(page) {
   return { cards, names, values: names.map(parse) };
 }
 
-function findTrio(values, wantSet) {
-  for (let i = 0; i < values.length; i++)
-    for (let j = i + 1; j < values.length; j++)
-      for (let k = j + 1; k < values.length; k++)
-        if (isSet(values[i], values[j], values[k]) === wantSet) return [i, j, k];
-  throw new Error("no such trio");
-}
 
 test("a correct pick turns green and advances to a new Puzzle", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=e2e-1");

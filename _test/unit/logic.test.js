@@ -189,6 +189,6 @@ test("revealAnswer (Find a Set): returns a pick that checkAnswer accepts (many s
 test("revealAnswer: a Spread with no Set reveals no picks", () => {
   // Four cards, no three of which form a Set.
   const spread = [[0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0], [1, 1, 0, 0]];
-  const p = { drill: "find-a-set", level: "easy", given: [], spread, hasSet: false };
+  const p = { drill: "set-or-no-set", level: "easy", given: [], spread, hasSet: false };
   assert.deepEqual(T.revealAnswer(p), { picks: [] });
 });

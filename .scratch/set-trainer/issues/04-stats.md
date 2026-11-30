@@ -11,3 +11,10 @@
 - [ ] A wrong pick or Give up resets the streak and doesn't count as a first-try success.
 - [ ] Logic module exposes stats computation from an attempt log; Node tests cover rate, streak reset and average time.
 - [ ] Playwright: seeded correct then wrong-then-correct Puzzles produce the expected stats text.
+
+## Comments
+
+Ticket 03 review follow-ups:
+
+- The page's `state.over` flag means "solved or given up". Give up is a failed Puzzle, so stats must log the Give up itself (`giveUp()` in `set_trainer/page.js`), not infer success from `state.over`.
+- Page tests still check internal CSS classes (`correct`, `wrong`, `revealed`, `shake`). If the stats work adds visible text or ARIA state for these, switch the assertions to it.
