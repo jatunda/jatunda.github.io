@@ -125,6 +125,29 @@
     return { picks: [] };
   }
 
+  // Stats are kept per Drill and Level; a Drill without Levels has one set.
+  function statsKey(drill, level) {
+    const d = drillById(drill);
+    return d && d.levels.length ? `${drill}/${level}` : drill;
+  }
+
+  // log: one entry per finished Puzzle, oldest first:
+  // { ms (time from appearing to solved or given up), wrongPicks, gaveUp }.
+  // A first-try success has no wrong pick and no Give up; anything else ends
+  // the streak. Average time covers solved Puzzles only (null if none).
+  function computeStats(log) {
+    const firstTry = (e) => e.wrongPicks === 0 && !e.gaveUp;
+    let streak = 0;
+    while (streak < log.length && firstTry(log[log.length - 1 - streak])) streak++;
+    const solvedTimes = log.filter((e) => !e.gaveUp).map((e) => e.ms);
+    return {
+      attempted: log.length,
+      firstTryRate: log.length ? log.filter(firstTry).length / log.length : null,
+      streak,
+      avgSolveMs: solvedTimes.length ? solvedTimes.reduce((a, b) => a + b, 0) / solvedTimes.length : null,
+    };
+  }
+
   const VALUES = {
     number: [1, 2, 3],
     shape: ["diamond", "oval", "squiggle"],
@@ -143,5 +166,6 @@
     ALL_CARDS, VALUES, isSet, completingCard, cardName,
     LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings,
     createRng, generatePuzzle, checkAnswer, revealAnswer,
+    statsKey, computeStats,
   };
 });

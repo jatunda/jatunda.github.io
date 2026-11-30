@@ -4,13 +4,13 @@
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Stats are kept separately for each Drill and Level, in memory only.
-- [ ] Attempted, first-try rate, streak and average solve time all display and update after each Puzzle.
-- [ ] A wrong pick or Give up resets the streak and doesn't count as a first-try success.
-- [ ] Logic module exposes stats computation from an attempt log; Node tests cover rate, streak reset and average time.
-- [ ] Playwright: seeded correct then wrong-then-correct Puzzles produce the expected stats text.
+- [x] Stats are kept separately for each Drill and Level, in memory only.
+- [x] Attempted, first-try rate, streak and average solve time all display and update after each Puzzle.
+- [x] A wrong pick or Give up resets the streak and doesn't count as a first-try success.
+- [x] Logic module exposes stats computation from an attempt log; Node tests cover rate, streak reset and average time.
+- [x] Playwright: seeded correct then wrong-then-correct Puzzles produce the expected stats text.
 
 ## Comments
 

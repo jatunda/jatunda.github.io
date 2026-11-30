@@ -40,6 +40,12 @@
   const statusEl = document.getElementById("status");
   const nextBtn = document.getElementById("next");
   const giveUpBtn = document.getElementById("give-up");
+  const statEls = {
+    attempted: document.getElementById("stat-attempted"),
+    firstTry: document.getElementById("stat-first-try"),
+    streak: document.getElementById("stat-streak"),
+    avgTime: document.getElementById("stat-avg-time"),
+  };
 
   // Browser storage can be blocked; the page then runs on defaults.
   function loadSettings() {
@@ -64,10 +70,27 @@
     puzzle: null,
     selected: [],
     over: false, // solved or given up (failed): waiting for Next
+    startedAt: 0, // when the Puzzle appeared (performance.now)
+    wrongPicks: 0,
     flashingWrong: false,
     advanceTimer: null,
     wrongTimer: null,
   };
+
+  // This sitting's attempt logs, one per Drill and Level (memory only).
+  const logs = {};
+  function currentLog() {
+    const key = T.statsKey(settings.drill, settings.level);
+    return (logs[key] = logs[key] || []);
+  }
+
+  function renderStats() {
+    const s = T.computeStats(currentLog());
+    statEls.attempted.textContent = String(s.attempted);
+    statEls.firstTry.textContent = s.firstTryRate === null ? "–" : Math.round(s.firstTryRate * 100) + "%";
+    statEls.streak.textContent = String(s.streak);
+    statEls.avgTime.textContent = s.avgSolveMs === null ? "–" : (s.avgSolveMs / 1000).toFixed(1) + " s";
+  }
 
   // A short, low two-tone buzz made with Web Audio (no audio file).
   let audio = null;
@@ -175,6 +198,8 @@
     clearSelection();
     state.puzzle = T.generatePuzzle(settings.drill, settings.level, rng);
     state.over = false;
+    state.startedAt = performance.now();
+    state.wrongPicks = 0;
     nextBtn.disabled = true;
     giveUpBtn.disabled = false;
     statusEl.textContent = "";
@@ -182,12 +207,14 @@
     renderSpread();
   }
 
-  // Ends the Puzzle, solved or given up: from now on only Next (or
-  // auto-advance) moves on.
-  function endPuzzle() {
+  // Ends the Puzzle, solved or given up, and logs it for the stats: from now
+  // on only Next (or auto-advance) moves on.
+  function endPuzzle(gaveUp) {
     state.over = true;
     nextBtn.disabled = false;
     giveUpBtn.disabled = true;
+    currentLog().push({ ms: performance.now() - state.startedAt, wrongPicks: state.wrongPicks, gaveUp });
+    renderStats();
   }
 
   // Drop the current selection and any red flash.
@@ -216,12 +243,13 @@
   function check() {
     const buttons = state.selected.map((i) => cardButtons()[i]);
     if (T.checkAnswer(state.puzzle, { picks: state.selected }).correct) {
-      endPuzzle();
+      endPuzzle(false);
       buttons.forEach((b) => b.classList.add("correct"));
       statusEl.textContent = "Set!";
       state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
     } else {
       state.flashingWrong = true;
+      state.wrongPicks++;
       buttons.forEach((b) => b.classList.add("wrong"));
       statusEl.textContent = "Not a Set. Try again.";
       buzz();
@@ -233,7 +261,7 @@
   function giveUp() {
     if (state.over) return;
     clearSelection();
-    endPuzzle();
+    endPuzzle(true);
     const { picks } = T.revealAnswer(state.puzzle);
     const buttons = cardButtons();
     picks.forEach((i) => buttons[i].classList.add("revealed"));
@@ -298,6 +326,7 @@
     Object.assign(settings, change);
     saveSettings();
     renderChoices();
+    renderStats();
     newPuzzle();
   }
 
@@ -329,5 +358,6 @@
   buildPatterns();
   buildTabs();
   renderChoices();
+  renderStats();
   newPuzzle();
 })();

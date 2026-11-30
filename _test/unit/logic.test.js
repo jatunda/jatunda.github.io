@@ -192,3 +192,45 @@ test("revealAnswer: a Spread with no Set reveals no picks", () => {
   const p = { drill: "set-or-no-set", level: "easy", given: [], spread, hasSet: false };
   assert.deepEqual(T.revealAnswer(p), { picks: [] });
 });
+
+// --- Stats ---
+
+const solved = (ms, wrongPicks = 0) => ({ ms, wrongPicks, gaveUp: false });
+const gaveUp = (ms, wrongPicks = 0) => ({ ms, wrongPicks, gaveUp: true });
+
+test("computeStats: an empty log has nothing to report", () => {
+  assert.deepEqual(T.computeStats([]), { attempted: 0, firstTryRate: null, streak: 0, avgSolveMs: null });
+});
+
+test("computeStats: first-try rate counts only Puzzles with no wrong pick and no Give up", () => {
+  const s = T.computeStats([solved(1000), solved(2000, 1), gaveUp(3000), solved(4000)]);
+  assert.equal(s.attempted, 4);
+  assert.equal(s.firstTryRate, 0.5);
+});
+
+test("computeStats: a wrong pick resets the streak", () => {
+  assert.equal(T.computeStats([solved(1), solved(1), solved(1)]).streak, 3);
+  assert.equal(T.computeStats([solved(1), solved(1), solved(1, 2)]).streak, 0);
+  assert.equal(T.computeStats([solved(1), solved(1, 1), solved(1), solved(1)]).streak, 2);
+});
+
+test("computeStats: a Give up resets the streak, even with no wrong pick", () => {
+  assert.equal(T.computeStats([solved(1), solved(1), gaveUp(1)]).streak, 0);
+  assert.equal(T.computeStats([gaveUp(1), solved(1)]).streak, 1);
+});
+
+test("computeStats: average time is over solved Puzzles only, wrong picks included", () => {
+  const s = T.computeStats([solved(2000), solved(5000, 3), gaveUp(60000)]);
+  assert.equal(s.avgSolveMs, 3500);
+  assert.equal(T.computeStats([gaveUp(1000)]).avgSolveMs, null);
+});
+
+test("statsKey: separate per Drill and Level; Drills without Levels ignore the Level", () => {
+  const keys = new Set();
+  for (const d of T.DRILLS)
+    for (const l of T.LEVELS) keys.add(T.statsKey(d.id, l));
+  // 4 Drills x 3 Levels + 2 Drills without Levels
+  assert.equal(keys.size, 14);
+  assert.equal(T.statsKey("full-game", "easy"), T.statsKey("full-game", "hard"));
+  assert.notEqual(T.statsKey("find-a-set", "easy"), T.statsKey("find-a-set", "hard"));
+});

@@ -249,3 +249,35 @@ h2 {
   height: 0;
   overflow: hidden;
 }
+
+/* Stats for the current Drill and Level: four figures in a row (two on narrow screens). */
+.stats {
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 1px solid var(--card-border);
+}
+.stats h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+.stats dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+@media (max-width: 420px) {
+  .stats dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.stats dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.stats dd {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
