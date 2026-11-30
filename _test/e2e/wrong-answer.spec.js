@@ -1,10 +1,8 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio } = require("./helpers");
+const { parse, isSet, findTrio, spreadCards, cardNames } = require("./helpers");
 
 const spread = (page) => page.getByRole("group", { name: "Spread" });
-const spreadCards = (page) => spread(page).getByRole("button");
-const cardNames = (page) => spreadCards(page).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
 
 // Replace Web Audio with a stub that counts how many sounds start.
 async function countBuzzes(page) {

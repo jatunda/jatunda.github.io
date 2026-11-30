@@ -209,7 +209,7 @@
 
   // Ends the Puzzle, solved or given up, and logs it for the stats: from now
   // on only Next (or auto-advance) moves on.
-  function endPuzzle(gaveUp) {
+  function endPuzzle({ gaveUp }) {
     state.over = true;
     nextBtn.disabled = false;
     giveUpBtn.disabled = true;
@@ -243,7 +243,7 @@
   function check() {
     const buttons = state.selected.map((i) => cardButtons()[i]);
     if (T.checkAnswer(state.puzzle, { picks: state.selected }).correct) {
-      endPuzzle(false);
+      endPuzzle({ gaveUp: false });
       buttons.forEach((b) => b.classList.add("correct"));
       statusEl.textContent = "Set!";
       state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
@@ -261,7 +261,7 @@
   function giveUp() {
     if (state.over) return;
     clearSelection();
-    endPuzzle(true);
+    endPuzzle({ gaveUp: true });
     const { picks } = T.revealAnswer(state.puzzle);
     const buttons = cardButtons();
     picks.forEach((i) => buttons[i].classList.add("revealed"));

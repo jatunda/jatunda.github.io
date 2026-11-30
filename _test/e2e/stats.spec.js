@@ -1,21 +1,17 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio } = require("./helpers");
-
-const spreadCards = (page) => page.getByRole("group", { name: "Spread" }).getByRole("button");
-const cardValues = async (page) =>
-  (await spreadCards(page).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")))).map(parse);
+const { parse, findTrio, spreadCards, cardNames } = require("./helpers");
 
 // The stats panel as { label: value }, read from its visible text.
 async function readStats(page) {
   const panel = page.getByRole("region", { name: "Stats" });
-  const terms = await panel.locator("dt").allInnerTexts();
-  const values = await panel.locator("dd").allInnerTexts();
+  const terms = await panel.getByRole("term").allInnerTexts();
+  const values = await panel.getByRole("definition").allInnerTexts();
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
 async function pick(page, wantSet) {
   await expect(spreadCards(page)).toHaveCount(9);
-  const trio = findTrio(await cardValues(page), wantSet);
+  const trio = findTrio((await cardNames(page)).map(parse), wantSet);
   for (const i of trio) await spreadCards(page).nth(i).click();
 }
 

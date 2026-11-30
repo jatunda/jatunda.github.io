@@ -28,4 +28,7 @@ function findTrio(values, wantSet) {
   throw new Error("no such trio");
 }
 
-module.exports = { parse, isSet, findTrio };
+const spreadCards = (page) => page.getByRole("group", { name: "Spread" }).getByRole("button");
+const cardNames = (page) => spreadCards(page).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+
+module.exports = { parse, isSet, findTrio, spreadCards, cardNames };

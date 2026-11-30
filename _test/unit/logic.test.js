@@ -229,8 +229,8 @@ test("statsKey: separate per Drill and Level; Drills without Levels ignore the L
   const keys = new Set();
   for (const d of T.DRILLS)
     for (const l of T.LEVELS) keys.add(T.statsKey(d.id, l));
-  // 4 Drills x 3 Levels + 2 Drills without Levels
-  assert.equal(keys.size, 14);
+  const expected = T.DRILLS.reduce((n, d) => n + Math.max(d.levels.length, 1), 0);
+  assert.equal(keys.size, expected);
   assert.equal(T.statsKey("full-game", "easy"), T.statsKey("full-game", "hard"));
   assert.notEqual(T.statsKey("find-a-set", "easy"), T.statsKey("find-a-set", "hard"));
 });

@@ -20,3 +20,9 @@
 - [ ] Clearer names in `set_trainer/page.js`: `renderChoices()` draws the tabs, title, hint, Level buttons and mute (e.g. `renderSettings`); `choose(change)` applies a settings change (e.g. `applySettings`).
 - [ ] The mute click handler in `set_trainer/page.js` repeats `choose`'s update → save → redraw steps without starting a new Puzzle. Share one path for both.
 - [ ] Once Pick the Completer is enabled, add a Playwright test that the chosen Drill persists after a reload (ticket 02 could only test Level and mute). The test that Level buttons are hidden for Complete the Card and Full Game waits for ticket 07 or 09.
+
+Ticket 04 review follow-ups:
+
+- Page tests still assert internal CSS classes (`correct`, `wrong`, `revealed`, `shake`) in `_test/e2e/find-a-set.spec.js` and `_test/e2e/wrong-answer.spec.js`. Stats added no visible text or ARIA state for these. If this Drill adds some (e.g. a visible "wrong" reason), switch those assertions to it.
+- `spreadCards` and `cardNames` now live in `_test/e2e/helpers.js`; `find-a-set.spec.js` still defines its own copies.
+- Stats: a Puzzle left by switching Drill or Level isn't logged; a solve after a wrong pick leaves the streak at 0. Both follow the spec as written.
