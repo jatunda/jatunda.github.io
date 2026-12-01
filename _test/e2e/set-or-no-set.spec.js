@@ -1,0 +1,116 @@
+const { test, expect } = require("@playwright/test");
+const AxeBuilder = require("@axe-core/playwright").default;
+const { parse, isSet, findTrio, cardKey, spreadCards, cardNames, levelButton, readStats } = require("./helpers");
+
+const noSetButton = (page) => page.getByRole("button", { name: /^No Set/ });
+const status = (page) => page.getByRole("status");
+
+const hasSet = (values) => {
+  try {
+    findTrio(values, true);
+    return true;
+  } catch (e) {
+    return false;
+  }
+};
+
+// Opens Set or No Set with the first seed (from `prefix`0 on) whose Spread
+// has (or hasn't) a Set, as the user can check from the card names.
+async function open(page, prefix, wantSet, level = "Medium", size = 12) {
+  for (let n = 0; n < 30; n++) {
+    await page.goto(`/set_trainer.html?seed=${prefix}${n}`);
+    await page.getByRole("tab", { name: "Set or No Set" }).click();
+    await levelButton(page, level).click();
+    await expect(spreadCards(page)).toHaveCount(size);
+    const names = await cardNames(page);
+    const values = names.map(parse);
+    // Nothing focused, so Enter reaches the page rather than the Level button.
+    await page.evaluate(() => document.activeElement.blur());
+    if (hasSet(values) === wantSet) return { names, values };
+  }
+  throw new Error("no such seed");
+}
+
+test("Spreads of 9 / 12 / 15 cards, and the No Set button only in this Drill", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await expect(noSetButton(page)).toBeHidden();
+  await page.getByRole("tab", { name: "Set or No Set" }).click();
+  await expect(noSetButton(page)).toBeVisible();
+  for (const [level, size] of [["Easy", 9], ["Medium", 12], ["Hard", 15]]) {
+    await levelButton(page, level).click();
+    await expect(spreadCards(page)).toHaveCount(size);
+  }
+  // On Hard, cards 10-15 are on keys a-f.
+  await page.keyboard.press(cardKey(14));
+  await expect(spreadCards(page).nth(14)).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("tab", { name: "Pair Up" }).click();
+  await expect(noSetButton(page)).toBeHidden();
+});
+
+test("no sideways scrolling at phone width on Hard", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await open(page, "s8-", true, "Hard", 15);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("a correct No Set call solves the Puzzle", async ({ page }) => {
+  const { names } = await open(page, "s2-", false);
+  await noSetButton(page).click();
+  await expect(status(page)).toHaveText("Right: no Set.");
+  await expect(noSetButton(page)).toBeDisabled();
+  expect((await readStats(page)).Streak).toBe("1");
+  await expect.poll(() => cardNames(page)).not.toEqual(names);
+});
+
+test("Enter makes the call; a wrong call buzzes and you keep looking", async ({ page }) => {
+  const { names, values } = await open(page, "s3-", true);
+  await page.keyboard.press("Enter");
+  await expect(status(page)).toHaveText("There is a Set here. Keep looking.");
+  await expect(page.getByRole("group", { name: "Spread" })).toHaveClass(/shake/);
+  await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
+  expect(await cardNames(page)).toEqual(names);
+
+  // Then find the Set: solved, but not on the first try.
+  for (const i of findTrio(values, true)) await page.keyboard.press(cardKey(i));
+  await expect(status(page)).toHaveText("Set!");
+  const stats = await readStats(page);
+  expect([stats.Attempted, stats["First try"], stats.Streak]).toEqual(["1", "0%", "0"]);
+});
+
+test("Give up shows a Set, or says there is none", async ({ page }) => {
+  await open(page, "s4-", true, "Easy", 9);
+  await page.getByRole("button", { name: "Give up" }).click();
+  const text = await status(page).innerText();
+  const m = text.match(/^Here is a Set: (.+), (.+), (.+)\. Press Next to go on\.$/);
+  expect(m, text).not.toBeNull();
+  expect(isSet(parse(m[1]), parse(m[2]), parse(m[3]))).toBe(true);
+
+  await open(page, "s5-", false, "Easy", 9);
+  await page.getByRole("button", { name: "Give up" }).click();
+  await expect(status(page)).toHaveText("There is no Set here. Press Next to go on.");
+});
+
+test("Enter moves on once the Puzzle is over", async ({ page }) => {
+  const { names } = await open(page, "s6-", false);
+  await page.keyboard.press("Enter");
+  await expect(status(page)).toHaveText("Right: no Set.");
+  await page.keyboard.press("Enter");
+  expect(await cardNames(page)).not.toEqual(names);
+  await expect(noSetButton(page)).toBeEnabled();
+});
+
+test("axe: no serious or critical violations, including after a wrong call", async ({ page }) => {
+  await open(page, "s7-", true, "Hard", 15);
+  const scan = async () => {
+    const results = await new AxeBuilder({ page }).analyze();
+    const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
+    expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
+  };
+  await scan();
+  await noSetButton(page).click();
+  await expect(status(page)).toContainText("Keep looking");
+  await scan();
+});

@@ -21,6 +21,7 @@
     },
     "pair-up": { hint: "Tap two cards that make a Set with the given card, or press their keys.", revealed: "Here is a pair" },
     "find-a-set": { hint: "Tap three cards that form a Set, or press the key shown on each card." },
+    "set-or-no-set": { hint: "Tap three cards that form a Set, or press No Set (Enter) if there is none." },
   };
 
   // Symbol shapes, centred on (0, 0), about 70 wide and 28 tall.
@@ -50,6 +51,7 @@
   const statusEl = document.getElementById("status");
   const nextBtn = document.getElementById("next");
   const giveUpBtn = document.getElementById("give-up");
+  const noSetBtn = document.getElementById("no-set");
   const statEls = {
     attempted: document.getElementById("stat-attempted"),
     firstTry: document.getElementById("stat-first-try"),
@@ -324,6 +326,7 @@
     state.rowsRight = T.ATTRIBUTES.map(() => false);
     nextBtn.disabled = true;
     giveUpBtn.disabled = false;
+    noSetBtn.disabled = false;
     statusEl.textContent = "";
     renderGiven();
     // Rows of cards on screen (given row included), so the cards fit a short
@@ -345,6 +348,7 @@
     state.over = true;
     nextBtn.disabled = false;
     giveUpBtn.disabled = true;
+    noSetBtn.disabled = true;
     currentLog().push({ ms: performance.now() - state.startedAt, wrongPicks: state.wrongPicks, gaveUp });
     renderStats();
   }
@@ -395,6 +399,22 @@
       buzz();
       shake(spreadEl);
       state.wrongTimer = setTimeout(clearSelection, WRONG_FLASH_MS);
+    }
+  }
+
+  // A No Set call: right solves the Puzzle; wrong buzzes and you keep looking.
+  function callNoSet() {
+    if (state.over || !T.drillById(settings.drill).noSetCall) return;
+    clearSelection();
+    if (T.checkAnswer(state.puzzle, { noSet: true }).correct) {
+      endPuzzle({ gaveUp: false });
+      say("Right: no Set.");
+      state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
+    } else {
+      state.wrongPicks++;
+      say("There is a Set here. Keep looking.");
+      buzz();
+      shake(spreadEl);
     }
   }
 
@@ -483,6 +503,7 @@
     titleEl.textContent = drill.name;
     hintEl.textContent = (TEXT[drill.id] || {}).hint || "";
     levelsEl.hidden = drill.levels.length === 0;
+    noSetBtn.hidden = !drill.noSetCall;
     for (const btn of levelsEl.querySelectorAll("button")) {
       btn.setAttribute("aria-pressed", String(btn.dataset.level === settings.level));
     }
@@ -510,13 +531,18 @@
 
   nextBtn.addEventListener("click", next);
   giveUpBtn.addEventListener("click", giveUp);
+  noSetBtn.addEventListener("click", callNoSet);
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const pos = CARD_KEYS.indexOf(e.key.toLowerCase());
     if (e.key.length === 1 && pos >= 0) answerUi().key(pos);
-    else if (e.key === "n" || e.key === "N" || e.key === "Enter") {
-      if (e.key === "Enter" && document.activeElement && document.activeElement.tagName === "BUTTON") return;
-      next();
+    else if (e.key === "n" || e.key === "N") next();
+    else if (e.key === "Enter") {
+      // A focused button handles Enter itself.
+      if (document.activeElement && document.activeElement.tagName === "BUTTON") return;
+      // Enter makes a No Set call while the Puzzle is open, else moves on.
+      if (!state.over && T.drillById(settings.drill).noSetCall) callNoSet();
+      else next();
     }
   });
 

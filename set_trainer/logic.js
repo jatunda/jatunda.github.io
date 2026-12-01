@@ -61,15 +61,16 @@
   //   the completing card). See ANSWERS.
   // - pickSize: how many Spread cards make one answer ("cards" Drills).
   // - explains: a wrong answer comes with a reason (Drills 1-3).
+  // - noSetCall: you may also answer with a No Set call ({ noSet: true }).
   // - generate(level, size, rng): returns { given, spread, hasSet }; null
   //   until the Drill is built. ready (derived): the Drill can generate.
   const DRILLS = [
-    { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, answerBy: "values", pickSize: null, explains: true, generate: completeTheCard },
-    { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 10 }, answerBy: "cards", pickSize: 1, explains: true, generate: pickTheCompleter },
-    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, answerBy: "cards", pickSize: 2, explains: true, generate: pairUp },
-    { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: false, generate: findASet },
-    { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 9, medium: 12, hard: 15 }, answerBy: "cards", pickSize: 3, explains: false, generate: null },
-    { id: "full-game", name: "Full Game", spreadSizes: null, answerBy: "cards", pickSize: 3, explains: false, generate: null },
+    { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, answerBy: "values", pickSize: null, explains: true, noSetCall: false, generate: completeTheCard },
+    { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 10 }, answerBy: "cards", pickSize: 1, explains: true, noSetCall: false, generate: pickTheCompleter },
+    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, answerBy: "cards", pickSize: 2, explains: true, noSetCall: false, generate: pairUp },
+    { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: false, generate: findASet },
+    { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 9, medium: 12, hard: 15 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: setOrNoSet },
+    { id: "full-game", name: "Full Game", spreadSizes: null, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: null },
   ];
   for (const d of DRILLS) {
     d.levels = d.spreadSizes ? LEVELS.filter((l) => l in d.spreadSizes) : [];
@@ -132,6 +133,11 @@
 
   // Find a Set: plant one Set, fill the rest at random.
   function findASet(level, size, rng) {
+    return { given: [], spread: plantedSet(size, rng), hasSet: true };
+  }
+
+  // A Spread of `size` cards: one planted Set, the rest at random.
+  function plantedSet(size, rng) {
     const pool = shuffle(ALL_CARDS, rng);
     const a = pool[0], b = pool[1];
     const c = completingCard(a, b);
@@ -139,7 +145,30 @@
     for (let i = 2; spread.length < size; i++) {
       if (!sameCard(pool[i], c)) spread.push(pool[i]);
     }
-    return { given: [], spread: shuffle(spread, rng), hasSet: true };
+    return shuffle(spread, rng);
+  }
+
+  // Set or No Set: a fair coin says whether the Spread has a Set.
+  function setOrNoSet(level, size, rng) {
+    const hasSet = rng() < 0.5;
+    return { given: [], spread: hasSet ? plantedSet(size, rng) : setFreeSpread(size, rng), hasSet };
+  }
+
+  // A Spread of `size` cards with no Set: add random cards one at a time,
+  // skipping any that completes a Set with two already chosen. A Set-free
+  // collection of 20 cards exists, and a build almost always reaches 15 or
+  // more; if one gets stuck short of `size`, start again.
+  function setFreeSpread(size, rng) {
+    for (;;) {
+      const spread = [];
+      const blocked = new Set(); // cards that would complete a Set
+      for (const x of shuffle(ALL_CARDS, rng)) {
+        if (blocked.has(x.join(""))) continue;
+        for (const y of spread) blocked.add(completingCard(x, y).join(""));
+        spread.push(x);
+        if (spread.length === size) return spread;
+      }
+    }
   }
 
   // Complete the Card: two given cards and no Spread; you name the Values.
@@ -270,9 +299,18 @@
   };
 
   // Returns { correct }, plus { reason } for a wrong answer where the Drill
-  // explains. See ANSWERS for each answer's shape.
+  // explains. See ANSWERS for each answer's shape. In a Drill that takes a
+  // No Set call, { noSet: true } is correct when the Spread has no Set.
   function checkAnswer(puzzle, answer) {
-    return ANSWERS[drillById(puzzle.drill).answerBy].check(puzzle, answer);
+    const drill = drillById(puzzle.drill);
+    if (answer.noSet) return { correct: drill.noSetCall && !containsSet(puzzle.spread) };
+    return ANSWERS[drill.answerBy].check(puzzle, answer);
+  }
+
+  function containsSet(cards) {
+    for (const [i, j, k] of combinations(cards.length, SET_SIZE))
+      if (isSet(cards[i], cards[j], cards[k])) return true;
+    return false;
   }
 
   // An answer the player could have given; used by Give up. See ANSWERS.

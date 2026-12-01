@@ -3,15 +3,15 @@ const AxeBuilder = require("@axe-core/playwright").default;
 
 const { spreadCards, cardNames, levelButton } = require("./helpers");
 
-test("six Drill tabs in order; Drills 1-4 are playable", async ({ page }) => {
+test("six Drill tabs in order; Drills 1-5 are playable", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=d1");
   const tabs = page.getByRole("tablist", { name: "Drill" }).getByRole("tab");
   await expect(tabs).toHaveText([
     "Complete the Card", "Pick the Completer", "Pair Up", "Find a Set", "Set or No Set", "Full Game",
   ]);
   await expect(tabs.nth(3)).toHaveAttribute("aria-selected", "true");
-  for (const i of [4, 5]) await expect(tabs.nth(i)).toBeDisabled();
-  for (const i of [0, 1, 2]) await expect(tabs.nth(i)).toBeEnabled();
+  await expect(tabs.nth(5)).toBeDisabled();
+  for (const i of [0, 1, 2, 4]) await expect(tabs.nth(i)).toBeEnabled();
   await expect(page.getByRole("tabpanel", { name: "Find a Set" })).toBeVisible();
 });
 

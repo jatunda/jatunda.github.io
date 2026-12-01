@@ -145,7 +145,7 @@ test("DRILLS: only Drills that can generate Puzzles are ready", () => {
   }
   assert.deepEqual(
     T.DRILLS.filter((d) => d.ready).map((d) => d.id),
-    ["complete-the-card", "pick-the-completer", "pair-up", "find-a-set"]
+    ["complete-the-card", "pick-the-completer", "pair-up", "find-a-set", "set-or-no-set"]
   );
 });
 
@@ -522,4 +522,78 @@ test("Complete the Card: revealAnswer gives the completing card", () => {
 
 test("Complete the Card: stats are kept per Drill, whatever the Level", () => {
   assert.equal(T.statsKey("complete-the-card", "easy"), T.statsKey("complete-the-card", "hard"));
+});
+
+// --- Set or No Set ---
+
+test("Set or No Set: Spread size, no duplicates, hasSet matches the Spread (many seeds)", () => {
+  const sizes = { easy: 9, medium: 12, hard: 15 };
+  for (const [level, size] of Object.entries(sizes)) {
+    for (let seed = 0; seed < 300; seed++) {
+      const p = T.generatePuzzle("set-or-no-set", level, T.createRng("sns" + seed));
+      assert.equal(p.spread.length, size);
+      assert.equal(new Set(p.spread.map(key)).size, size, "duplicate card");
+      assert.deepEqual(p.given, []);
+      assert.equal(p.hasSet, containsSet(p.spread), `seed ${seed} ${level}`);
+    }
+  }
+});
+
+test("Set or No Set: a Spread has a Set close to half the time", () => {
+  for (const level of T.LEVELS) {
+    const n = 1000;
+    let withSet = 0;
+    for (let seed = 0; seed < n; seed++) {
+      if (T.generatePuzzle("set-or-no-set", level, T.createRng("rate" + seed)).hasSet) withSet++;
+    }
+    // A fair coin: sd is sqrt(0.25 / 1000), about 0.016, so +-0.05 is over 3 sd.
+    assert.ok(Math.abs(withSet / n - 0.5) < 0.05, `${level}: ${withSet}/${n}`);
+  }
+});
+
+test("Set or No Set: generation is repeatable for a seed", () => {
+  const p1 = T.generatePuzzle("set-or-no-set", "hard", T.createRng(7));
+  const p2 = T.generatePuzzle("set-or-no-set", "hard", T.createRng(7));
+  assert.deepEqual(p1, p2);
+});
+
+// The first seed whose Puzzle has (or hasn't) a Set.
+function setOrNoSet(level, wantSet) {
+  for (let seed = 0; ; seed++) {
+    const p = T.generatePuzzle("set-or-no-set", level, T.createRng("pick" + seed));
+    if (p.hasSet === wantSet) return p;
+  }
+}
+
+test("Set or No Set: a No Set call is correct only when the Spread has no Set", () => {
+  assert.deepEqual(T.checkAnswer(setOrNoSet("medium", false), { noSet: true }), { correct: true });
+  assert.deepEqual(T.checkAnswer(setOrNoSet("medium", true), { noSet: true }), { correct: false });
+});
+
+test("Set or No Set: finding a Set solves it; a wrong trio gets no reason", () => {
+  const p = setOrNoSet("hard", true);
+  const s = p.spread;
+  for (const [i, j, k] of trios(s.length)) {
+    const expected = [0, 1, 2, 3].every((a) => new Set([s[i][a], s[j][a], s[k][a]]).size !== 2);
+    assert.deepEqual(T.checkAnswer(p, { picks: [i, j, k] }), { correct: expected });
+  }
+});
+
+test("Set or No Set: revealAnswer gives a Set, or no picks when there is none", () => {
+  for (let seed = 0; seed < 100; seed++) {
+    const p = T.generatePuzzle("set-or-no-set", "medium", T.createRng("snsr" + seed));
+    const answer = T.revealAnswer(p);
+    if (p.hasSet) assert.equal(T.checkAnswer(p, answer).correct, true);
+    else assert.deepEqual(answer, { picks: [] });
+  }
+});
+
+test("DRILLS: only Set or No Set and Full Game take a No Set call", () => {
+  assert.deepEqual(
+    T.DRILLS.filter((d) => d.noSetCall).map((d) => d.id),
+    ["set-or-no-set", "full-game"]
+  );
+  // Other Drills reject the call, even when the Spread has no Set.
+  const p = T.generatePuzzle("find-a-set", "easy", T.createRng(1));
+  assert.deepEqual(T.checkAnswer({ ...p, spread: [[0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0]] }, { noSet: true }), { correct: false });
 });

@@ -282,6 +282,7 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 14px;
 }
@@ -290,10 +291,14 @@ h2 {
   min-height: 1.4em;
   font-weight: 600;
 }
+/* Wraps on a narrow screen when three buttons (Set or No Set) don't fit. */
 .actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
-  flex-shrink: 0;
+  max-width: 100%;
+  margin-left: auto;
 }
 .secondary {
   min-height: 44px;
