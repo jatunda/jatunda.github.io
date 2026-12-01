@@ -9,7 +9,9 @@
   const COLORS = T.VALUES.color.map((name) => INK[name]);
   const AUTO_ADVANCE_MS = 1500;
   const WRONG_FLASH_MS = 900;
-  const CARD_KEYS = "123456789abcdef"; // key hint for each Spread position
+  // Key hint for each Spread position: 21 keys, as a Full Game table can
+  // reach 21 cards (n is Next, so letters stop before it).
+  const CARD_KEYS = "123456789abcdefghijkl";
   const NO_SET_KEY = "0"; // makes a No Set call
   const STORAGE_KEY = "setTrainer.settings";
   // Each Drill's words: the hint under its title, and how Give up introduces
@@ -23,6 +25,7 @@
     "pair-up": { hint: "Tap two cards that make a Set with the given card, or press their keys.", revealed: "Here is a pair" },
     "find-a-set": { hint: "Tap three cards that form a Set, or press the key shown on each card." },
     "set-or-no-set": { hint: "Tap three cards that form a Set, or press No Set (0) if there is none." },
+    "full-game": { hint: "Take Sets until the deck runs out. Tap three cards, or press No Set (0) if there is none." },
   };
 
   // Symbol shapes, centred on (0, 0), about 70 wide and 28 tall.
@@ -53,6 +56,15 @@
   const nextBtn = document.getElementById("next");
   const giveUpBtn = document.getElementById("give-up");
   const noSetBtn = document.getElementById("no-set");
+  const deckEl = document.getElementById("deck");
+  const gameOverEl = document.getElementById("game-over");
+  const newGameBtn = document.getElementById("new-game");
+  const endEls = {
+    time: document.getElementById("end-time"),
+    sets: document.getElementById("end-sets"),
+    wrongPicks: document.getElementById("end-wrong-picks"),
+    wrongCalls: document.getElementById("end-wrong-calls"),
+  };
   const statEls = {
     attempted: document.getElementById("stat-attempted"),
     firstTry: document.getElementById("stat-first-try"),
@@ -78,15 +90,19 @@
 
   const settings = loadSettings();
 
-  // The current Puzzle and what the player has done with it.
+  // The current Puzzle and what the player has done with it. In Full Game
+  // the whole game is one Puzzle: state.game holds it, and the Puzzle's
+  // Spread is the game's table.
   const state = {
     puzzle: null,
+    game: null,
+    gaveUp: false, // Full Game: Give up was used this game
     selected: [],
     rowsRight: [], // Complete the Card: which attribute rows are right
     over: false, // solved or given up (failed): waiting for Next
     startedAt: 0, // when the Puzzle appeared (performance.now)
     wrongPicks: 0,
-    flashingWrong: false,
+    flashing: false, // a wrong pick is showing: taps wait
     advanceTimer: null,
     wrongTimer: null,
   };
@@ -320,8 +336,10 @@
   function newPuzzle() {
     clearTimeout(state.advanceTimer);
     clearSelection();
-    state.puzzle = T.generatePuzzle(settings.drill, settings.level, rng);
+    state.game = T.drillById(settings.drill).game ? T.newGame(rng) : null;
+    state.puzzle = state.game ? gamePuzzle() : T.generatePuzzle(settings.drill, settings.level, rng);
     state.over = false;
+    state.gaveUp = false;
     state.startedAt = performance.now();
     state.wrongPicks = 0;
     state.rowsRight = T.ATTRIBUTES.map(() => false);
@@ -329,11 +347,10 @@
     giveUpBtn.disabled = false;
     noSetBtn.disabled = false;
     statusEl.textContent = "";
+    gameOverEl.hidden = true;
+    renderDeck();
     renderGiven();
-    // Rows of cards on screen (given row included), so the cards fit a short
-    // screen. At least two, so the given row alone doesn't fill it.
-    const rows = Math.max(2, Math.ceil(state.puzzle.spread.length / 3) + (state.puzzle.given.length ? 1 : 0));
-    panelEl.style.setProperty("--rows", String(rows));
+    setRows();
     const current = answerUi();
     for (const ui of Object.values(ANSWER_UI)) {
       ui.el.replaceChildren();
@@ -341,6 +358,13 @@
       ui.el.hidden = ui !== current;
     }
     current.render();
+  }
+
+  // Rows of cards on screen (given row included), so the cards fit a short
+  // screen. At least two, so the given row alone doesn't fill it.
+  function setRows() {
+    const rows = Math.max(2, Math.ceil(state.puzzle.spread.length / 3) + (state.puzzle.given.length ? 1 : 0));
+    panelEl.style.setProperty("--rows", String(rows));
   }
 
   // Ends the Puzzle, solved or given up, and logs it for the stats: from now
@@ -358,7 +382,7 @@
   function clearSelection() {
     clearTimeout(state.wrongTimer);
     state.selected = [];
-    state.flashingWrong = false;
+    state.flashing = false;
     for (const b of cardButtons()) {
       b.classList.remove("wrong");
       b.setAttribute("aria-pressed", "false");
@@ -366,7 +390,7 @@
   }
 
   function toggle(i) {
-    if (state.over || state.flashingWrong || !state.puzzle.spread[i]) return;
+    if (state.over || state.flashing || !state.puzzle.spread[i]) return;
     // Starting a new attempt clears the last message, so the live region
     // announces a repeat "Not a Set" too.
     if (state.selected.length === 0) statusEl.textContent = "";
@@ -383,6 +407,7 @@
   }
 
   function check() {
+    if (state.game) return checkGamePick();
     const buttons = state.selected.map((i) => cardButtons()[i]);
     const result = T.checkAnswer(state.puzzle, { picks: state.selected });
     if (result.correct) {
@@ -391,21 +416,79 @@
       statusEl.textContent = "Set!";
       state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
     } else {
-      state.flashingWrong = true;
       state.wrongPicks++;
-      buttons.forEach((b) => b.classList.add("wrong"));
-      statusEl.textContent = result.reason
-        ? `Not a Set (${explain(result.reason)}). Try again.`
-        : "Not a Set. Try again.";
-      buzz();
-      shake(spreadEl);
-      state.wrongTimer = setTimeout(clearSelection, WRONG_FLASH_MS);
+      wrongPick(result.reason);
     }
+  }
+
+  // A wrong pick: the selection flashes red, the Spread shakes, then the
+  // selection clears so you can try again.
+  function wrongPick(reason) {
+    state.flashing = true;
+    state.selected.forEach((i) => cardButtons()[i].classList.add("wrong"));
+    statusEl.textContent = reason ? `Not a Set (${explain(reason)}). Try again.` : "Not a Set. Try again.";
+    buzz();
+    shake(spreadEl);
+    state.wrongTimer = setTimeout(clearSelection, WRONG_FLASH_MS);
+  }
+
+  // --- Full Game ---
+
+  const gamePuzzle = () => ({ drill: settings.drill, level: settings.level, given: [], spread: state.game.table, hasSet: null });
+
+  function renderDeck() {
+    deckEl.textContent = state.game ? `Cards left in the deck: ${state.game.deck.length}` : "";
+  }
+
+  // A found Set: the table changes (new cards get a brief highlight).
+  function checkGamePick() {
+    const { correct, game } = T.findSet(state.game, state.selected);
+    if (!correct) {
+      state.game = game;
+      return wrongPick(null);
+    }
+    say(`Set! ${game.setsFound} found.`);
+    playOn(game);
+  }
+
+  // Shows the game's new table; ends the game if it is over.
+  function playOn(game) {
+    const before = new Set(state.game.table.map(String));
+    state.game = game;
+    state.puzzle = gamePuzzle();
+    clearSelection();
+    spreadEl.replaceChildren();
+    setRows();
+    renderSpread();
+    cardButtons().forEach((b, i) => before.has(String(game.table[i])) || b.classList.add("dealt"));
+    renderDeck();
+    if (game.over) endGame();
+  }
+
+  function endGame() {
+    const g = state.game;
+    state.wrongPicks = g.wrongPicks + g.wrongNoSetCalls;
+    endPuzzle({ gaveUp: state.gaveUp });
+    const log = currentLog();
+    endEls.time.textContent = formatTime(log[log.length - 1].ms);
+    endEls.sets.textContent = String(g.setsFound);
+    endEls.wrongPicks.textContent = String(g.wrongPicks);
+    endEls.wrongCalls.textContent = String(g.wrongNoSetCalls);
+    gameOverEl.hidden = false;
+    say(`Game over: ${g.setsFound} Sets found.`);
+    newGameBtn.focus();
+  }
+
+  // "m:ss"
+  function formatTime(ms) {
+    const s = Math.round(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
 
   // A No Set call: right solves the Puzzle; wrong buzzes and you keep looking.
   function callNoSet() {
     if (state.over || !T.drillById(settings.drill).noSetCall) return;
+    if (state.game) return callNoSetInGame();
     if (T.checkAnswer(state.puzzle, { noSet: true }).correct) {
       clearSelection();
       endPuzzle({ gaveUp: false });
@@ -419,9 +502,28 @@
     }
   }
 
+  // Full Game: a right call deals 3 more cards; a wrong one buzzes.
+  function callNoSetInGame() {
+    const { correct, game } = T.callNoSet(state.game);
+    if (correct) {
+      say("Right: no Set. 3 more cards dealt.");
+      playOn(game);
+    } else {
+      state.game = game;
+      say("There is a Set here. Keep looking.");
+      buzz();
+      shake(spreadEl);
+    }
+  }
+
   function giveUp() {
     if (state.over) return;
     clearSelection();
+    if (state.game) {
+      // Full Game: show a Set (or that there is none); the game goes on.
+      state.gaveUp = true;
+      return revealPicks(T.revealAnswer(state.puzzle));
+    }
     endPuzzle({ gaveUp: true });
     answerUi().giveUp(T.revealAnswer(state.puzzle));
   }
@@ -433,9 +535,10 @@
     picks.forEach((i) => buttons[i].classList.add("revealed"));
     const names = picks.map((i) => T.cardName(state.puzzle.spread[i])).join(", ");
     const intro = (TEXT[settings.drill] || {}).revealed || "Here is a Set";
+    const goOn = state.game ? "Take it to go on." : "Press Next to go on.";
     statusEl.textContent = picks.length
-      ? `${intro}: ${names}. Press Next to go on.`
-      : "There is no Set here. Press Next to go on.";
+      ? `${intro}: ${names}. ${goOn}`
+      : `There is no Set here. ${state.game ? "Make a No Set call (0)." : goOn}`;
   }
 
   // Give up, "values" Drills: fill in every row's right Value and draw the card.
@@ -505,6 +608,8 @@
     hintEl.textContent = (TEXT[drill.id] || {}).hint || "";
     levelsEl.hidden = drill.levels.length === 0;
     noSetBtn.hidden = !drill.noSetCall;
+    nextBtn.hidden = drill.game;
+    deckEl.hidden = !drill.game;
     for (const btn of levelsEl.querySelectorAll("button")) {
       btn.setAttribute("aria-pressed", String(btn.dataset.level === settings.level));
     }
@@ -531,6 +636,7 @@
   muteBtn.addEventListener("click", () => applySettings({ muted: !settings.muted }));
 
   nextBtn.addEventListener("click", next);
+  newGameBtn.addEventListener("click", next);
   giveUpBtn.addEventListener("click", giveUp);
   noSetBtn.addEventListener("click", callNoSet);
   document.addEventListener("keydown", (e) => {

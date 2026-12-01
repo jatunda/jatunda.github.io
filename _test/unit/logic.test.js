@@ -145,7 +145,7 @@ test("DRILLS: only Drills that can generate Puzzles are ready", () => {
   }
   assert.deepEqual(
     T.DRILLS.filter((d) => d.ready).map((d) => d.id),
-    ["complete-the-card", "pick-the-completer", "pair-up", "find-a-set", "set-or-no-set"]
+    ["complete-the-card", "pick-the-completer", "pair-up", "find-a-set", "set-or-no-set", "full-game"]
   );
 });
 
@@ -184,10 +184,10 @@ test("parseSettings: keeps valid saved values, replaces invalid ones field by fi
     T.DEFAULT_SETTINGS
   );
   assert.equal(T.parseSettings(JSON.stringify({ drill: "pick-the-completer" })).drill, "pick-the-completer");
-  // A Drill that isn't ready yet falls back to the default Drill.
+  // Full Game keeps the saved Level, though it has none of its own.
   assert.deepEqual(
     T.parseSettings(JSON.stringify({ drill: "full-game", level: "easy", muted: true })),
-    { drill: "find-a-set", level: "easy", muted: true }
+    { drill: "full-game", level: "easy", muted: true }
   );
 });
 
@@ -596,4 +596,150 @@ test("DRILLS: only Set or No Set and Full Game take a No Set call", () => {
   // Other Drills reject the call, even when the Spread has no Set.
   const p = T.generatePuzzle("find-a-set", "easy", T.createRng(1));
   assert.deepEqual(T.checkAnswer({ ...p, spread: [[0, 0, 0, 0], [1, 0, 0, 0], [0, 1, 0, 0]] }, { noSet: true }), { correct: false });
+});
+
+// --- Full Game ---
+
+const deal = (n, from = T.ALL_CARDS) => from.slice(0, n);
+// A Full Game value built by hand, for testing one rule at a time.
+function gameOf(table, deck) {
+  return { deck, table, setsFound: 0, wrongPicks: 0, wrongNoSetCalls: 0, over: false };
+}
+// The first Set on a table (index trio), or null.
+function firstSet(cards) {
+  for (const t of trios(cards.length)) if (T.isSet(...t.map((i) => cards[i]))) return t;
+  return null;
+}
+// A Set-free table of `n` cards, and the rest of the deck. Built greedily
+// from a seeded shuffle; repeatable.
+function setFreeTable(n, seed = "sf") {
+  for (let s = 0; ; s++) {
+    const p = T.generatePuzzle("set-or-no-set", "hard", T.createRng(seed + s));
+    if (p.hasSet) continue;
+    const table = p.spread.slice(0, n);
+    const deck = T.ALL_CARDS.filter((c) => !table.some((t) => key(t) === key(c)));
+    return { table, deck };
+  }
+}
+
+test("Full Game: a new game deals 12 cards from a shuffled 81-card deck", () => {
+  const g = T.newGame(T.createRng("g1"));
+  assert.equal(g.table.length, 12);
+  assert.equal(g.deck.length, 69);
+  assert.equal(new Set([...g.table, ...g.deck].map(key)).size, 81);
+  assert.deepEqual([g.setsFound, g.wrongPicks, g.wrongNoSetCalls, g.over], [0, 0, 0, false]);
+  assert.deepEqual(T.newGame(T.createRng("g1")), g);
+  assert.notDeepEqual(T.newGame(T.createRng("g2")).table, g.table);
+});
+
+test("Full Game: is ready, takes a No Set call, and has no Levels", () => {
+  const d = T.drillById("full-game");
+  assert.equal(d.ready, true);
+  assert.equal(d.game, true);
+  assert.equal(d.noSetCall, true);
+  assert.deepEqual(d.levels, []);
+  assert.deepEqual(T.DRILLS.filter((x) => x.game).map((x) => x.id), ["full-game"]);
+});
+
+test("Full Game: a found Set at 12 cards is replaced in place from the deck", () => {
+  const g = T.newGame(T.createRng("g3"));
+  const picks = firstSet(g.table);
+  assert.ok(picks, "seed g3 should deal a Set");
+  const { correct, game } = T.findSet(g, picks);
+  assert.equal(correct, true);
+  assert.equal(game.table.length, 12);
+  assert.equal(game.deck.length, 66);
+  assert.equal(game.setsFound, 1);
+  // The new cards are the top of the deck, in the found Set's places.
+  picks.forEach((i, n) => assert.deepEqual(game.table[i], g.deck[n]));
+  g.table.forEach((c, i) => picks.includes(i) || assert.deepEqual(game.table[i], c));
+  assert.deepEqual(g.table.length, 12, "the old game value is unchanged");
+});
+
+test("Full Game: a found Set above 12 cards is not replaced", () => {
+  const { table, deck } = setFreeTable(12);
+  const extra = deck.slice(0, 3);
+  const g0 = T.callNoSet(gameOf(table, deck)).game; // now 15 cards
+  assert.equal(g0.table.length, 15);
+  const picks = firstSet(g0.table);
+  const { correct, game } = T.findSet(g0, picks);
+  assert.equal(correct, true);
+  assert.equal(game.table.length, 12);
+  assert.equal(game.deck.length, g0.deck.length);
+  assert.deepEqual(game.table, g0.table.filter((_, i) => !picks.includes(i)));
+  assert.ok(extra.every((c) => g0.table.some((t) => key(t) === key(c))));
+});
+
+test("Full Game: with the deck empty, a found Set just leaves the table", () => {
+  const table = deal(12);
+  const picks = firstSet(table);
+  const { game } = T.findSet(gameOf(table, []), picks);
+  assert.equal(game.table.length, 9);
+  assert.deepEqual(game.deck, []);
+});
+
+test("Full Game: a wrong pick counts and changes nothing else", () => {
+  const g = T.newGame(T.createRng("g4"));
+  const [i, j] = [0, 1];
+  const k = g.table.findIndex((c, n) => n > 1 && !T.isSet(g.table[i], g.table[j], c));
+  for (const picks of [[i, j, k], [0, 0, 1], [0, 1], [0, 1, 99]]) {
+    const { correct, game } = T.findSet(g, picks);
+    assert.equal(correct, false, JSON.stringify(picks));
+    assert.equal(game.wrongPicks, 1);
+    assert.deepEqual(game.table, g.table);
+    assert.deepEqual(game.deck, g.deck);
+  }
+});
+
+test("Full Game: a correct No Set call deals 3 more; a wrong one only counts", () => {
+  const { table, deck } = setFreeTable(12);
+  const right = T.callNoSet(gameOf(table, deck));
+  assert.equal(right.correct, true);
+  assert.deepEqual(right.game.table, [...table, ...deck.slice(0, 3)]);
+  assert.deepEqual(right.game.deck, deck.slice(3));
+  assert.equal(right.game.wrongNoSetCalls, 0);
+
+  const g = T.newGame(T.createRng("g3")); // has a Set
+  const wrong = T.callNoSet(g);
+  assert.equal(wrong.correct, false);
+  assert.equal(wrong.game.wrongNoSetCalls, 1);
+  assert.equal(wrong.game.wrongPicks, 0);
+  assert.deepEqual(wrong.game.table, g.table);
+});
+
+test("Full Game: the game ends when the deck is empty and the table has no Set", () => {
+  const { table, deck } = setFreeTable(9);
+  const set = [[0, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2]];
+  const rest = table.filter((c) => !set.some((x) => key(x) === key(c))).slice(0, 2); // 2 cards can't add a Set
+  // Deck empty with a Set on the table: not over until it is taken.
+  const last = gameOf([...set, ...rest], []);
+  const done = T.findSet(last, [0, 1, 2]).game;
+  assert.deepEqual(done.table, rest);
+  assert.equal(done.over, true);
+  // A Set left on the table keeps the game going.
+  const twoSets = gameOf([...set, ...set.map((c) => [c[0], c[1], c[2], (c[3] + 1) % 3])], []);
+  assert.equal(T.findSet(twoSets, [0, 1, 2]).game.over, false);
+  // A Set-free table with cards in the deck is not over: call No Set.
+  assert.equal(T.callNoSet(gameOf(table, deck)).game.over, false);
+  // Moves on a finished game are refused.
+  assert.throws(() => T.findSet(done, [0, 1]));
+  assert.throws(() => T.callNoSet(done));
+});
+
+test("Full Game: a simulated game always ends with the deck empty (many seeds)", () => {
+  for (let s = 0; s < 200; s++) {
+    let g = T.newGame(T.createRng("sim" + s));
+    let moves = 0;
+    while (!g.over) {
+      const picks = firstSet(g.table);
+      g = picks ? T.findSet(g, picks).game : T.callNoSet(g).game;
+      assert.ok(++moves < 100, "game should end");
+      // Cards are conserved: table + deck + found = 81, all distinct.
+      assert.equal(g.table.length + g.deck.length + 3 * g.setsFound, 81);
+      assert.ok(g.table.length <= 21, "21 cards always hold a Set");
+    }
+    assert.deepEqual(g.deck, []);
+    assert.equal(firstSet(g.table), null);
+    assert.deepEqual([g.wrongPicks, g.wrongNoSetCalls], [0, 0]);
+  }
 });

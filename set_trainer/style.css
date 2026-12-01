@@ -371,3 +371,61 @@ h2 {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* Full Game: cards left in the deck, under the hint. */
+.deck {
+  margin: -6px 0 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.deck[hidden] {
+  display: none;
+}
+
+/* Full Game: cards just dealt glow briefly so you see what changed. */
+.card.dealt {
+  animation: dealt 0.8s ease-out;
+}
+@keyframes dealt {
+  from {
+    border-color: var(--select);
+    background-color: #dbeafe;
+  }
+}
+
+/* Full Game end screen: the game's figures, then New game. */
+.game-over {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 2px solid var(--select);
+  border-radius: 10px;
+}
+.game-over[hidden] {
+  display: none;
+}
+.game-over h3 {
+  margin: 0 0 6px;
+  font-size: 1.1rem;
+}
+.game-over dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+}
+@media (max-width: 420px) {
+  .game-over dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.game-over dt {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.game-over dd {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

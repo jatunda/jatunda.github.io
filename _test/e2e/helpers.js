@@ -47,7 +47,7 @@ function findPairs(given, values) {
 }
 
 // The key shown on the card at Spread position i.
-const cardKey = (i) => "123456789abcdef"[i];
+const cardKey = (i) => "123456789abcdefghijkl"[i];
 
 const givenCards = (page) => page.getByRole("group", { name: "Given cards" }).getByRole("img");
 const spreadCards = (page) => page.getByRole("group", { name: "Spread" }).getByRole("button");

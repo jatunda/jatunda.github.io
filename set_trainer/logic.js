@@ -63,18 +63,20 @@
   // - explains: a wrong answer comes with a reason (Drills 1-3).
   // - noSetCall: you may also answer with a No Set call ({ noSet: true }).
   // - generate(level, size, rng): returns { given, spread, hasSet }; null
-  //   until the Drill is built. ready (derived): the Drill can generate.
+  //   for a Drill that doesn't serve Puzzles.
+  // - game: plays one whole game (see newGame) instead of Puzzles.
+  // - ready (derived): the Drill can be played.
   const DRILLS = [
-    { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, answerBy: "values", pickSize: null, explains: true, noSetCall: false, generate: completeTheCard },
-    { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 10 }, answerBy: "cards", pickSize: 1, explains: true, noSetCall: false, generate: pickTheCompleter },
-    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, answerBy: "cards", pickSize: 2, explains: true, noSetCall: false, generate: pairUp },
-    { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: false, generate: findASet },
-    { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 9, medium: 12, hard: 15 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: setOrNoSet },
-    { id: "full-game", name: "Full Game", spreadSizes: null, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: null },
+    { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, answerBy: "values", pickSize: null, explains: true, noSetCall: false, generate: completeTheCard, game: false },
+    { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 10 }, answerBy: "cards", pickSize: 1, explains: true, noSetCall: false, generate: pickTheCompleter, game: false },
+    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, answerBy: "cards", pickSize: 2, explains: true, noSetCall: false, generate: pairUp, game: false },
+    { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: false, generate: findASet, game: false },
+    { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 9, medium: 12, hard: 15 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: setOrNoSet, game: false },
+    { id: "full-game", name: "Full Game", spreadSizes: null, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: null, game: true },
   ];
   for (const d of DRILLS) {
     d.levels = d.spreadSizes ? LEVELS.filter((l) => l in d.spreadSizes) : [];
-    d.ready = d.generate !== null;
+    d.ready = d.generate !== null || d.game;
   }
 
   const drillById = (id) => DRILLS.find((d) => d.id === id);
@@ -345,6 +347,53 @@
     return { picks: [] };
   }
 
+  // --- Full Game ---
+  //
+  // A game is a value: { deck, table, setsFound, wrongPicks, wrongNoSetCalls,
+  // over }. deck is the undealt cards, top first; table is the cards in play,
+  // in their places on screen. findSet and callNoSet return
+  // { correct, game } with a new game value and never change the old one.
+  const TABLE_SIZE = 12;
+
+  function newGame(rng) {
+    const deck = shuffle(ALL_CARDS, rng);
+    return withOver({ deck: deck.slice(TABLE_SIZE), table: deck.slice(0, TABLE_SIZE), setsFound: 0, wrongPicks: 0, wrongNoSetCalls: 0 });
+  }
+
+  // The game ends when the deck is empty and the table has no Set.
+  function withOver(game) {
+    return { ...game, over: game.deck.length === 0 && !containsSet(game.table) };
+  }
+
+  function refuseIfOver(game) {
+    if (game.over) throw new Error("The game is over");
+  }
+
+  // picks: three table indices. A found Set leaves the table; while the
+  // table is then under 12 and the deck has cards, new cards fill its places.
+  // Otherwise the rest of the table closes up.
+  function findSet(game, picks) {
+    refuseIfOver(game);
+    const ok = picks.length === SET_SIZE && new Set(picks).size === SET_SIZE &&
+      picks.every((i) => game.table[i]) && isSet(...picks.map((i) => game.table[i]));
+    if (!ok) return { correct: false, game: { ...game, wrongPicks: game.wrongPicks + 1 } };
+    const refill = game.table.length - SET_SIZE < TABLE_SIZE && game.deck.length >= SET_SIZE;
+    const deck = game.deck.slice();
+    const table = refill
+      ? game.table.map((c, i) => (picks.includes(i) ? deck.shift() : c))
+      : game.table.filter((c, i) => !picks.includes(i));
+    return { correct: true, game: withOver({ ...game, deck, table, setsFound: game.setsFound + 1 }) };
+  }
+
+  // A right No Set call deals 3 more cards (the deck always has them: with
+  // the deck empty and no Set, the game is already over). A wrong one counts.
+  function callNoSet(game) {
+    refuseIfOver(game);
+    if (containsSet(game.table)) return { correct: false, game: { ...game, wrongNoSetCalls: game.wrongNoSetCalls + 1 } };
+    const table = [...game.table, ...game.deck.slice(0, SET_SIZE)];
+    return { correct: true, game: withOver({ ...game, table, deck: game.deck.slice(SET_SIZE) }) };
+  }
+
   // Stats are kept per Drill and Level; a Drill without Levels has one set.
   function statsKey(drill, level) {
     const d = drillById(drill);
@@ -380,6 +429,7 @@
     LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings,
     createRng, generatePuzzle, checkAnswer, revealAnswer,
     statsKey, computeStats,
+    newGame, findSet, callNoSet, containsSet,
     pairUpFallback, // exported for its unit test
   };
 });
