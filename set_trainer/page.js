@@ -10,6 +10,7 @@
   const AUTO_ADVANCE_MS = 1500;
   const WRONG_FLASH_MS = 900;
   const CARD_KEYS = "123456789abcdef"; // key hint for each Spread position
+  const NO_SET_KEY = "0"; // makes a No Set call
   const STORAGE_KEY = "setTrainer.settings";
   // Each Drill's words: the hint under its title, and how Give up introduces
   // the cards it reveals (default "Here is a Set").
@@ -21,7 +22,7 @@
     },
     "pair-up": { hint: "Tap two cards that make a Set with the given card, or press their keys.", revealed: "Here is a pair" },
     "find-a-set": { hint: "Tap three cards that form a Set, or press the key shown on each card." },
-    "set-or-no-set": { hint: "Tap three cards that form a Set, or press No Set (Enter) if there is none." },
+    "set-or-no-set": { hint: "Tap three cards that form a Set, or press No Set (0) if there is none." },
   };
 
   // Symbol shapes, centred on (0, 0), about 70 wide and 28 tall.
@@ -536,13 +537,11 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const pos = CARD_KEYS.indexOf(e.key.toLowerCase());
     if (e.key.length === 1 && pos >= 0) answerUi().key(pos);
-    else if (e.key === "n" || e.key === "N") next();
-    else if (e.key === "Enter") {
+    else if (e.key === NO_SET_KEY) callNoSet();
+    else if (e.key === "n" || e.key === "N" || e.key === "Enter") {
       // A focused button handles Enter itself.
-      if (document.activeElement && document.activeElement.tagName === "BUTTON") return;
-      // Enter makes a No Set call while the Puzzle is open, else moves on.
-      if (!state.over && T.drillById(settings.drill).noSetCall) callNoSet();
-      else next();
+      if (e.key === "Enter" && document.activeElement && document.activeElement.tagName === "BUTTON") return;
+      next();
     }
   });
 

@@ -15,8 +15,6 @@ async function open(page, prefix, wantSet, level = "Medium", size = 12) {
     await expect(spreadCards(page)).toHaveCount(size);
     const names = await cardNames(page);
     const values = names.map(parse);
-    // Nothing focused, so Enter reaches the page rather than the Level button.
-    await page.evaluate(() => document.activeElement.blur());
     if (hasSet(values) === wantSet) return { names, values };
   }
   throw new Error("no such seed");
@@ -56,9 +54,10 @@ test("a correct No Set call solves the Puzzle", async ({ page }) => {
   await expect.poll(() => cardNames(page)).not.toEqual(names);
 });
 
-test("Enter makes the call; a wrong call buzzes and you keep looking", async ({ page }) => {
+test("0 makes the call; a wrong call buzzes and you keep looking", async ({ page }) => {
   const { names, values } = await open(page, "s3-", true);
-  await page.keyboard.press("Enter");
+  // The Level button just clicked still has focus; 0 works all the same.
+  await page.keyboard.press("0");
   await expect(status(page)).toHaveText("There is a Set here. Keep looking.");
   await expect(page.getByRole("group", { name: "Spread" })).toHaveClass(/shake/);
   await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
@@ -84,13 +83,24 @@ test("Give up shows a Set, or says there is none", async ({ page }) => {
   await expect(status(page)).toHaveText("There is no Set here. Press Next to go on.");
 });
 
-test("Enter moves on once the Puzzle is over", async ({ page }) => {
+test("0 works after a card is tapped; N then moves on", async ({ page }) => {
   const { names } = await open(page, "s6-", false);
-  await page.keyboard.press("Enter");
+  await spreadCards(page).nth(0).click();
+  await page.keyboard.press("0");
   await expect(status(page)).toHaveText("Right: no Set.");
-  await page.keyboard.press("Enter");
+  await page.keyboard.press("0"); // the Puzzle is over: nothing happens
+  expect(await cardNames(page)).toEqual(names);
+  await page.keyboard.press("n");
   expect(await cardNames(page)).not.toEqual(names);
   await expect(noSetButton(page)).toBeEnabled();
+});
+
+test("0 does nothing in a Drill without a No Set call", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s9");
+  await expect(spreadCards(page)).toHaveCount(9);
+  await page.keyboard.press("0");
+  await expect(status(page)).toHaveText("");
+  await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
 });
 
 test("axe: no serious or critical violations, including after a wrong call", async ({ page }) => {

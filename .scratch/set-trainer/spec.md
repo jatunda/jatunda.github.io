@@ -111,7 +111,7 @@ Drills 2–5 each have Easy, Medium and Hard Levels, which change the Spread siz
 
 54. As a phone user, I want the page to fit my screen with large tap targets and no sideways scrolling, so that I can practise on the go.
 55. As a keyboard user, I want each card in the Spread labelled with a key (1–9, then letters) that toggles it, so that I can play without a mouse.
-56. As a keyboard user, I want Enter for the main action (No Set / Next), N for Next, and the values in Complete the Card on keys too, so that every Drill is fully playable from the keyboard.
+56. As a keyboard user, I want 0 for a No Set call, Enter or N for Next, and the values in Complete the Card on keys too, so that every Drill is fully playable from the keyboard.
 
 ## Implementation Decisions
 
