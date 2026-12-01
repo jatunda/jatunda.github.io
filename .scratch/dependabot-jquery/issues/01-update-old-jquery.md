@@ -1,6 +1,6 @@
 # 01: Clear the Dependabot jQuery alerts, and upgrade Bootstrap 4.0.0
 
-**Status:** ready-for-human (code done in a6c1eaa; alert dismissals and merge need the owner)
+**Status:** done
 
 **What to do:** GitHub reports 3 open Dependabot alerts (all moderate) on `master`. All three concern old jQuery copies used by the older pages, not the Set Trainer. Update or remove those copies so the alerts close, and update the pages that use them so they still work. Also upgrade the vendored Bootstrap 4.0.0 JavaScript, which has known XSS advisories that Dependabot hasn't flagged (see below).
 
@@ -55,7 +55,7 @@ The same check finds no advisories for `bootstrap@4.6.2` + `jquery@3.8.0` + `pop
 - [x] `index.html` loads no jQuery.
 - [x] No page loads Bootstrap JS older than 4.3.1 (the target is 4.6.2), and the vendored Bootstrap 4.0.0 JS and Popper 1.12.9 are deleted.
 - [x] `dnd_tristana2.html` and `scotlandyardsolver.html` still work in a browser (Playwright smoke check), with no console errors. On `dnd_tristana2.html`, the Bootstrap tabs switch and the popovers/tooltips open. Take before/after screenshots, so that any visual change from the new JS against the 5.0.2 CSS is noticed and reported. `index.html` loads with no console errors.
-- [ ] Alerts 12 and 6 are dismissed as `not_used` (after the owner's OK). Alert 13's state is reported after merge.
+- [x] Alerts 12 and 6 closed as `fixed` on their own after the merge, so no dismissal was needed. Alert 13 is `fixed`.
 
 ## Out of scope / follow-ups
 
@@ -69,3 +69,4 @@ The same check finds no advisories for `bootstrap@4.6.2` + `jquery@3.8.0` + `pop
 - Implemented (2026-12-01): jQuery 3.8.0 and Bootstrap 4.6.2's bundle from jsDelivr, with `integrity` + `crossorigin` (sha384 hashes computed from the npm tarballs; the pages' existing Bootstrap 5.0.2 CSS hash matched its npm file, which confirms jsDelivr serves npm bytes unchanged). `scotlandyardsolver.html` uses no Bootstrap JS (no `data-toggle`, no plugin calls), so its Popper/Bootstrap tags were dropped. Also removed the commented-out sliderTabs / `dnd_tristana.js` tags, since those files are gone. New tests: `_test/unit/legacy-deps.test.js` (static script-tag checks) and `_test/e2e/legacy-pages.spec.js` (Playwright: versions, tabs, popover with HTML content, collapse, Scotland Yard shortcut, no console errors). The sandbox can't reach the CDNs, so the e2e tests serve jsDelivr URLs from `_test/node_modules` (new devDependencies) and the browser checks the integrity hashes for real. Font Awesome couldn't be loaded, before or after.
 - Screenshots (before/after, 1200px wide, full page): `index.html`, `scotlandyardsolver.html`, the Tristana character sheet, a Strength popover open, and the Magic tab. All five are pixel-identical, so the new JS makes no visible change against the 5.0.2 CSS. The page has no `data-toggle="tooltip"` elements, so the `.tooltip()` call has nothing to open.
 - Still open: dismiss alerts 12 and 6 (needs the owner's OK), and check alert 13 after merge to `master`.
+- Merged (2026-12-01): fast-forwarded `master` to 5f7183f; the Pages deploy succeeded. The Dependabot API now shows alerts 13, 12 and 6 (and the older 1-3) as `fixed`.
