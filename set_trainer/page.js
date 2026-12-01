@@ -174,28 +174,33 @@
     return node;
   }
 
+  // A stripe pattern: thin vertical lines in the given stroke colour.
+  function stripePattern(id, stroke) {
+    const p = svgEl("pattern", { id, width: "5", height: "5", patternUnits: "userSpaceOnUse" });
+    const line = svgEl("line", { x1: "1.5", y1: "0", x2: "1.5", y2: "5", "stroke-width": "1.8" });
+    line.style.stroke = stroke;
+    p.appendChild(line);
+    return p;
+  }
+
   function buildPatterns() {
     const defs = document.getElementById("card-defs");
-    COLORS.forEach((color, i) => {
-      const p = svgEl("pattern", {
-        id: "stripes-" + i,
-        width: "5",
-        height: "5",
-        patternUnits: "userSpaceOnUse",
-      });
-      p.appendChild(svgEl("line", { x1: "1.5", y1: "0", x2: "1.5", y2: "5", stroke: color, "stroke-width": "1.8" }));
-      defs.appendChild(p);
-    });
-    // Black stripes for the shading Value button (black is the text colour).
-    const ink = svgEl("pattern", { id: "stripes-ink", width: "5", height: "5", patternUnits: "userSpaceOnUse" });
-    ink.appendChild(svgEl("line", { x1: "1.5", y1: "0", x2: "1.5", y2: "5", stroke: "currentColor", "stroke-width": "1.8" }));
-    defs.appendChild(ink);
+    COLORS.forEach((color, i) => defs.appendChild(stripePattern("stripes-" + i, color)));
+    // Black stripes for the shading Value buttons. Set from --text, not
+    // currentColor: a pattern takes its colour from where it is defined.
+    defs.appendChild(stripePattern("stripes-ink", "var(--text)"));
+  }
+
+  // The fill for a shading Value (solid, striped, empty), given the solid
+  // colour and the id of the matching stripe pattern.
+  function shadingFill(shading, solid, stripesId) {
+    return [solid, `url(#${stripesId})`, "none"][shading];
   }
 
   function drawCard(card) {
     const [n, shape, color, shading] = card;
     const svg = svgEl("svg", { viewBox: "0 0 100 140", "aria-hidden": "true", focusable: "false" });
-    const fill = [COLORS[color], `url(#stripes-${color})`, "none"][shading];
+    const fill = shadingFill(shading, COLORS[color], "stripes-" + color);
     for (const y of STACKS[n]) {
       svg.appendChild(
         svgEl("path", {
@@ -271,15 +276,17 @@
 
   // The picture on a Value button, showing only that attribute: black
   // circles (number), one black shape (shape), a colour block (color) or a
-  // black fill pattern (shading). Black is currentColor, the text colour.
+  // black fill pattern (shading). Black is the text colour (--text):
+  // currentColor here, and the stripes-ink pattern.
   function drawValue(attribute, v) {
     const svg = svgEl("svg", { "aria-hidden": "true", focusable: "false" });
     if (attribute === "number" || attribute === "shape") {
       // Shapes are about 70 x 28, so a 100 x 40 box fits one with a margin.
       svg.setAttribute("viewBox", "0 0 100 40");
       if (attribute === "number") {
-        for (let k = 0; k <= v; k++) {
-          svg.appendChild(svgEl("circle", { cx: String(50 + (k - v / 2) * 26), cy: "20", r: "9", fill: "currentColor" }));
+        const count = T.VALUES.number[v];
+        for (let k = 0; k < count; k++) {
+          svg.appendChild(svgEl("circle", { cx: String(50 + (k - (count - 1) / 2) * 26), cy: "20", r: "9", fill: "currentColor" }));
         }
       } else {
         svg.appendChild(svgEl("path", { d: SHAPES[v], transform: "translate(50 20)", fill: "currentColor" }));
@@ -292,11 +299,11 @@
     if (attribute === "color") {
       rect.setAttribute("fill", COLORS[v]);
     } else {
-      rect.setAttribute("fill", ["currentColor", "url(#stripes-ink)", "none"][v]);
+      rect.setAttribute("fill", shadingFill(v, "currentColor", "stripes-ink"));
       rect.setAttribute("stroke", "currentColor");
       rect.setAttribute("stroke-width", "6");
     }
-    svg.classList.add("fill");
+    svg.classList.add("block");
     svg.appendChild(rect);
     return svg;
   }
