@@ -487,7 +487,7 @@
 
   // A No Set call: right solves the Puzzle; wrong buzzes and you keep looking.
   function callNoSet() {
-    if (state.over || !T.drillById(settings.drill).noSetCall) return;
+    if (state.over || state.flashing || !T.drillById(settings.drill).noSetCall) return;
     if (state.game) return callNoSetInGame();
     if (T.checkAnswer(state.puzzle, { noSet: true }).correct) {
       clearSelection();

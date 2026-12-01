@@ -36,3 +36,5 @@ Implementation notes (ticket 09):
 - Give up in Full Game shows a Set (or says to make a No Set call) and the game goes on; you then take the Set yourself. It marks the game as given up for the stats.
 - Stats: each finished game is one entry in the stats log (wrong picks + wrong No Set calls as its wrong picks), so Attempted counts games and Avg time is per game.
 - Newly dealt cards get a short highlight so you can see what changed.
+- Review follow-ups: a No Set call is ignored while a wrong pick is still flashing (it used to buzz twice), and the highlight on new cards uses a `--dealt-bg` colour token.
+- Open from review: `CONTEXT.md` lists "table" under Spread's _Avoid_, but the spec and this ticket use "table" for the Full Game cards in play, and so does the code (`game.table`). Settle which word is right before renaming.

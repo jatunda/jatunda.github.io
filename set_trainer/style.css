@@ -9,6 +9,7 @@
   --correct-bg: #dcfce7;
   --wrong: #b91c1c;
   --wrong-bg: #fee2e2;
+  --dealt-bg: #dbeafe;
 }
 
 * {
@@ -389,7 +390,7 @@ h2 {
 @keyframes dealt {
   from {
     border-color: var(--select);
-    background-color: #dbeafe;
+    background-color: var(--dealt-bg);
   }
 }
 

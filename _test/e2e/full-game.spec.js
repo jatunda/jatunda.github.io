@@ -67,6 +67,7 @@ test("a wrong pick and a wrong No Set call buzz and change nothing", async ({ pa
   const names = await cardNames(page);
   for (const i of findTrio(names.map(parse), false)) await spreadCards(page).nth(i).click();
   await expect(status(page)).toHaveText("Not a Set. Try again.");
+  await expect(spreadCards(page).and(page.locator(".wrong"))).toHaveCount(0); // 0 waits for the flash
   await page.keyboard.press("0");
   await expect(status(page)).toHaveText("There is a Set here. Keep looking.");
   await expect(page.getByRole("group", { name: "Spread" })).toHaveClass(/shake/);
