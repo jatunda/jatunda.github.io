@@ -11,6 +11,9 @@
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.63.0",
-    "http-server": "14.1.1"
+    "bootstrap": "4.6.2",
+    "bootstrap5": "npm:bootstrap@5.0.2",
+    "http-server": "14.1.1",
+    "jquery": "3.8.0"
   }
 }
