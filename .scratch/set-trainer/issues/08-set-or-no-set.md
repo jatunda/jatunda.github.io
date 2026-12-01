@@ -22,4 +22,6 @@ Implementation notes (ticket 08):
 - Give up needed no change: `revealAnswer` already returns `{ picks: [] }` and the page says "There is no Set here".
 - Page: a "No Set (Enter)" button, shown only where `noSetCall`. A right call says "Right: no Set." and auto-advances. A wrong call says "There is a Set here. Keep looking.", buzzes, shakes the Spread and counts as a wrong pick. Enter makes the call while the Puzzle is open and moves on once it is over; N still moves on.
 - Enter is ignored while a button has focus (the button handles it), as before. So after a mouse click on a card or Level button, Enter activates that button rather than making the call. The No Set button and keyboard-only play are unaffected.
+- Review follow-ups: a wrong call keeps any half-made card selection (a right call clears it). `hasSet` moved into the e2e helpers, and the unit helper is now `firstPuzzleWith`. The ticket 07 note on answer kinds now points here.
+- For ticket 09: a wrong No Set call adds to `wrongPicks`. Full Game must count wrong picks and wrong No Set calls separately (story 38), so it will need its own counter.
 - The actions row wraps at phone width (three buttons overflowed 360px by 24px). A Playwright test checks no sideways scroll on Hard.

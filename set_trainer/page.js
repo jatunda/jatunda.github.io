@@ -405,8 +405,8 @@
   // A No Set call: right solves the Puzzle; wrong buzzes and you keep looking.
   function callNoSet() {
     if (state.over || !T.drillById(settings.drill).noSetCall) return;
-    clearSelection();
     if (T.checkAnswer(state.puzzle, { noSet: true }).correct) {
+      clearSelection();
       endPuzzle({ gaveUp: false });
       say("Right: no Set.");
       state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);

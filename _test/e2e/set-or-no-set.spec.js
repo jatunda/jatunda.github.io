@@ -1,18 +1,9 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio, cardKey, spreadCards, cardNames, levelButton, readStats } = require("./helpers");
+const { parse, isSet, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, readStats } = require("./helpers");
 
 const noSetButton = (page) => page.getByRole("button", { name: /^No Set/ });
 const status = (page) => page.getByRole("status");
-
-const hasSet = (values) => {
-  try {
-    findTrio(values, true);
-    return true;
-  } catch (e) {
-    return false;
-  }
-};
 
 // Opens Set or No Set with the first seed (from `prefix`0 on) whose Spread
 // has (or hasn't) a Set, as the user can check from the card names.

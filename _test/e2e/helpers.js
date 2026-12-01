@@ -28,6 +28,16 @@ function findTrio(values, wantSet) {
   throw new Error("no such trio");
 }
 
+// Whether any three of the cards form a Set.
+function hasSet(values) {
+  try {
+    findTrio(values, true);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
 // Index pairs i < j that make a Set with the given card.
 function findPairs(given, values) {
   const pairs = [];
@@ -53,4 +63,4 @@ async function readStats(page) {
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
-module.exports = { WORDS, parse, isSet, findTrio, findPairs, cardKey, givenCards, spreadCards, names, cardNames, levelButton, readStats };
+module.exports = { WORDS, parse, isSet, findTrio, hasSet, findPairs, cardKey, givenCards, spreadCards, names, cardNames, levelButton, readStats };

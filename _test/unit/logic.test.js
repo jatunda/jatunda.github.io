@@ -558,7 +558,7 @@ test("Set or No Set: generation is repeatable for a seed", () => {
 });
 
 // The first seed whose Puzzle has (or hasn't) a Set.
-function setOrNoSet(level, wantSet) {
+function firstPuzzleWith(level, wantSet) {
   for (let seed = 0; ; seed++) {
     const p = T.generatePuzzle("set-or-no-set", level, T.createRng("pick" + seed));
     if (p.hasSet === wantSet) return p;
@@ -566,12 +566,12 @@ function setOrNoSet(level, wantSet) {
 }
 
 test("Set or No Set: a No Set call is correct only when the Spread has no Set", () => {
-  assert.deepEqual(T.checkAnswer(setOrNoSet("medium", false), { noSet: true }), { correct: true });
-  assert.deepEqual(T.checkAnswer(setOrNoSet("medium", true), { noSet: true }), { correct: false });
+  assert.deepEqual(T.checkAnswer(firstPuzzleWith("medium", false), { noSet: true }), { correct: true });
+  assert.deepEqual(T.checkAnswer(firstPuzzleWith("medium", true), { noSet: true }), { correct: false });
 });
 
 test("Set or No Set: finding a Set solves it; a wrong trio gets no reason", () => {
-  const p = setOrNoSet("hard", true);
+  const p = firstPuzzleWith("hard", true);
   const s = p.spread;
   for (const [i, j, k] of trios(s.length)) {
     const expected = [0, 1, 2, 3].every((a) => new Set([s[i][a], s[j][a], s[k][a]]).size !== 2);

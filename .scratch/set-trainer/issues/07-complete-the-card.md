@@ -38,4 +38,4 @@ Drill dispatch refactor (follow-up, at the user's request): the seven Drill-spec
 - Each `DRILLS` entry carries `generate(level, size, rng)` and `answerBy` (`"cards"` or `"values"`). `ready` is derived from `generate`, and `generatePuzzle` adds `drill` and `level` to the result.
 - `checkAnswer` and `revealAnswer` dispatch through `ANSWERS[answerBy]`, which holds `{ check, reveal }`.
 - The page dispatches through `ANSWER_UI[answerBy]`: `{ el, render, key, giveUp }`. Hints and Give up wording are one `TEXT` map keyed by Drill.
-- A new Drill adds one `DRILLS` entry (plus a `TEXT` entry), and a new answer kind (the No Set call) adds one `ANSWERS` and one `ANSWER_UI` entry.
+- A new Drill adds one `DRILLS` entry (plus a `TEXT` entry), and a new answer kind adds one `ANSWERS` and one `ANSWER_UI` entry. (Ticket 08 changed this for the No Set call: it is a `noSetCall` flag on the Drill, not an answer kind, because those Drills answer by cards too.)
