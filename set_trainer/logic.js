@@ -328,13 +328,18 @@
     return { correct: false, reason: ruleReason(a, b, i) };
   }
 
+  // The cards at `picks` in `spread`, or null unless picks are `size`
+  // distinct indices of cards in it.
+  function pickedCards(spread, picks, size) {
+    if (picks.length !== size || new Set(picks).size !== size) return null;
+    const cards = picks.map((i) => spread[i]);
+    return cards.every(Boolean) ? cards : null;
+  }
+
   function checkPicks(puzzle, answer) {
-    const picks = answer.picks || [];
     const drill = drillById(puzzle.drill);
-    const size = drill.pickSize;
-    if (picks.length !== size || new Set(picks).size !== size) return { correct: false };
-    const cards = picks.map((i) => puzzle.spread[i]);
-    if (cards.some((c) => !c)) return { correct: false };
+    const cards = pickedCards(puzzle.spread, answer.picks || [], drill.pickSize);
+    if (!cards) return { correct: false };
     const [a, b, c] = [...puzzle.given, ...cards];
     if (isSet(a, b, c)) return { correct: true };
     return drill.explains ? { correct: false, reason: failureReason(a, b, c) } : { correct: false };
@@ -374,9 +379,8 @@
   // Otherwise the rest of the table closes up.
   function findSet(game, picks) {
     refuseIfOver(game);
-    const ok = picks.length === SET_SIZE && new Set(picks).size === SET_SIZE &&
-      picks.every((i) => game.table[i]) && isSet(...picks.map((i) => game.table[i]));
-    if (!ok) return { correct: false, game: { ...game, wrongPicks: game.wrongPicks + 1 } };
+    const cards = pickedCards(game.table, picks, SET_SIZE);
+    if (!cards || !isSet(...cards)) return { correct: false, game: { ...game, wrongPicks: game.wrongPicks + 1 } };
     const refill = game.table.length - SET_SIZE < TABLE_SIZE && game.deck.length >= SET_SIZE;
     const deck = game.deck.slice();
     const table = refill

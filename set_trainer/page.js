@@ -336,8 +336,8 @@
   function newPuzzle() {
     clearTimeout(state.advanceTimer);
     clearSelection();
-    state.game = T.drillById(settings.drill).game ? T.newGame(rng) : null;
-    state.puzzle = state.game ? gamePuzzle() : T.generatePuzzle(settings.drill, settings.level, rng);
+    state.game = null;
+    state.puzzle = play().start();
     state.over = false;
     state.gaveUp = false;
     state.startedAt = performance.now();
@@ -407,7 +407,10 @@
   }
 
   function check() {
-    if (state.game) return checkGamePick();
+    play().pick();
+  }
+
+  function checkPuzzlePick() {
     const buttons = state.selected.map((i) => cardButtons()[i]);
     const result = T.checkAnswer(state.puzzle, { picks: state.selected });
     if (result.correct) {
@@ -433,6 +436,11 @@
   }
 
   // --- Full Game ---
+
+  function startGame() {
+    state.game = T.newGame(rng);
+    return gamePuzzle();
+  }
 
   const gamePuzzle = () => ({ drill: settings.drill, level: settings.level, given: [], spread: state.game.table, hasSet: null });
 
@@ -485,10 +493,13 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
 
-  // A No Set call: right solves the Puzzle; wrong buzzes and you keep looking.
   function callNoSet() {
     if (state.over || state.flashing || !T.drillById(settings.drill).noSetCall) return;
-    if (state.game) return callNoSetInGame();
+    play().noSet();
+  }
+
+  // A No Set call in a Puzzle: right solves it; wrong buzzes and you keep looking.
+  function callNoSetInPuzzle() {
     if (T.checkAnswer(state.puzzle, { noSet: true }).correct) {
       clearSelection();
       endPuzzle({ gaveUp: false });
@@ -496,10 +507,14 @@
       state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
     } else {
       state.wrongPicks++;
-      say("There is a Set here. Keep looking.");
-      buzz();
-      shake(spreadEl);
+      wrongNoSetCall();
     }
+  }
+
+  function wrongNoSetCall() {
+    say("There is a Set here. Keep looking.");
+    buzz();
+    shake(spreadEl);
   }
 
   // Full Game: a right call deals 3 more cards; a wrong one buzzes.
@@ -510,22 +525,25 @@
       playOn(game);
     } else {
       state.game = game;
-      say("There is a Set here. Keep looking.");
-      buzz();
-      shake(spreadEl);
+      wrongNoSetCall();
     }
   }
 
   function giveUp() {
     if (state.over) return;
     clearSelection();
-    if (state.game) {
-      // Full Game: show a Set (or that there is none); the game goes on.
-      state.gaveUp = true;
-      return revealPicks(T.revealAnswer(state.puzzle));
-    }
+    play().giveUp();
+  }
+
+  function giveUpPuzzle() {
     endPuzzle({ gaveUp: true });
     answerUi().giveUp(T.revealAnswer(state.puzzle));
+  }
+
+  // Full Game: show a Set (or that there is none); the game goes on.
+  function giveUpInGame() {
+    state.gaveUp = true;
+    revealPicks(T.revealAnswer(state.puzzle));
   }
 
   // Give up, "cards" Drills: outline the revealed cards and name them, so the
@@ -535,10 +553,8 @@
     picks.forEach((i) => buttons[i].classList.add("revealed"));
     const names = picks.map((i) => T.cardName(state.puzzle.spread[i])).join(", ");
     const intro = (TEXT[settings.drill] || {}).revealed || "Here is a Set";
-    const goOn = state.game ? "Take it to go on." : "Press Next to go on.";
-    statusEl.textContent = picks.length
-      ? `${intro}: ${names}. ${goOn}`
-      : `There is no Set here. ${state.game ? "Make a No Set call (0)." : goOn}`;
+    const { afterSet, afterNoSet } = play();
+    statusEl.textContent = picks.length ? `${intro}: ${names}. ${afterSet}` : `There is no Set here. ${afterNoSet}`;
   }
 
   // Give up, "values" Drills: fill in every row's right Value and draw the card.
@@ -561,6 +577,29 @@
     values: { el: valuesEl, render: renderValues, key: (pos) => pickValue(Math.floor(pos / 3), pos % 3), giveUp: revealValues },
   };
   const answerUi = () => ANSWER_UI[T.drillById(settings.drill).answerBy];
+
+  // How a Drill is played (by its game flag): one Puzzle after another, or
+  // one whole game (Full Game). start returns the first Puzzle; afterSet and
+  // afterNoSet end Give up's message.
+  const PLAY = {
+    puzzles: {
+      start: () => T.generatePuzzle(settings.drill, settings.level, rng),
+      pick: checkPuzzlePick,
+      noSet: callNoSetInPuzzle,
+      giveUp: giveUpPuzzle,
+      afterSet: "Press Next to go on.",
+      afterNoSet: "Press Next to go on.",
+    },
+    game: {
+      start: startGame,
+      pick: checkGamePick,
+      noSet: callNoSetInGame,
+      giveUp: giveUpInGame,
+      afterSet: "Take it to go on.",
+      afterNoSet: "Make a No Set call (0).",
+    },
+  };
+  const play = () => PLAY[T.drillById(settings.drill).game ? "game" : "puzzles"];
 
   function next() {
     if (state.over) newPuzzle();
