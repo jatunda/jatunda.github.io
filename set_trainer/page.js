@@ -186,6 +186,10 @@
       p.appendChild(svgEl("line", { x1: "1.5", y1: "0", x2: "1.5", y2: "5", stroke: color, "stroke-width": "1.8" }));
       defs.appendChild(p);
     });
+    // Black stripes for the shading Value button (black is the text colour).
+    const ink = svgEl("pattern", { id: "stripes-ink", width: "5", height: "5", patternUnits: "userSpaceOnUse" });
+    ink.appendChild(svgEl("line", { x1: "1.5", y1: "0", x2: "1.5", y2: "5", stroke: "currentColor", "stroke-width": "1.8" }));
+    defs.appendChild(ink);
   }
 
   function drawCard(card) {
@@ -265,6 +269,38 @@
     return Array.from(spreadEl.querySelectorAll(".card"));
   }
 
+  // The picture on a Value button, showing only that attribute: black
+  // circles (number), one black shape (shape), a colour block (color) or a
+  // black fill pattern (shading). Black is currentColor, the text colour.
+  function drawValue(attribute, v) {
+    const svg = svgEl("svg", { "aria-hidden": "true", focusable: "false" });
+    if (attribute === "number" || attribute === "shape") {
+      // Shapes are about 70 x 28, so a 100 x 40 box fits one with a margin.
+      svg.setAttribute("viewBox", "0 0 100 40");
+      if (attribute === "number") {
+        for (let k = 0; k <= v; k++) {
+          svg.appendChild(svgEl("circle", { cx: String(50 + (k - v / 2) * 26), cy: "20", r: "9", fill: "currentColor" }));
+        }
+      } else {
+        svg.appendChild(svgEl("path", { d: SHAPES[v], transform: "translate(50 20)", fill: "currentColor" }));
+      }
+      return svg;
+    }
+    // A block filling the whole symbol box (no viewBox, so the stripes keep
+    // their pixel size). The doubled stroke is half clipped, so 3px show.
+    const rect = svgEl("rect", { width: "100%", height: "100%" });
+    if (attribute === "color") {
+      rect.setAttribute("fill", COLORS[v]);
+    } else {
+      rect.setAttribute("fill", ["currentColor", "url(#stripes-ink)", "none"][v]);
+      rect.setAttribute("stroke", "currentColor");
+      rect.setAttribute("stroke-width", "6");
+    }
+    svg.classList.add("fill");
+    svg.appendChild(rect);
+    return svg;
+  }
+
   // One row of three Value buttons per attribute, each with a key hint
   // beside it.
   function renderValues() {
@@ -282,7 +318,8 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "value";
-        btn.textContent = String(value);
+        btn.setAttribute("aria-label", String(value));
+        btn.appendChild(drawValue(attribute, v));
         btn.setAttribute("aria-pressed", "false");
         btn.addEventListener("click", () => pickValue(r, v));
         const key = document.createElement("span");
@@ -321,7 +358,7 @@
         say("Set!");
         state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
       } else {
-        say(`Right: ${attribute} ${btn.textContent}.`);
+        say(`Right: ${attribute} ${T.VALUES[attribute][v]}.`);
       }
     } else {
       state.wrongPicks++;

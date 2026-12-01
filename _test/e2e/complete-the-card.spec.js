@@ -20,12 +20,21 @@ async function open(page, seed) {
   return { a, b, answer };
 }
 
-test("two given cards and four rows of three named Values; no Levels, no Spread", async ({ page }) => {
+test("two given cards and four rows of three Values, each a named button showing a symbol; no Levels, no Spread", async ({ page }) => {
   await open(page, "c1");
   await expect(page.getByRole("group", { name: "Level" })).toBeHidden();
   await expect(page.getByRole("group", { name: "Spread" }).getByRole("button")).toHaveCount(0);
   for (const [r, attribute] of ATTRIBUTES.entries()) {
-    await expect(row(page, attribute).getByRole("button")).toHaveText(WORDS[r]);
+    const buttons = row(page, attribute).getByRole("button");
+    await expect(buttons).toHaveCount(3);
+    for (const [v, word] of WORDS[r].entries()) {
+      const btn = buttons.nth(v);
+      await expect(btn).toHaveAccessibleName(word);
+      // The picture replaces the visible word: one hidden SVG, no text.
+      await expect(btn.locator("svg")).toHaveCount(1);
+      await expect(btn.locator("svg")).toHaveAttribute("aria-hidden", "true");
+      await expect(btn).toHaveText("");
+    }
   }
 });
 
@@ -45,6 +54,7 @@ test("a wrong Value explains the rule; keep picking until the row is right, then
   // Still in play: the right Value now counts for that row.
   await valueButton(page, r, answer[r]).click();
   await expect(valueButton(page, r, answer[r])).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status")).toHaveText(`Right: color ${z}.`);
   for (const i of [0, 1, 3]) await valueButton(page, i, answer[i]).click();
   await expect(page.getByRole("status")).toHaveText("Set!");
 

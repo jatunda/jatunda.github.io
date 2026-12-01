@@ -207,9 +207,10 @@ h2 {
 /* Complete the Card: one row per attribute, a label then three Values. */
 .values {
   display: grid;
-  gap: 8px;
+  gap: 12px;
   max-width: 420px;
   margin: 0 auto;
+  padding-top: 6px; /* room for the first row's key chips */
 }
 .values[hidden],
 .spread[hidden] {
@@ -226,40 +227,74 @@ h2 {
   font-size: 0.9rem;
 }
 .value {
+  position: relative;
   width: 100%;
   min-height: 44px;
-  padding: 0 6px 0 16px;
+  padding: 0;
   font: inherit;
   color: var(--text);
   background: var(--card);
   border: 2px solid var(--card-border);
   border-radius: 8px;
   cursor: pointer;
-  transition: border-color 0.1s, background-color 0.15s;
+  transition: border-color 0.1s, background-color 0.15s, box-shadow 0.1s;
+}
+/* The Value's picture. Circles and shapes sit in a box with a margin; colour
+   and shading blocks fill nearly the whole button, inset so the border, which
+   shows the row's state, stays visible. */
+.value svg {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+}
+.value svg.fill {
+  top: 3px;
+  left: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  border-radius: 4px;
+}
+/* The key hint sits on the button's top-left corner as a small chip, so
+   it stays readable over a colour or pattern fill. */
+.value-row .key {
+  z-index: 1;
+  top: -7px;
+  left: -5px;
+  padding: 0 4px;
+  font-size: 0.7rem;
+  line-height: 1.3;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 4px;
 }
 .value:focus-visible {
   outline: 3px solid var(--select);
   outline-offset: 2px;
 }
 .value:disabled {
-  color: var(--muted);
   background: transparent;
   cursor: default;
 }
+/* A button out of play is dimmed; right and revealed ones never are. */
+.value:disabled:not(.correct):not(.revealed) svg {
+  opacity: 0.3;
+}
+/* Right and wrong show as a doubled border ring. */
 .value.correct {
-  color: var(--text);
   border-color: var(--correct);
+  box-shadow: 0 0 0 2px var(--correct);
   background: var(--correct-bg);
-  font-weight: 600;
 }
 .value.wrong {
   border-color: var(--wrong);
+  box-shadow: 0 0 0 2px var(--wrong);
   background: var(--wrong-bg);
 }
 .value.revealed {
-  color: var(--text);
-  border: 2px dashed var(--select);
-  font-weight: 600;
+  border: 3px dashed var(--select);
+  background: var(--card);
 }
 
 /* Wrong pick: only the answer area shakes. */
