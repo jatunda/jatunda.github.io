@@ -4,7 +4,7 @@
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] Stats are kept separately for each Drill and Level, in memory only.
 - [x] Attempted, first-try rate, streak and average solve time all display and update after each Puzzle.

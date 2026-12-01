@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] A wrong pick plays a short buzzer (no audio file) unless muted.
 - [x] A mute toggle is available.
