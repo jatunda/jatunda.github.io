@@ -703,9 +703,10 @@
     const given = state.puzzle.given.length ? T.SET_SIZE : 0;
     const layout = T.chooseLayout({ ...area, count, given, ...fixed });
     // The cards sit centred in the board. On growth at the same card size
-    // they stay where they are while the new line still fits.
+    // they stay where they are, or, when the new line does not fit there,
+    // move back only until it does (never re-centred).
     const keep = change === "grow" && layout.cardWidth === before.cardWidth;
-    const lead = (free, last) => (keep && last <= free ? last : Math.floor(free / 2));
+    const lead = (free, last) => (keep ? Math.min(last, free) : Math.floor(free / 2));
     layout.leadX = lead(area.width - layout.usedWidth, before && before.leadX);
     layout.leadY = lead(area.height - layout.usedHeight, before && before.leadY);
     state.layout = layout;

@@ -218,7 +218,7 @@ test.describe("Full Game plans for 18 cards", () => {
     expect(at12[0].box[2]).toBeGreaterThan(at12[0].box[3]);
 
     // 15 cards: the new row fits at the same size. The cards keep their
-    // cells, keys and size (the grid moves up a little: it was centred).
+    // cells, keys and size (the grid moves up only as far as the new row needs).
     await page.getByRole("button", { name: /^No Set/ }).click();
     await expect(spreadCards(page)).toHaveCount(15);
     const at15 = await places(page);
@@ -297,6 +297,56 @@ for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 
       }
       expect(await shape(page)).toEqual(shape15);
       await expectNoScroll(page, "12 cards after 15");
+    });
+  });
+}
+
+// Full Game growth moves the existing cards as little as possible: while
+// the cards keep their size, the grid stays where it was unless the new
+// line would not fit there, and then it moves only until its far edge
+// meets the board's edge (spec "Full Game growth").
+for (const viewport of [{ width: 1280, height: 800 }, { width: 768, height: 1024 }, { width: 375, height: 740 }]) {
+  test.describe(`${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("Full Game growth at the same card size moves the existing cards only as far as the new line needs", async ({ page }) => {
+      await page.addInitScript(stackTheDeck, CAP_18);
+      await page.goto("/set_trainer.html?seed=c4");
+      await chooseDrill(page, "Full Game");
+      await expect(spreadCards(page)).toHaveCount(12);
+      const grid = () =>
+        page.evaluate(() => ({
+          room: document.getElementById("board").getBoundingClientRect().toJSON(),
+          cards: document.querySelector("#board .cards").getBoundingClientRect().toJSON(),
+        }));
+      let sameSizeGrowths = 0;
+      for (const count of [15, 18]) {
+        const before = await places(page);
+        await page.getByRole("button", { name: /^No Set/ }).click();
+        await expect(spreadCards(page)).toHaveCount(count);
+        const after = (await places(page)).slice(0, before.length);
+        if (after[0].box[2] !== before[0].box[2]) continue; // the cards shrank: a new layout
+        sameSizeGrowths++;
+        const { room, cards } = await grid();
+        const dx = after[0].box[0] - before[0].box[0];
+        const dy = after[0].box[1] - before[0].box[1];
+        if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/growth-${viewport.width}x${viewport.height}-${count}.png` });
+        // Every existing card moves by the same step, if at all.
+        for (const [i, p] of after.entries()) {
+          expect(p.box[0] - before[i].box[0], `${count} cards, card ${i} across`).toBeCloseTo(dx, 0);
+          expect(p.box[1] - before[i].box[1], `${count} cards, card ${i} up and down`).toBeCloseTo(dy, 0);
+        }
+        // A move goes back toward the start, and only until the grid's far
+        // edge meets the board's edge: no further.
+        expect(dx, `${count} cards: across`).toBeLessThanOrEqual(0);
+        expect(dy, `${count} cards: up and down`).toBeLessThanOrEqual(0);
+        if (dx < 0) expect(Math.abs(room.right - cards.right), `${count} cards: right edge`).toBeLessThanOrEqual(1);
+        if (dy < 0) expect(Math.abs(room.bottom - cards.bottom), `${count} cards: bottom edge`).toBeLessThanOrEqual(1);
+        expect(cards.right, `${count} cards: inside the board across`).toBeLessThanOrEqual(room.right + 1);
+        expect(cards.bottom, `${count} cards: inside the board up and down`).toBeLessThanOrEqual(room.bottom + 1);
+        await expectNoScroll(page, `${count} cards`);
+      }
+      expect(sameSizeGrowths, "at least one growth keeps the card size").toBeGreaterThan(0);
     });
   });
 }
