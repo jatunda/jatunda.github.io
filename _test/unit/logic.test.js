@@ -918,3 +918,118 @@ test("Full Game: a simulated game always ends with the deck empty (many seeds)",
     assert.deepEqual([g.wrongPicks, g.wrongNoSetCalls], [0, 0]);
   }
 });
+
+// --- Card layout ---
+
+// The space a layout takes, worked out from the layout geometry in
+// CONTEXT-free terms: cards 10px apart; the given tray holds 3 items at 75%
+// of the card size, with 10px padding, 14px from the Spread, above it in a
+// 3-column grid and left of it in a 3-row grid.
+function layoutSize({ cols, rows, lines, cardWidth: w, cardHeight: h }, given) {
+  const gridW = cols * w + (cols - 1) * 10;
+  const gridH = rows * h + (rows - 1) * 10;
+  if (!given) return { w: gridW, h: gridH };
+  const [tw, th] = [0.75 * w, 0.75 * h];
+  if (lines === "columns") return { w: Math.max(gridW, 3 * tw + 20 + 20), h: th + 20 + 14 + gridH };
+  return { w: tw + 20 + 14 + gridW, h: Math.max(gridH, 3 * th + 20 + 20) };
+}
+
+test("chooseLayout: a tall narrow area picks 3 columns, filled row by row", () => {
+  const l = T.chooseLayout({ width: 340, height: 600, count: 12, given: 0 });
+  assert.equal(l.lines, "columns");
+  assert.deepEqual([l.cols, l.rows], [3, 4]);
+  assert.equal(l.orientation, "portrait");
+  // 4 rows of 140k plus 3 gaps in 600px: k = 570 / 560, so 101 wide.
+  assert.equal(l.cardWidth, 101);
+});
+
+test("chooseLayout: a wide short area picks 3 rows, filled column by column", () => {
+  const l = T.chooseLayout({ width: 900, height: 330, count: 12, given: 0 });
+  assert.equal(l.lines, "rows");
+  assert.deepEqual([l.cols, l.rows], [4, 3]);
+  // Landscape: 3 rows of 100k plus 2 gaps in 330px gives k = 1.033;
+  // portrait would be only 310 / 420.
+  assert.equal(l.orientation, "landscape");
+  assert.deepEqual([l.cardWidth, l.cardHeight], [144, 103]);
+});
+
+test("chooseLayout: a card's long side is capped at 200px", () => {
+  const tall = T.chooseLayout({ width: 2000, height: 2000, count: 3, given: 0 });
+  assert.deepEqual([tall.cardWidth, tall.cardHeight], [142, 200]);
+  const wide = T.chooseLayout({ width: 3000, height: 500, count: 9, given: 0, orientation: "landscape" });
+  assert.deepEqual([wide.cardWidth, wide.cardHeight], [200, 142]);
+});
+
+test("chooseLayout: ties go to 3 columns, then portrait", () => {
+  // 3 cards in a square: a 3-column row of portrait cards and a 3-row
+  // column of landscape cards are mirror images, so they fit the same size.
+  const square = T.chooseLayout({ width: 1000, height: 1000, count: 3, given: 0 });
+  assert.deepEqual([square.lines, square.orientation], ["columns", "portrait"]);
+  // 140 x 440: one column of 3 fits 100 x 140 portrait cards (3 * 140 + 20
+  // tall) and 140 x 100 landscape ones (140 wide) alike.
+  const column = T.chooseLayout({ width: 140, height: 440, count: 3, given: 0 });
+  assert.deepEqual([column.lines, column.orientation, column.cardWidth], ["rows", "portrait", 100]);
+});
+
+test("chooseLayout: the given tray counts toward the fit, above or to the left", () => {
+  // 3 columns: the tray row (75% cards, 2 x 10px padding, 14px gap) takes
+  // 105k + 34 of the height: 3 * 140k + 20 + 105k + 34 <= 600, k = 546 / 525.
+  const above = T.chooseLayout({ width: 340, height: 600, count: 9, given: 3, lines: "columns", orientation: "portrait" });
+  assert.equal(above.cardWidth, 104);
+  const bare = T.chooseLayout({ width: 340, height: 600, count: 9, given: 0, lines: "columns", orientation: "portrait" });
+  assert.equal(bare.cardWidth, 106); // the width: 3 * 100k + 20 <= 340
+  // 3 rows: the tray column takes 105k + 34 of the width (landscape):
+  // 3 * 140k + 20 + 105k + 34 <= 500, k = 446 / 525.
+  const left = T.chooseLayout({ width: 500, height: 330, count: 9, given: 3, lines: "rows", orientation: "landscape" });
+  assert.equal(left.cardWidth, 118);
+  // The tray's 3 items, across the grid, can also be the tightest edge:
+  // 3 * 75k + 2 * 10 + 2 * 10 <= 80 gives k = 0.178 (the grid allows 0.2).
+  const thin = T.chooseLayout({ width: 80, height: 2000, count: 3, given: 3, lines: "columns", orientation: "portrait" });
+  assert.equal(thin.cardWidth, 17);
+});
+
+test("chooseLayout: fixed lines and orientation (Full Game growth)", () => {
+  // A 3-row grid of 12 landscape cards in 900 x 330 is 144 wide (the
+  // height allows no more). A fifth column fits at that size, so it is kept.
+  const area = { width: 900, height: 330, given: 0, lines: "rows", orientation: "landscape" };
+  const kept = T.chooseLayout({ ...area, count: 15, maxCardWidth: 144 });
+  assert.deepEqual([kept.lines, kept.orientation, kept.cols, kept.rows], ["rows", "landscape", 5, 3]);
+  assert.equal(kept.cardWidth, 144);
+  // Where bigger cards would fit, the current size is still kept.
+  assert.equal(T.chooseLayout({ ...area, count: 15, maxCardWidth: 120 }).cardWidth, 120);
+  const tall = { width: 1000, height: 2000, count: 15, given: 0, lines: "columns", orientation: "portrait" };
+  assert.deepEqual([T.chooseLayout({ ...tall, maxCardWidth: 116 }).cardWidth, T.chooseLayout(tall).cardWidth], [116, 142]);
+  // A seventh column does not fit at 144: the cards shrink only as needed,
+  // 7 * 140k + 60 <= 900, k = 0.857 (120 wide).
+  assert.equal(T.chooseLayout({ ...area, count: 21, maxCardWidth: 144 }).cardWidth, 120);
+  // Without maxCardWidth (shrinking), the cards grow to the biggest that fits.
+  assert.equal(T.chooseLayout({ ...area, count: 15 }).cardWidth, 144);
+  assert.equal(T.chooseLayout({ ...area, count: 6 }).cardWidth, 144);
+  // The direction and orientation stay even where another would be bigger.
+  const forced = T.chooseLayout({ width: 340, height: 700, count: 12, given: 0, lines: "rows", orientation: "landscape" });
+  assert.deepEqual([forced.lines, forced.orientation, forced.cols], ["rows", "landscape", 4]);
+});
+
+test("chooseLayout: the result always fits inside width x height", () => {
+  // Even where nothing fits, a card is never a negative size.
+  const none = T.chooseLayout({ width: 10, height: 10, count: 21, given: 3, lines: "rows", orientation: "portrait" });
+  assert.deepEqual([none.cardWidth, none.cardHeight], [0, 0]);
+  const rng = T.createRng("layout");
+  for (let n = 0; n < 2000; n++) {
+    const width = 60 + Math.floor(rng() * 1900);
+    const height = 60 + Math.floor(rng() * 1100);
+    const count = 3 * (1 + Math.floor(rng() * 7)) - Math.floor(rng() * 2); // 2 to 21
+    const given = rng() < 0.5 ? 0 : 3;
+    const l = T.chooseLayout({ width, height, count, given });
+    // 3 on the short side, and as many lines of 3 as the cards need.
+    const [short, long] = l.lines === "columns" ? [l.cols, l.rows] : [l.rows, l.cols];
+    assert.deepEqual([short, long], [3, Math.ceil(count / 3)], JSON.stringify(l));
+    const size = layoutSize(l, given);
+    const where = JSON.stringify({ width, height, count, given, l });
+    assert.ok(size.w <= width + 1e-3 && size.h <= height + 1e-3, where);
+    assert.deepEqual([l.usedWidth, l.usedHeight], [size.w, size.h], where);
+    assert.ok(Math.max(l.cardWidth, l.cardHeight) <= 200, where);
+    // Portrait cards are taller than wide, landscape ones wider than tall.
+    assert.equal(l.cardWidth < l.cardHeight, l.orientation === "portrait", where);
+  }
+});

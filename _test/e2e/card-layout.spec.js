@@ -1,0 +1,244 @@
+const { test, expect } = require("@playwright/test");
+const { parse, findTrio, hasSet, spreadCards, cardNames, chooseDrill, levelButton } = require("./helpers");
+
+// The page fits the window: no scroll either way.
+async function expectNoScroll(page, where) {
+  const m = await page.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    scrollWidth: document.documentElement.scrollWidth,
+    innerHeight,
+    innerWidth,
+  }));
+  expect(m.scrollHeight, `${where}: page height`).toBeLessThanOrEqual(m.innerHeight);
+  expect(m.scrollWidth, `${where}: page width`).toBeLessThanOrEqual(m.innerWidth);
+}
+
+// The cards (tray and Spread together) sit centred in the room left for
+// them (between the controls above and below, and the play area's sides),
+// give or take the rounding to whole pixels.
+async function expectCentred(page, where) {
+  const { room, cards } = await page.evaluate(() => ({
+    room: document.getElementById("board").getBoundingClientRect().toJSON(),
+    cards: document.querySelector("#board .cards").getBoundingClientRect().toJSON(),
+  }));
+  expect(Math.abs(cards.left - room.left - (room.right - cards.right)), `${where}: across`).toBeLessThanOrEqual(3);
+  expect(Math.abs(cards.top - room.top - (room.bottom - cards.bottom)), `${where}: up and down`).toBeLessThanOrEqual(3);
+}
+
+// Each Spread card's place: its grid cell (column and row, counted from the
+// distinct left and top edges on screen), its key hint and its box.
+const places = (page) =>
+  spreadCards(page).evaluateAll((buttons) => {
+    const boxes = buttons.map((b) => b.getBoundingClientRect());
+    const rank = (values) => {
+      const distinct = [...new Set(values.map(Math.round))].sort((a, b) => a - b);
+      return (v) => distinct.indexOf(Math.round(v));
+    };
+    const col = rank(boxes.map((r) => r.left));
+    const row = rank(boxes.map((r) => r.top));
+    return buttons.map((b, i) => ({
+      cell: [col(boxes[i].left), row(boxes[i].top)],
+      key: b.parentElement.querySelector(".key").textContent,
+      box: [boxes[i].left, boxes[i].top, boxes[i].width, boxes[i].height],
+    }));
+  });
+
+// One Full Game move, as a user who reads the card names: take the first
+// Set, or make a No Set call when there is none. Waits for the table to change.
+async function move(page) {
+  const names = await cardNames(page);
+  const values = names.map(parse);
+  if (hasSet(values)) for (const i of findTrio(values, true)) await spreadCards(page).nth(i).click();
+  else await page.getByRole("button", { name: /^No Set/ }).click();
+  await expect.poll(() => cardNames(page)).not.toEqual(names);
+}
+
+// Plays (taking the first Set each time) until the table has no Set.
+async function playToNoSet(page) {
+  for (let n = 0; hasSet((await cardNames(page)).map(parse)); n++) {
+    expect(n, "the seed should soon reach a table with no Set").toBeLessThan(10);
+    await move(page);
+  }
+}
+
+const LEVELLED = ["Pick the Completer", "Pair Up", "Find a Set", "Set or No Set"];
+
+for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 }]) {
+  test.describe(`${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("every Drill and Level fits the window without scrolling", async ({ page }) => {
+      await page.goto("/set_trainer.html?seed=c1");
+      await chooseDrill(page, "Complete the Card");
+      await expect(page.getByRole("group", { name: "Completing card" })).toBeVisible();
+      await expectNoScroll(page, "Complete the Card");
+      for (const drill of LEVELLED) {
+        await chooseDrill(page, drill);
+        for (const level of ["Easy", "Medium", "Hard"]) {
+          await levelButton(page, level).click();
+          await expect(levelButton(page, level)).toHaveAttribute("aria-pressed", "true");
+          await expectNoScroll(page, `${drill}, ${level}`);
+          await expectCentred(page, `${drill}, ${level}`);
+        }
+      }
+    });
+  });
+}
+
+test.describe("Full Game growth", () => {
+  // Seed g14 deals a first table with no Set.
+  test.describe("where the new line fits at the current size", () => {
+    test.use({ viewport: { width: 1920, height: 1080 } });
+
+    test("after a correct No Set call, the first 12 cards keep their cells, keys and screen positions", async ({ page }) => {
+      await page.goto("/set_trainer.html?seed=g14");
+      await chooseDrill(page, "Full Game");
+      await playToNoSet(page);
+      await expect(spreadCards(page)).toHaveCount(12);
+      const before = await places(page);
+      await page.getByRole("button", { name: /^No Set/ }).click();
+      await expect(spreadCards(page)).toHaveCount(15);
+      const after = await places(page);
+      expect(after.slice(0, 12)).toEqual(before);
+      await expectNoScroll(page, "15 cards");
+    });
+  });
+
+  test.describe("where the cards must shrink", () => {
+    test.use({ viewport: { width: 375, height: 740 } });
+
+    test("after a correct No Set call, the first 12 cards keep their cells and keys", async ({ page }) => {
+      await page.goto("/set_trainer.html?seed=g14");
+      await chooseDrill(page, "Full Game");
+      await playToNoSet(page);
+      const before = await places(page);
+      await page.getByRole("button", { name: /^No Set/ }).click();
+      await expect(spreadCards(page)).toHaveCount(15);
+      const after = await places(page);
+      const cellAndKey = (p) => ({ cell: p.cell, key: p.key });
+      expect(after.slice(0, 12).map(cellAndKey)).toEqual(before.map(cellAndKey));
+      // The new line is the last one on the long side: a row in a
+      // 3-column grid, a column in a 3-row grid.
+      const long = Math.max(...before.map((p) => p.cell[0])) === 2 ? 1 : 0;
+      const lastLine = Math.max(...before.map((p) => p.cell[long]));
+      for (const p of after.slice(12)) expect(p.cell[long]).toBe(lastLine + 1);
+      // The cards shrank to make room, and the page still fits.
+      expect(after[0].box[2]).toBeLessThan(before[0].box[2]);
+      await expectNoScroll(page, "15 cards");
+    });
+  });
+});
+
+// Each Spread card's drawing: its viewBox, and the centre of each symbol.
+const drawings = (page) =>
+  spreadCards(page).evaluateAll((buttons) =>
+    buttons.map((b) => ({
+      viewBox: b.querySelector("svg").getAttribute("viewBox"),
+      symbols: Array.from(b.querySelectorAll("path")).map((p) => {
+        const r = p.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height };
+      }),
+    }))
+  );
+
+test("landscape cards stand their symbols side by side, and a resize redraws them", async ({ page }) => {
+  // A wide, short window: Find a Set's 12 cards go landscape.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/set_trainer.html?seed=c2");
+  await levelButton(page, "Hard").click();
+  await expect(spreadCards(page)).toHaveCount(12);
+  const landscape = await drawings(page);
+  for (const card of landscape) {
+    expect(card.viewBox).toBe("0 0 140 100");
+    for (const s of card.symbols) {
+      expect(s.h).toBeGreaterThan(s.w); // each symbol stands upright
+      expect(Math.abs(s.y - card.symbols[0].y)).toBeLessThan(1); // in a row
+    }
+    const xs = card.symbols.map((s) => s.x);
+    expect(new Set(xs.map(Math.round)).size).toBe(xs.length);
+  }
+  const box = await spreadCards(page).first().boundingBox();
+  expect(box.width).toBeGreaterThan(box.height);
+
+  // A tall, narrow window: the same cards go portrait, symbols stacked.
+  const names = await cardNames(page);
+  await page.setViewportSize({ width: 375, height: 740 });
+  await expect.poll(async () => (await drawings(page))[0].viewBox).toBe("0 0 100 140");
+  expect(await cardNames(page)).toEqual(names);
+  for (const card of await drawings(page)) {
+    expect(card.viewBox).toBe("0 0 100 140");
+    for (const s of card.symbols) {
+      expect(s.w).toBeGreaterThan(s.h);
+      expect(Math.abs(s.x - card.symbols[0].x)).toBeLessThan(1);
+    }
+  }
+  await expectNoScroll(page, "after the resize");
+});
+
+test("a long wrong-answer message and a selection do not move the cards", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto("/set_trainer.html?seed=c3");
+  await chooseDrill(page, "Pick the Completer");
+  await levelButton(page, "Hard").click();
+  await expect(spreadCards(page)).toHaveCount(9);
+  const before = await places(page);
+  const status = page.getByRole("status");
+  const statusBox = await status.boundingBox();
+  // A wrong card: the message names every attribute that is off.
+  const given = await page.getByRole("group", { name: "Given cards" }).getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
+  const [a, b] = given.map(parse);
+  const values = (await cardNames(page)).map(parse);
+  const offBy = (c) => [0, 1, 2, 3].filter((i) => (a[i] + b[i] + c[i]) % 3 !== 0).length;
+  const worst = values.reduce((best, c, i) => (offBy(c) > offBy(values[best]) ? i : best), 0);
+  await spreadCards(page).nth(worst).click();
+  await expect(status).toHaveText(/^Not a Set: .*, and .*\. Try again\.$/);
+  // The message fits its two-line room, and nothing moved.
+  expect(await status.evaluate((e) => e.scrollHeight <= e.clientHeight)).toBe(true);
+  expect(await status.boundingBox()).toEqual(statusBox);
+  await expect(spreadCards(page).and(page.locator(".wrong"))).toHaveCount(0); // the flash ends
+  expect(await places(page)).toEqual(before);
+});
+
+// Full Game reaches 21 cards only after a table of 18 cards with no Set,
+// which no practical seed deals (none in 250,000 seeds played out). So this
+// stacks the seeded deck: its first 18 cards are a cap (18 cards with no
+// Set, each card as its four values), the rest stay in seeded order.
+const CAP_18 = "2000 2112 1200 2210 1122 2012 1121 0222 2001 1100 2202 1210 2110 2200 1022 1221 0022 0110".split(" ");
+function stackTheDeck(cap) {
+  let logic;
+  Object.defineProperty(window, "SetTrainer", {
+    configurable: true,
+    get: () => logic,
+    set(T) {
+      const newGame = T.newGame;
+      T.newGame = (rng) => {
+        const game = newGame(rng);
+        const key = (c) => c.join("");
+        const top = cap.map((k) => T.ALL_CARDS.find((c) => key(c) === k));
+        const rest = [...game.table, ...game.deck].filter((c) => !cap.includes(key(c)));
+        const deck = [...top, ...rest];
+        return { ...game, table: deck.slice(0, 12), deck: deck.slice(12) };
+      };
+      logic = T;
+    },
+  });
+}
+
+for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 }]) {
+  test.describe(`${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("Full Game fits the window at 15, 18 and 21 cards (after No Set calls)", async ({ page }) => {
+      await page.addInitScript(stackTheDeck, CAP_18);
+      await page.goto("/set_trainer.html?seed=c4");
+      await chooseDrill(page, "Full Game");
+      await expect(spreadCards(page)).toHaveCount(12);
+      for (const count of [15, 18, 21]) {
+        expect(hasSet((await cardNames(page)).map(parse))).toBe(false);
+        await page.getByRole("button", { name: /^No Set/ }).click();
+        await expect(spreadCards(page)).toHaveCount(count);
+        await expectNoScroll(page, `${count} cards`);
+      }
+    });
+  });
+}

@@ -119,7 +119,9 @@ test("cards keep playing-card proportions on a short screen", async ({ page }) =
     const boxes = await spreadCards(page).evaluateAll((els) =>
       els.map((e) => e.getBoundingClientRect().toJSON())
     );
-    for (const b of boxes) expect(b.height / b.width).toBeCloseTo(1.4, 1);
+    // Portrait (1.4 times as tall as wide) or landscape, all the same way.
+    for (const b of boxes) expect(Math.max(b.height, b.width) / Math.min(b.height, b.width)).toBeCloseTo(1.4, 1);
+    expect(new Set(boxes.map((b) => b.height > b.width)).size).toBe(1);
   }
 });
 

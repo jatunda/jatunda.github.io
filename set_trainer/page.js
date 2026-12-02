@@ -36,7 +36,8 @@
     "M -34 8 C -38 -6 -26 -16 -12 -11 C -2 -7 6 -6 16 -12 C 24 -17 31 -18 34 -8" +
       " C 38 6 26 16 12 11 C 2 7 -6 6 -16 12 C -24 17 -31 18 -34 8 Z",
   ];
-  // Symbol centres (y) on a 100 x 140 card, for 1, 2 or 3 symbols.
+  // Symbol centres along a card's long side (y on a 100 x 140 portrait
+  // card, x on a 140 x 100 landscape one), for 1, 2 or 3 symbols.
   const STACKS = [[70], [50, 90], [30, 70, 110]];
 
   const params = new URLSearchParams(location.search);
@@ -54,6 +55,7 @@
   const statsScopeEl = document.getElementById("stats-scope");
   const selectEl = document.getElementById("drill-select");
   const hintEl = document.getElementById("hint");
+  const boardEl = document.getElementById("board");
   const givenEl = document.getElementById("given");
   const spreadEl = document.getElementById("spread");
   const valuesEl = document.getElementById("values");
@@ -125,6 +127,10 @@
     flashing: false, // a wrong pick is showing: taps wait
     advanceTimer: null,
     wrongTimer: null,
+    // The Spread's card layout (see T.chooseLayout), or null for Complete
+    // the Card; area: the board size it was chosen for.
+    layout: null,
+    area: null,
   };
 
   // This sitting's attempt logs, one per Drill and Level (memory only).
@@ -347,15 +353,23 @@
     return [solid, `url(#${stripesId})`, "none"][shading];
   }
 
+  // Which card each drawn card element shows, so a change of orientation
+  // can redraw it.
+  const cardOf = new WeakMap();
+
+  // A card's picture, portrait or landscape as the layout says. A landscape
+  // card is the portrait one turned a quarter: its symbols stand side by
+  // side, like a real Set card.
   function drawCard(card) {
     const [n, shape, color, shading] = card;
-    const svg = svgEl("svg", { viewBox: "0 0 100 140", "aria-hidden": "true", focusable: "false" });
+    const landscape = state.layout && state.layout.orientation === "landscape";
+    const svg = svgEl("svg", { viewBox: landscape ? "0 0 140 100" : "0 0 100 140", "aria-hidden": "true", focusable: "false" });
     const fill = shadingFill(shading, COLORS[color], "stripes-" + color);
-    for (const y of STACKS[n]) {
+    for (const at of STACKS[n]) {
       svg.appendChild(
         svgEl("path", {
           d: SHAPES[shape],
-          transform: `translate(50 ${y})`,
+          transform: landscape ? `translate(${at} 50) rotate(90)` : `translate(50 ${at})`,
           fill,
           stroke: COLORS[color],
           "stroke-width": "3",
@@ -373,6 +387,7 @@
     el.setAttribute("role", "img");
     el.setAttribute("aria-label", T.cardName(card));
     el.appendChild(drawCard(card));
+    cardOf.set(el, card);
     return el;
   }
 
@@ -407,6 +422,7 @@
       btn.setAttribute("aria-label", T.cardName(card));
       btn.setAttribute("aria-pressed", "false");
       btn.appendChild(drawCard(card));
+      cardOf.set(btn, card);
       btn.addEventListener("click", () => toggle(i));
       // Key hint sits beside the button so it doesn't change the card's name.
       const key = document.createElement("span");
@@ -544,8 +560,8 @@
     statusEl.textContent = "";
     gameOverEl.hidden = true;
     renderDeck();
+    layOut("new");
     renderGiven();
-    setRows();
     const current = answerUi();
     for (const ui of Object.values(ANSWER_UI)) {
       ui.el.replaceChildren();
@@ -555,12 +571,90 @@
     current.render();
   }
 
-  // Rows of cards on screen (given row included), so the cards fit a short
-  // screen. At least two, so the given row alone doesn't fill it.
-  function setRows() {
-    const rows = Math.max(2, Math.ceil(state.puzzle.spread.length / 3) + (state.puzzle.given.length ? 1 : 0));
-    panelEl.style.setProperty("--rows", String(rows));
+  // --- Card layout ---
+
+  // The board is the part of the play area left for the cards, after the
+  // Instructions, the status line and the buttons. Its size comes from the
+  // page around it, never from the cards in it.
+  function boardArea() {
+    const r = boardEl.getBoundingClientRect();
+    return { width: Math.floor(r.width), height: Math.floor(r.height) };
   }
+
+  // Chooses and applies the Spread's layout. change says why:
+  // - "new": a new Puzzle or game, or the board's size changed: the best
+  //   layout for the board.
+  // - "grow" (Full Game, a new line dealt): keep the direction, orientation
+  //   and card size, shrinking the cards only as much as the new line needs.
+  // - "shrink" (Full Game, cards taken without refill): keep the direction
+  //   and orientation; the cards grow back to the biggest that fits.
+  // Complete the Card has no Spread and keeps its own layout.
+  function layOut(change) {
+    const before = state.layout;
+    const area = boardArea();
+    state.area = area;
+    if (T.drillById(settings.drill).answerBy !== "cards") {
+      state.layout = null;
+      boardEl.dataset.lines = "values";
+      return;
+    }
+    const fixed = before && change !== "new" ? { lines: before.lines, orientation: before.orientation } : {};
+    if (change === "grow") fixed.maxCardWidth = before.cardWidth;
+    const count = state.puzzle.spread.length;
+    const given = state.puzzle.given.length ? T.SET_SIZE : 0;
+    const layout = T.chooseLayout({ ...area, count, given, ...fixed });
+    // The cards sit centred in the board. On growth at the same card size
+    // they stay where they are while the new line still fits.
+    const keep = change === "grow" && layout.cardWidth === before.cardWidth;
+    const lead = (free, last) => (keep && last <= free ? last : Math.floor(free / 2));
+    layout.leadX = lead(area.width - layout.usedWidth, before && before.leadX);
+    layout.leadY = lead(area.height - layout.usedHeight, before && before.leadY);
+    state.layout = layout;
+
+    boardEl.dataset.lines = layout.lines;
+    boardEl.dataset.orientation = layout.orientation;
+    const px = { "--card-w": layout.cardWidth, "--card-h": layout.cardHeight, "--lead-x": layout.leadX, "--lead-y": layout.leadY };
+    for (const k in px) boardEl.style.setProperty(k, px[k] + "px");
+    if (before && before.orientation !== layout.orientation) redrawCards();
+  }
+
+  // Draws every card on the board again (after a change of orientation).
+  function redrawCards() {
+    for (const el of boardEl.querySelectorAll(".card")) {
+      if (cardOf.has(el)) el.querySelector("svg").replaceWith(drawCard(cardOf.get(el)));
+    }
+  }
+
+  // The board's size changes with the window, a rotation, or the page
+  // around it: choose the layout afresh. (Selection and status text never
+  // change it: the status line has a fixed height.)
+  new ResizeObserver(() => {
+    if (!state.puzzle) return;
+    const area = boardArea();
+    if (state.area && area.width === state.area.width && area.height === state.area.height) return;
+    layOut("new");
+  }).observe(boardEl);
+
+  // The gaps, tray padding and tray scale come from the logic module, so
+  // the page draws the sizes chooseLayout worked with.
+  function setLayoutConstants() {
+    const { gap, trayPadding, trayGap, trayScale } = T.LAYOUT;
+    boardEl.style.setProperty("--gap", gap + "px");
+    boardEl.style.setProperty("--tray-pad", trayPadding + "px");
+    boardEl.style.setProperty("--tray-gap", trayGap + "px");
+    boardEl.style.setProperty("--tray-scale", String(trayScale));
+  }
+
+  // The status line has room for two lines. A longer message gets a
+  // smaller font until it fits, so it never pushes the cards.
+  function fitStatus() {
+    delete statusEl.dataset.fit;
+    for (const fit of ["small", "smaller"]) {
+      if (statusEl.scrollHeight <= statusEl.clientHeight) return;
+      statusEl.dataset.fit = fit;
+    }
+  }
+  new MutationObserver(fitStatus).observe(statusEl, { childList: true, characterData: true, subtree: true });
 
   // Ends the Puzzle, solved or given up, and logs it for the stats: from now
   // on only Next (or auto-advance) moves on.
@@ -655,11 +749,12 @@
   // Shows the game's new table; ends the game if it is over.
   function playOn(game) {
     const before = new Set(state.game.table.map(String));
+    const grew = game.table.length - state.game.table.length;
     state.game = game;
     state.puzzle = gamePuzzle();
     clearSelection();
     spreadEl.replaceChildren();
-    setRows();
+    if (grew) layOut(grew > 0 ? "grow" : "shrink");
     renderSpread();
     cardButtons().forEach((b, i) => before.has(String(game.table[i])) || b.classList.add("dealt"));
     renderDeck();
@@ -967,6 +1062,7 @@
   });
 
   buildPatterns();
+  setLayoutConstants();
   buildDrillPickers();
   renderSettings();
   renderStats();

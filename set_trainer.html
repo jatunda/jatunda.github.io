@@ -60,9 +60,14 @@
 
           <p id="deck" class="deck" hidden></p>
 
-          <div id="given" class="given" role="group" aria-label="Given cards" hidden></div>
-          <div id="spread" class="spread" role="group" aria-label="Spread"></div>
-          <div id="values" class="values" role="group" aria-label="Completing card" hidden></div>
+          <!-- The board: the room left for the cards. page.js lays them out in it. -->
+          <div id="board" class="board">
+            <div class="cards">
+              <div id="given" class="given" role="group" aria-label="Given cards" hidden></div>
+              <div id="spread" class="spread" role="group" aria-label="Spread"></div>
+              <div id="values" class="values" role="group" aria-label="Completing card" hidden></div>
+            </div>
+          </div>
 
           <div class="controls">
             <p id="status" class="status" role="status"></p>

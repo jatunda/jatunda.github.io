@@ -480,6 +480,83 @@
     };
   }
 
+  // --- Card layout ---
+  //
+  // A Spread is laid out in exactly 3 rows or 3 columns (lines), of portrait
+  // (100 x 140) or landscape (140 x 100) cards. Cards fill the short side
+  // first: each group of 3 cards is one line, so new cards make a new line
+  // at the end of the long side. The given tray (3 items at trayScale of the
+  // card size) sits above the Spread in a 3-column grid and left of it in a
+  // 3-row grid. All sizes are in CSS pixels.
+  const LAYOUT = { gap: 10, trayPadding: 10, trayGap: 14, trayScale: 0.75, maxLongSide: 200 };
+  const SHAPES_BY_ORIENTATION = { portrait: [100, 140], landscape: [140, 100] };
+
+  // The biggest card scale (1 = 100 x 140) at which `count` cards and the
+  // tray fit width x height in this direction and orientation: every edge
+  // of the layout is a + b * scale, so each gives a limit on the scale.
+  function fitScale({ width, height, count, given }, lines, orientation) {
+    const { gap, trayPadding, trayGap, trayScale } = LAYOUT;
+    const [w, h] = SHAPES_BY_ORIENTATION[orientation];
+    const long = Math.ceil(count / SET_SIZE);
+    const [cols, rows] = lines === "columns" ? [SET_SIZE, long] : [long, SET_SIZE];
+    // [fixed px, px per unit of scale] for the grid, and for the tray along
+    // and across the line of its items.
+    const gridW = [(cols - 1) * gap, cols * w];
+    const gridH = [(rows - 1) * gap, rows * h];
+    const tray = (n, size) => [(n - 1) * gap + 2 * trayPadding, n * size * trayScale];
+    const sum = (a, b, extra) => [a[0] + b[0] + extra, a[1] + b[1]];
+    let edges;
+    if (!given) edges = [[gridW, width], [gridH, height]];
+    else if (lines === "columns") edges = [[gridW, width], [tray(SET_SIZE, w), width], [sum(tray(1, h), gridH, trayGap), height]];
+    else edges = [[sum(tray(1, w), gridW, trayGap), width], [gridH, height], [tray(SET_SIZE, h), height]];
+    const scale = Math.min(...edges.map(([[fixed, perUnit], limit]) => (limit - fixed) / perUnit));
+    return { lines, cols, rows, orientation, scale: Math.max(0, scale) };
+  }
+
+  // The card size in whole pixels for a scale, its long side capped at
+  // maxLongSide and its width at maxCardWidth.
+  function sized({ scale, ...layout }, maxCardWidth = Infinity) {
+    const [w, h] = SHAPES_BY_ORIENTATION[layout.orientation];
+    const s = Math.min(scale, LAYOUT.maxLongSide / Math.max(w, h), maxCardWidth / w);
+    // Rounded down, so it still fits (the epsilon keeps 200 from becoming 199).
+    const px = (v) => Math.floor(v * s + 1e-6);
+    return { ...layout, cardWidth: px(w), cardHeight: px(h) };
+  }
+
+  // The space a layout takes, tray included: { usedWidth, usedHeight }.
+  function usedSpace({ lines, cols, rows, cardWidth, cardHeight }, given) {
+    const { gap, trayPadding, trayGap, trayScale } = LAYOUT;
+    const gridW = cols * cardWidth + (cols - 1) * gap;
+    const gridH = rows * cardHeight + (rows - 1) * gap;
+    if (!given) return { usedWidth: gridW, usedHeight: gridH };
+    // The tray's size along its 3 items, and across them.
+    const along = (size) => SET_SIZE * size * trayScale + (SET_SIZE - 1) * gap + 2 * trayPadding;
+    const across = (size) => size * trayScale + 2 * trayPadding;
+    return lines === "columns"
+      ? { usedWidth: Math.max(gridW, along(cardWidth)), usedHeight: across(cardHeight) + trayGap + gridH }
+      : { usedWidth: across(cardWidth) + trayGap + gridW, usedHeight: Math.max(gridH, along(cardHeight)) };
+  }
+
+  // The layout for `count` Spread cards and `given` tray items (0 or 3) in
+  // the play area's width x height: of 3 rows or 3 columns, portrait or
+  // landscape, the one with the biggest cards that all fit. Ties go to 3
+  // columns, then portrait. Passing lines and orientation fixes them (Full
+  // Game growth): the cards are then the biggest that fit, and no wider
+  // than maxCardWidth (the current size), if given.
+  // Returns { lines: "rows" | "columns", cols, rows, orientation:
+  // "portrait" | "landscape", cardWidth, cardHeight, usedWidth, usedHeight }
+  // (used: the space the cards and tray take).
+  function chooseLayout({ width, height, count, given = 0, lines, orientation, maxCardWidth }) {
+    const area = { width, height, count, given };
+    const candidates = [];
+    for (const l of lines ? [lines] : ["columns", "rows"])
+      for (const o of orientation ? [orientation] : ["portrait", "landscape"]) candidates.push(fitScale(area, l, o));
+    // The first biggest: candidates are in tie-break order.
+    const best = candidates.reduce((a, b) => (b.scale > a.scale ? b : a));
+    const layout = sized(best, maxCardWidth);
+    return { ...layout, ...usedSpace(layout, given) };
+  }
+
   function cardName(card) {
     const [n, s, c, h] = card;
     const count = VALUES.number[n];
@@ -493,6 +570,7 @@
     createRng, generatePuzzle, checkAnswer, revealAnswer,
     statsKey, computeStats,
     newGame, findSet, callNoSet, containsSet,
+    LAYOUT, chooseLayout,
     hardDecoyCount, pairUpFallback, // exported for their unit tests
   };
 });

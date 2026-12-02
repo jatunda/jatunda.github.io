@@ -27,10 +27,18 @@ body {
   line-height: 1.4;
 }
 
-/* The page: the controls (.sidebar) and the play area (.play). On a phone
-   the controls are one compact row at the top; from 700px wide they are a
-   left sidebar and the play area gets the full window height. */
+/* The page: the controls (.sidebar) and the play area (.play), together
+   exactly the window's height, so the page never scrolls. On a phone the
+   controls are one compact row at the top; from 700px wide they are a left
+   sidebar and the play area gets the full window height. */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+}
 .sidebar {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -254,28 +262,35 @@ h1 {
 }
 
 .hint {
-  margin: 0 0 12px;
+  flex: none;
+  max-width: 65ch;
+  margin: 0 0 10px;
   color: var(--muted);
 }
 
-/* The play area. --chrome is the height taken by everything but the cards
-   (bars, hint, controls), so a whole Spread fits the window. */
+/* The play area: the Instructions, the board (whatever room is left) and
+   the controls, top to bottom. */
 .play {
-  --chrome: 230px;
-  max-width: 620px;
-  margin: 0 auto;
-  padding: 8px 16px 32px;
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 16px 12px;
+}
+#drill-panel {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 @media (min-width: 700px) {
   .app {
     display: grid;
     grid-template-columns: 210px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
   }
   .sidebar {
-    position: sticky;
-    top: 0;
-    height: 100vh;
     overflow-y: auto;
     flex-direction: column;
     flex-wrap: nowrap;
@@ -311,38 +326,90 @@ h1 {
     margin-top: auto;
   }
   .play {
-    --chrome: 140px;
-    width: 100%;
-    max-width: 720px;
-    padding-top: 12px;
+    padding: 12px 20px;
   }
 }
 
-/* The Spread narrows as rows are added, so a whole Spread fits a short
-   screen while each card keeps its playing-card proportions. */
-.spread {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  max-width: max(240px, calc(3 * (100vh - var(--chrome)) / (1.4 * var(--rows, 3))));
-  margin: 0 auto;
+/* The board: the room left for the cards. page.js chooses the layout
+   (T.chooseLayout) and sets its sizes here: --card-w and --card-h, and
+   --lead-x and --lead-y, where the cards start (centred, or kept in place
+   as a Full Game grows). data-lines is "columns" (3 columns, the tray
+   above), "rows" (3 rows, the tray to the left) or "values" (Complete the
+   Card). */
+.board {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: flex-start;
+}
+.cards {
+  display: flex;
+  align-items: center;
+  gap: var(--tray-gap);
+  margin: var(--lead-y, 0) 0 0 var(--lead-x, 0);
+}
+.board[data-lines="columns"] .cards {
+  flex-direction: column;
 }
 
-/* Given cards sit above the Spread, at the same card size, in a flat
-   shaded tray with no label. They are drawn flat (no border, no shadow) so
-   they read as "not clickable" next to the raised card buttons. */
+/* The Spread: 3 columns filled row by row, or 3 rows filled column by
+   column, so each group of 3 cards is one line. */
+.spread {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(3, var(--card-w));
+  grid-auto-rows: var(--card-h);
+}
+.board[data-lines="rows"] .spread {
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-template-rows: repeat(3, var(--card-h));
+  grid-auto-columns: var(--card-w);
+}
+.spread .card {
+  width: var(--card-w);
+  height: var(--card-h);
+}
+
+/* Given cards sit in a flat shaded tray with no label, at 3/4 of the
+   Spread's card size: a row above the Spread, or a column left of it. They
+   are drawn flat (no border, no shadow) so they read as "not clickable"
+   next to the raised card buttons. */
 .given {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  max-width: max(240px, calc(3 * (100vh - var(--chrome)) / (1.4 * var(--rows, 3))));
-  margin: 0 auto 14px;
-  padding: 10px;
+  grid-auto-flow: column;
+  gap: var(--gap);
+  padding: var(--tray-pad);
   background: var(--tray);
   border-radius: 14px;
 }
+.board[data-lines="rows"] .given {
+  grid-auto-flow: row;
+}
 .given[hidden] {
   display: none;
+}
+.board:not([data-lines="values"]) .given .card {
+  width: calc(var(--card-w) * var(--tray-scale));
+  height: calc(var(--card-h) * var(--tray-scale));
+}
+
+/* Complete the Card: the tray above the Value rows, centred. */
+.board[data-lines="values"] {
+  justify-content: center;
+  overflow-y: auto;
+}
+.board[data-lines="values"] .cards {
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  max-width: 420px;
+  margin: 0;
+}
+.board[data-lines="values"] .given {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-self: center;
+  width: min(100%, 300px);
 }
 .card.given-card {
   border-color: transparent;
@@ -366,7 +433,7 @@ h1 {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 100 / 140;
+  aspect-ratio: 100 / 140; /* Complete the Card; the board sets the Spread's sizes */
   padding: 6px;
   background: var(--card);
   border: 2px solid var(--card-border);
@@ -419,8 +486,6 @@ h1 {
 .values {
   display: grid;
   gap: 12px;
-  max-width: 420px;
-  margin: 0 auto;
   padding-top: 6px; /* room for the first row's key chips */
 }
 .values[hidden],
@@ -527,18 +592,34 @@ h1 {
   40%, 80% { transform: translateX(8px); }
 }
 
+/* The status line and the buttons. Where they do not fit side by side,
+   the buttons go to a row of their own, whatever the status says. */
 .controls {
+  flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 14px;
+  gap: 6px 12px;
+  margin-top: 10px;
 }
+/* A fixed room of two lines, so a long message never moves the cards.
+   page.js makes the font smaller for a message that would not fit. */
 .status {
+  flex: 1 1 14em;
+  display: flex;
+  align-items: center;
+  height: 2.8rem;
   margin: 0;
-  min-height: 1.4em;
+  overflow: hidden;
   font-weight: 600;
+}
+.status[data-fit="small"] {
+  font-size: 0.85em;
+  line-height: 1.2;
+}
+.status[data-fit="smaller"] {
+  font-size: 0.75em;
+  line-height: 1.2;
 }
 /* Wraps on a narrow screen when three buttons (Set or No Set) don't fit. */
 .actions {
@@ -623,7 +704,8 @@ h1 {
 
 /* Full Game: cards left in the deck, under the hint. */
 .deck {
-  margin: -6px 0 10px;
+  flex: none;
+  margin: -4px 0 8px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -644,7 +726,8 @@ h1 {
 
 /* Full Game end screen: the game's figures, then New game. */
 .game-over {
-  margin-top: 14px;
+  flex: none;
+  margin-top: 10px;
   padding: 12px 14px;
   background: var(--card);
   border: 2px solid var(--select);
