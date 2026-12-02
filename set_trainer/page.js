@@ -53,6 +53,7 @@
   const settingsBtn = document.getElementById("settings-button");
   const settingsEl = document.getElementById("settings");
   const statsBtn = document.getElementById("stats-button");
+  const settingsStatsBtn = document.getElementById("settings-stats");
   const statsEl = document.getElementById("stats");
   const statsScopeEl = document.getElementById("stats-scope");
   const selectEl = document.getElementById("drill-select");
@@ -1052,28 +1053,33 @@
 
   // A popover: a panel that its button opens and closes. Esc or a click
   // outside also closes it, and focus goes back to the button. One is open
-  // at a time; while one is open, game keys do nothing.
+  // at a time; while one is open, game keys do nothing. Opened from
+  // somewhere else (Stats from the Settings popover on a phone, where the
+  // Stats icon is hidden), the popover sits by and returns focus to that
+  // anchor instead.
   let openPopover = null;
   function makePopover(button, panel) {
     const pop = {
       button,
       panel,
-      open() {
+      anchor: button,
+      open(anchor = button) {
         if (openPopover) openPopover.close({ refocus: false });
         openPopover = pop;
+        pop.anchor = anchor;
         panel.hidden = false;
         button.setAttribute("aria-expanded", "true");
         placePopover(pop);
-        (panel.querySelector("input:checked, button, input") || panel).focus();
+        (panel.querySelector("input:checked") || panel).focus();
       },
-      // refocus: put focus back on the button (not when focus has already
+      // refocus: put focus back on the anchor (not when focus has already
       // moved to something else the player clicked).
       close({ refocus = true } = {}) {
         if (openPopover !== pop) return;
         openPopover = null;
         panel.hidden = true;
         button.setAttribute("aria-expanded", "false");
-        if (refocus) button.focus();
+        if (refocus) pop.anchor.focus();
       },
     };
     button.addEventListener("click", () => (openPopover === pop ? pop.close() : pop.open()));
@@ -1082,8 +1088,8 @@
 
   // Beside its button where there is room (the sidebar), else below it,
   // kept inside the window.
-  function placePopover({ button, panel }) {
-    const b = button.getBoundingClientRect();
+  function placePopover({ anchor, panel }) {
+    const b = anchor.getBoundingClientRect();
     const w = panel.offsetWidth;
     const h = panel.offsetHeight;
     const gap = 8;
@@ -1183,7 +1189,15 @@
   }
   muteBtn.addEventListener("click", () => applySettings({ muted: !settings.muted }));
   makePopover(settingsBtn, settingsEl);
-  makePopover(statsBtn, statsEl);
+  const statsPopover = makePopover(statsBtn, statsEl);
+  // On a phone the Stats icon is hidden; the Settings popover's Stats
+  // button opens Stats in its place, by the Settings icon.
+  // (The click goes no further: Stats is open by now, and the click is
+  // outside it.)
+  settingsStatsBtn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    statsPopover.open(settingsBtn);
+  });
   // Each radio's name is its setting; Sound is the muted boolean.
   settingsEl.addEventListener("change", (e) => {
     const { name, value } = e.target;

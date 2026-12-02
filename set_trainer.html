@@ -118,6 +118,8 @@
          saved settings. -->
     <div id="settings" class="popover" role="dialog" aria-labelledby="settings-title" hidden>
       <h2 id="settings-title">Settings</h2>
+      <!-- On a phone, where the bar has only the Settings icon, Stats opens from here. -->
+      <button type="button" id="settings-stats" class="settings-stats" aria-controls="stats">Stats</button>
       <fieldset data-setting="muted">
         <legend>Sound</legend>
         <label><input type="radio" name="muted" value="false" /> On</label>

@@ -156,10 +156,16 @@ h1 {
   display: none;
 }
 
-/* Icon buttons: stats, mute and settings. */
+/* Icon buttons: stats, mute and settings. On a phone only settings shows,
+   so the Drill select has room for full names; Stats and Sound are in its
+   popover. */
 .icons {
   display: flex;
   gap: 6px;
+}
+#stats-button,
+#mute {
+  display: none;
 }
 .icon {
   display: flex;
@@ -228,6 +234,23 @@ h1 {
 .popover h2 {
   margin: 0 0 8px;
   font-size: 1.05rem;
+}
+/* The Settings popover's Stats button (phone only). */
+.settings-stats {
+  min-height: 44px;
+  margin: 0 0 10px;
+  padding: 0 16px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--card);
+  border: 2px solid var(--card-border);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.settings-stats:focus-visible {
+  outline: 3px solid var(--select);
+  outline-offset: 2px;
 }
 .popover fieldset {
   display: flex;
@@ -350,6 +373,13 @@ h1 {
   }
   .icons {
     margin-top: auto;
+  }
+  #stats-button,
+  #mute {
+    display: flex;
+  }
+  .settings-stats {
+    display: none;
   }
   .play {
     padding: 12px 20px;

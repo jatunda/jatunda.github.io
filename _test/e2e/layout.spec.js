@@ -30,6 +30,10 @@ test.describe("desktop: a left sidebar", () => {
     // The play area is to the right and starts at the top of the window.
     for (const b of [tabs, level, mute]) expect(b.right).toBeLessThanOrEqual(panel.left);
     expect(panel.top).toBeLessThan(40);
+    for (const name of ["Stats", "Mute", "Settings"]) await expect(page.getByRole("button", { name })).toBeVisible();
+    // Stats has its own icon here, so the Settings popover has no Stats button.
+    await page.getByRole("button", { name: "Settings" }).click();
+    await expect(page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Stats" })).toBeHidden();
     await expectNoSeriousAxe(page);
   });
 });
@@ -37,22 +41,71 @@ test.describe("desktop: a left sidebar", () => {
 test.describe("phone: one compact row", () => {
   test.use({ viewport: { width: 375, height: 740 } });
 
-  test("a Drill select, the Level control and mute share one row at the top", async ({ page }) => {
+  test("a Drill select, the Level control and the Settings icon share one row at the top", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=l2");
     await expect(page.getByRole("tablist", { name: "Drill" })).toBeHidden();
-    await expect(page.getByRole("heading", { level: 1 })).toBeHidden();
+    // Only the Settings icon: Stats and Sound are inside its popover.
+    await expect(page.getByRole("button", { name: "Stats" })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Mute" })).toBeHidden();
     const select = await box(page.getByRole("combobox", { name: "Drill" }));
     const level = await box(page.getByRole("group", { name: "Level" }));
-    const mute = await box(page.getByRole("button", { name: "Mute" }));
-    for (const b of [level, mute]) {
+    const settings = await box(page.getByRole("button", { name: "Settings" }));
+    for (const b of [level, settings]) {
       expect(b.top).toBeLessThan(select.bottom);
       expect(b.bottom).toBeGreaterThan(select.top);
     }
     expect(select.right).toBeLessThanOrEqual(level.left);
-    expect(level.right).toBeLessThanOrEqual(mute.left);
-    expect(mute.right).toBeLessThanOrEqual(375);
+    expect(level.right).toBeLessThanOrEqual(settings.left);
+    expect(settings.right).toBeLessThanOrEqual(375);
     const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(scrollWidth).toBeLessThanOrEqual(375);
+  });
+
+  test("the Drill select shows the full name of every Drill", async ({ page }) => {
+    await page.goto("/set_trainer.html?seed=l2");
+    const select = page.getByRole("combobox", { name: "Drill" });
+    for (const label of ["Complete the Card", "Pick the Completer", "Pair Up", "Find a Set", "Set or No Set", "Full Game"]) {
+      await select.selectOption({ label });
+      // The selected name's width in the select's font, against the room
+      // inside the select less its padding and the drop-down arrow (20px).
+      const fit = await select.evaluate((el) => {
+        const s = getComputedStyle(el);
+        const ctx = document.createElement("canvas").getContext("2d");
+        ctx.font = s.font;
+        const text = ctx.measureText(el.selectedOptions[0].textContent).width;
+        const room = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - 20;
+        return { text, room };
+      });
+      expect(fit.text, label).toBeLessThanOrEqual(fit.room);
+    }
+  });
+
+  test("Stats opens from the Settings popover, by keyboard; Esc goes back to the Settings icon", async ({ page }) => {
+    await page.goto("/set_trainer.html?seed=l2");
+    const settingsButton = page.getByRole("button", { name: "Settings" });
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    const stats = page.getByRole("dialog", { name: "Stats" });
+    await settingsButton.focus();
+    await page.keyboard.press("Enter");
+    await expect(settings).toBeVisible();
+    // The Stats button sits at the top of the popover.
+    const statsButton = settings.getByRole("button", { name: "Stats" });
+    await statsButton.focus();
+    await page.keyboard.press("Enter");
+    await expect(stats).toBeVisible();
+    await expect(settings).toBeHidden();
+    expect(await stats.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+    await expect(stats.getByRole("term")).toHaveCount(5);
+    // Inside the window, below the Settings icon.
+    const pop = await box(stats);
+    const icon = await box(settingsButton);
+    expect(pop.top).toBeGreaterThanOrEqual(icon.bottom);
+    expect(pop.left).toBeGreaterThanOrEqual(0);
+    expect(pop.right).toBeLessThanOrEqual(375);
+    await expectNoSeriousAxe(page);
+    await page.keyboard.press("Escape");
+    await expect(stats).toBeHidden();
+    await expect(settingsButton).toBeFocused();
   });
 
   test("Level buttons show E, M, H but keep their full names", async ({ page }) => {
