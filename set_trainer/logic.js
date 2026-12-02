@@ -514,10 +514,13 @@
   }
 
   // The card size in whole pixels for a scale, its long side capped at
-  // maxLongSide and its width at maxCardWidth.
+  // maxLongSide and its drawn width at maxCardWidth (a card drawn that
+  // wide comes back the same size, not a pixel shorter).
   function sized({ scale, ...layout }, maxCardWidth = Infinity) {
     const [w, h] = SHAPES_BY_ORIENTATION[layout.orientation];
-    const s = Math.min(scale, LAYOUT.maxLongSide / Math.max(w, h), maxCardWidth / w);
+    // The biggest scale that still rounds down to max pixels.
+    const upTo = (max, side) => (max + 1 - 2e-6) / side;
+    const s = Math.min(scale, LAYOUT.maxLongSide / Math.max(w, h), upTo(maxCardWidth, w));
     // Rounded down, so it still fits (the epsilon keeps 200 from becoming 199).
     const px = (v) => Math.floor(v * s + 1e-6);
     return { ...layout, cardWidth: px(w), cardHeight: px(h) };
@@ -543,10 +546,17 @@
   // columns, then portrait. Passing lines and orientation fixes them (Full
   // Game growth): the cards are then the biggest that fit, and no wider
   // than maxCardWidth (the current size), if given.
+  // Passing planCount instead (a Full Game plans for growth) picks the
+  // direction and orientation with the biggest cards at planCount cards,
+  // then sizes the cards for `count` within them.
   // Returns { lines: "rows" | "columns", cols, rows, orientation:
   // "portrait" | "landscape", cardWidth, cardHeight, usedWidth, usedHeight }
   // (used: the space the cards and tray take).
-  function chooseLayout({ width, height, count, given = 0, lines, orientation, maxCardWidth }) {
+  function chooseLayout({ width, height, count, given = 0, lines, orientation, maxCardWidth, planCount }) {
+    if (planCount) {
+      const plan = chooseLayout({ width, height, count: planCount, given });
+      return chooseLayout({ width, height, count, given, lines: plan.lines, orientation: plan.orientation });
+    }
     const area = { width, height, count, given };
     const candidates = [];
     for (const l of lines ? [lines] : ["columns", "rows"])

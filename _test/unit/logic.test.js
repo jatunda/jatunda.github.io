@@ -1010,6 +1010,41 @@ test("chooseLayout: fixed lines and orientation (Full Game growth)", () => {
   assert.deepEqual([forced.lines, forced.orientation, forced.cols], ["rows", "landscape", 4]);
 });
 
+test("chooseLayout: maxCardWidth keeps a card at the 200px cap exactly", () => {
+  // Portrait cards at the cap are 142.86 x 200, drawn 142 x 200. Capped
+  // at exactly 142 / 100 of the base size, they would come back 142 x 198.
+  const area = { width: 1800, height: 900, given: 0, lines: "rows", orientation: "portrait" };
+  const at12 = T.chooseLayout({ ...area, count: 12 });
+  assert.deepEqual([at12.cardWidth, at12.cardHeight], [142, 200]);
+  const at15 = T.chooseLayout({ ...area, count: 15, maxCardWidth: 142 });
+  assert.deepEqual([at15.cardWidth, at15.cardHeight], [142, 200]);
+});
+
+test("chooseLayout: planCount picks the direction and orientation for that many cards (Full Game)", () => {
+  // A phone's board, 343 x 430. At 12 cards plain best fit is 3 rows of
+  // portrait cards, 78 wide; at 18 those would be 48 wide, while 3 columns
+  // of landscape cards are 88 wide. Planned for 18, a new game starts in
+  // 3 columns of landscape cards, sized for its 12 cards.
+  const pick = (l) => [l.lines, l.orientation, l.cardWidth];
+  const phone = { width: 343, height: 430, given: 0 };
+  const plain = T.chooseLayout({ ...phone, count: 12 });
+  assert.deepEqual([plain.lines, plain.orientation, plain.cardWidth], ["rows", "portrait", 78]);
+  const planned = T.chooseLayout({ ...phone, count: 12, planCount: 18 });
+  assert.deepEqual([planned.lines, planned.orientation, planned.cols, planned.rows], ["columns", "landscape", 3, 4]);
+  // The width allows 3 * 140k + 20 <= 343: k = 0.769, 107 wide.
+  assert.deepEqual([planned.cardWidth, planned.cardHeight], [107, 76]);
+  // The orientation is planned too: in 350 x 600, 12 cards are biggest in
+  // 3 columns of portrait cards (101 wide, 141 tall), 18 in 3 columns of
+  // landscape cards, so a new game starts with those, 110 wide.
+  const narrow = { width: 350, height: 600, given: 0 };
+  assert.deepEqual(pick(T.chooseLayout({ ...narrow, count: 12 })), ["columns", "portrait", 101]);
+  assert.deepEqual(pick(T.chooseLayout({ ...narrow, count: 12, planCount: 18 })), ["columns", "landscape", 110]);
+  // A desktop board, 1248 x 560: 3 rows of landscape cards either way,
+  // at the size 12 cards allow (the 200px cap).
+  const desk = T.chooseLayout({ width: 1248, height: 560, given: 0, count: 12, planCount: 18 });
+  assert.deepEqual([desk.lines, desk.orientation, desk.cardWidth], ["rows", "landscape", 200]);
+});
+
 test("chooseLayout: the result always fits inside width x height", () => {
   // Even where nothing fits, a card is never a negative size.
   const none = T.chooseLayout({ width: 10, height: 10, count: 21, given: 3, lines: "rows", orientation: "portrait" });

@@ -103,30 +103,6 @@ test.describe("Full Game growth", () => {
       await expectNoScroll(page, "15 cards");
     });
   });
-
-  test.describe("where the cards must shrink", () => {
-    test.use({ viewport: { width: 375, height: 740 } });
-
-    test("after a correct No Set call, the first 12 cards keep their cells and keys", async ({ page }) => {
-      await page.goto("/set_trainer.html?seed=g14");
-      await chooseDrill(page, "Full Game");
-      await playToNoSet(page);
-      const before = await places(page);
-      await page.getByRole("button", { name: /^No Set/ }).click();
-      await expect(spreadCards(page)).toHaveCount(15);
-      const after = await places(page);
-      const cellAndKey = (p) => ({ cell: p.cell, key: p.key });
-      expect(after.slice(0, 12).map(cellAndKey)).toEqual(before.map(cellAndKey));
-      // The new line is the last one on the long side: a row in a
-      // 3-column grid, a column in a 3-row grid.
-      const long = Math.max(...before.map((p) => p.cell[0])) === 2 ? 1 : 0;
-      const lastLine = Math.max(...before.map((p) => p.cell[long]));
-      for (const p of after.slice(12)) expect(p.cell[long]).toBe(lastLine + 1);
-      // The cards shrank to make room, and the page still fits.
-      expect(after[0].box[2]).toBeLessThan(before[0].box[2]);
-      await expectNoScroll(page, "15 cards");
-    });
-  });
 });
 
 // Each Spread card's drawing: its viewBox, and the centre of each symbol.
@@ -223,6 +199,47 @@ function stackTheDeck(cap) {
     },
   });
 }
+
+// The board's grid direction and card orientation.
+const shape = (page) => page.locator("#board").evaluate((b) => [b.dataset.lines, b.dataset.orientation]);
+
+test.describe("Full Game plans for 18 cards", () => {
+  test.use({ viewport: { width: 375, height: 740 } });
+
+  test("on a phone it deals 3 columns of landscape cards, which keep their places as the table grows", async ({ page }) => {
+    await page.addInitScript(stackTheDeck, CAP_18);
+    await page.goto("/set_trainer.html?seed=c4");
+    await chooseDrill(page, "Full Game");
+    await expect(spreadCards(page)).toHaveCount(12);
+    // Plain best fit for 12 cards would be 3 rows of portrait cards; those
+    // would be tiny at 18. Planned for 18, it is 3 columns of landscape cards.
+    expect(await shape(page)).toEqual(["columns", "landscape"]);
+    const at12 = await places(page);
+    expect(at12[0].box[2]).toBeGreaterThan(at12[0].box[3]);
+
+    // 15 cards: the new row fits at the same size. The cards keep their
+    // cells, keys and size (the grid moves up a little: it was centred).
+    await page.getByRole("button", { name: /^No Set/ }).click();
+    await expect(spreadCards(page)).toHaveCount(15);
+    const at15 = await places(page);
+    const cellKeyAndSize = (p) => ({ cell: p.cell, key: p.key, size: p.box.slice(2) });
+    expect(at15.slice(0, 12).map(cellKeyAndSize)).toEqual(at12.map(cellKeyAndSize));
+    for (const p of at15.slice(12)) expect(p.cell[1]).toBe(4);
+    await expectNoScroll(page, "15 cards");
+
+    // 18 cards: the cards shrink to fit the new row, in the same cells
+    // with the same keys, and the direction and orientation stay.
+    await page.getByRole("button", { name: /^No Set/ }).click();
+    await expect(spreadCards(page)).toHaveCount(18);
+    const at18 = await places(page);
+    const cellAndKey = (p) => ({ cell: p.cell, key: p.key });
+    expect(at18.slice(0, 15).map(cellAndKey)).toEqual(at15.map(cellAndKey));
+    for (const p of at18.slice(15)) expect(p.cell[1]).toBe(5);
+    expect(at18[0].box[2]).toBeLessThan(at15[0].box[2]);
+    expect(await shape(page)).toEqual(["columns", "landscape"]);
+    await expectNoScroll(page, "18 cards");
+  });
+});
 
 for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 }]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {

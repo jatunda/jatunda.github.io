@@ -594,9 +594,15 @@
     return { width: Math.floor(r.width), height: Math.floor(r.height) };
   }
 
+  // The table size a Full Game plans its layout for (Eric's decision): the
+  // direction and orientation that keep the cards big at 18 cards.
+  const GAME_PLAN_COUNT = 18;
+
   // Chooses and applies the Spread's layout. change says why:
   // - "new": a new Puzzle or game, or the board's size changed: the best
-  //   layout for the board.
+  //   layout for the board. A Full Game plans for growth: its direction
+  //   and orientation are the best for GAME_PLAN_COUNT cards, its card
+  //   size the best for the cards on the table.
   // - "grow" (Full Game, a new line dealt): keep the direction, orientation
   //   and card size, shrinking the cards only as much as the new line needs.
   // - "shrink" (Full Game, cards taken without refill): keep the direction
@@ -611,7 +617,10 @@
       boardEl.dataset.lines = "values";
       return;
     }
-    const fixed = before && change !== "new" ? { lines: before.lines, orientation: before.orientation } : {};
+    const fixed =
+      before && change !== "new"
+        ? { lines: before.lines, orientation: before.orientation }
+        : { planCount: T.drillById(settings.drill).game ? GAME_PLAN_COUNT : undefined };
     if (change === "grow") fixed.maxCardWidth = before.cardWidth;
     const count = state.puzzle.spread.length;
     const given = state.puzzle.given.length ? T.SET_SIZE : 0;
