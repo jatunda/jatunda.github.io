@@ -350,3 +350,95 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 768, height: 1024
     });
   });
 }
+
+// A window too short for cards of a usable size (Eric's decision): the
+// page scrolls, so the header, Instructions and deck count can go off the
+// top, and the board is sized so that, scrolled to it, the cards, status
+// line and buttons all fit the window. The cards never leave the board.
+const MIN_CARD_SIDE = 44;
+async function expectPlayableAfterScroll(page, where, minSide = MIN_CARD_SIDE) {
+  await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));
+  const m = await page.evaluate(() => {
+    const box = (el) => el.getBoundingClientRect().toJSON();
+    const shown = (el) => el.getClientRects().length > 0;
+    return {
+      board: box(document.getElementById("board")),
+      cards: [...document.querySelectorAll("#board .card")].filter(shown).map(box),
+      controls: [document.getElementById("status"), ...document.querySelectorAll(".actions button")].filter(shown).map(box),
+      innerWidth,
+      innerHeight,
+    };
+  });
+  const { board } = m;
+  for (const [i, c] of m.cards.entries()) {
+    expect(Math.min(c.width, c.height), `${where}: card ${i} size`).toBeGreaterThanOrEqual(minSide * 0.75 - 1); // tray cards are 3/4 size
+    expect(c.left >= board.left - 1 && c.right <= board.right + 1 && c.top >= board.top - 1 && c.bottom <= board.bottom + 1, `${where}: card ${i} inside the board`).toBe(true);
+  }
+  for (const [i, c] of [...m.cards, ...m.controls].entries())
+    expect(c.left >= -1 && c.top >= -1 && c.right <= m.innerWidth + 1 && c.bottom <= m.innerHeight + 1, `${where}: item ${i} in the window after scrolling`).toBe(true);
+  const sizes = await spreadCards(page).evaluateAll((bs) => bs.map((b) => Math.min(b.offsetWidth, b.offsetHeight)));
+  for (const s of sizes) expect(s, `${where}: Spread card size`).toBeGreaterThanOrEqual(minSide);
+}
+
+for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }, { width: 844, height: 340 }]) {
+  test.describe(`a short window, ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("Set or No Set, Hard: scrolled to the board, the cards and buttons fit the window", async ({ page }) => {
+      await page.goto("/set_trainer.html?seed=c1");
+      await chooseDrill(page, "Set or No Set");
+      await levelButton(page, "Hard").click();
+      await expect(spreadCards(page)).toHaveCount(15);
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/short-${viewport.width}x${viewport.height}-set-or-no-set-top.png` });
+      await expectPlayableAfterScroll(page, "Set or No Set, Hard");
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/short-${viewport.width}x${viewport.height}-set-or-no-set-scrolled.png` });
+    });
+
+    test("Pick the Completer, Hard: the given tray stays with the cards", async ({ page }) => {
+      await page.goto("/set_trainer.html?seed=c1");
+      await chooseDrill(page, "Pick the Completer");
+      await levelButton(page, "Hard").click();
+      await expect(spreadCards(page)).toHaveCount(9);
+      await expectPlayableAfterScroll(page, "Pick the Completer, Hard");
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/short-${viewport.width}x${viewport.height}-pick-the-completer-scrolled.png` });
+    });
+
+    test("Full Game at 12 to 21 cards: scrolled to the board, the cards and buttons fit the window", async ({ page }) => {
+      await page.addInitScript(stackTheDeck, CAP_18);
+      await page.goto("/set_trainer.html?seed=c4");
+      await chooseDrill(page, "Full Game");
+      await expect(spreadCards(page)).toHaveCount(12);
+      await expectPlayableAfterScroll(page, "12 cards");
+      for (const count of [15, 18, 21]) {
+        await page.getByRole("button", { name: /^No Set/ }).click();
+        await expect(spreadCards(page)).toHaveCount(count);
+        // 21 cards in 320px are 7 rows of landscape cards in what the
+        // window's height leaves after three stacked buttons: the biggest
+        // that fit are just under the minimum.
+        await expectPlayableAfterScroll(page, `${count} cards`, count === 21 && viewport.width === 320 ? 40 : MIN_CARD_SIDE);
+      }
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/short-${viewport.width}x${viewport.height}-full-game-21-scrolled.png` });
+    });
+  });
+}
+
+test.describe("a short window, then room again", () => {
+  test.use({ viewport: { width: 568, height: 320 } });
+
+  test("the page stops scrolling on a taller window, and on Complete the Card", async ({ page }) => {
+    await page.goto("/set_trainer.html?seed=c1");
+    await chooseDrill(page, "Set or No Set");
+    await levelButton(page, "Hard").click();
+    await expect(spreadCards(page)).toHaveCount(15);
+    const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
+    expect(await scrolls()).toBe(true);
+    await page.setViewportSize({ width: 568, height: 800 });
+    await expect.poll(scrolls).toBe(false);
+    await expectCentred(page, "taller window");
+    await page.setViewportSize({ width: 568, height: 320 });
+    await expect.poll(scrolls).toBe(true);
+    await chooseDrill(page, "Complete the Card");
+    await expect(page.getByRole("group", { name: "Completing card" })).toBeVisible();
+    await expectNoScroll(page, "Complete the Card");
+  });
+});

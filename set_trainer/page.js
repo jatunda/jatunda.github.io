@@ -46,6 +46,7 @@
   const seed = params.get("seed");
   const rng = seed !== null ? T.createRng(seed) : Math.random;
 
+  const appEl = document.querySelector(".app");
   const tabsEl = document.getElementById("drill-tabs");
   const panelEl = document.getElementById("drill-panel");
   const levelsEl = document.getElementById("levels");
@@ -672,6 +673,16 @@
     return { width: Math.floor(r.width), height: Math.floor(r.height) };
   }
 
+  // The board's size as the page stands, and when the page scrolls
+  // (.app.scroll: the gameplay fills the window). Leaves the page
+  // scrolling: the caller sets the one it picks before anything is painted.
+  function boardAreas() {
+    appEl.classList.remove("scroll");
+    const fit = boardArea();
+    appEl.classList.add("scroll");
+    return { fit, scroll: boardArea() };
+  }
+
   // The table size a Full Game plans its layout for (Eric's decision): the
   // direction and orientation that keep the cards big at 18 cards.
   const GAME_PLAN_COUNT = 18;
@@ -686,15 +697,18 @@
   // - "shrink" (Full Game, cards taken without refill): keep the direction
   //   and orientation; the cards grow back to the biggest that fits.
   // Complete the Card has no Spread and keeps its own layout.
+  // On a window too short for cards of a usable size, the page scrolls
+  // (T.chooseLayoutOrScroll).
   function layOut(change) {
     const before = state.layout;
-    const area = boardArea();
-    state.area = area;
     if (T.drillById(settings.drill).answerBy !== "cards") {
+      appEl.classList.remove("scroll");
+      state.area = boardArea();
       state.layout = null;
       boardEl.dataset.lines = "values";
       return;
     }
+    const areas = boardAreas();
     const fixed =
       before && change !== "new"
         ? { lines: before.lines, orientation: before.orientation }
@@ -702,7 +716,10 @@
     if (change === "grow") fixed.maxCardWidth = before.cardWidth;
     const count = state.puzzle.spread.length;
     const given = state.puzzle.given.length ? T.SET_SIZE : 0;
-    const layout = T.chooseLayout({ ...area, count, given, ...fixed });
+    const layout = T.chooseLayoutOrScroll({ ...areas.fit, scrollArea: areas.scroll, count, given, ...fixed });
+    appEl.classList.toggle("scroll", layout.scroll);
+    const area = layout.scroll ? areas.scroll : areas.fit;
+    state.area = area;
     // The cards sit centred in the board. On growth at the same card size
     // they stay where they are, or, when the new line does not fit there,
     // move back only until it does (never re-centred).

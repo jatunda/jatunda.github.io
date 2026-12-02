@@ -1141,6 +1141,35 @@ test("chooseLayout: the result always fits inside width x height", () => {
   }
 });
 
+test("chooseLayoutOrScroll: where the board makes the cards too small, the page scrolls and the cards get the scrolled board", () => {
+  // 15 cards on a phone on its side: the 100px board left under the
+  // header and Instructions gives 37 x 26 cards. With the page scrolling,
+  // only the status line and buttons share the window: a 245px board.
+  const l = T.chooseLayoutOrScroll({ width: 536, height: 100, scrollArea: { width: 536, height: 245 }, count: 15, given: 0 });
+  assert.equal(l.scroll, true);
+  // 3 rows of landscape cards: 3 * 100k + 20 <= 245, k = 0.75; the width
+  // allows 5 * 140k + 40 <= 536, k = 0.709 (99 wide).
+  assert.deepEqual([l.lines, l.orientation, l.cardWidth, l.cardHeight], ["rows", "landscape", 99, 70]);
+  assert.ok(l.usedHeight <= 245);
+});
+
+test("chooseLayoutOrScroll: where the cards are big enough, the page does not scroll", () => {
+  // A phone held upright: 12 cards in 343 x 430 are 78 x 110 (see the
+  // planCount test), so the board under the header is kept.
+  const l = T.chooseLayoutOrScroll({ width: 343, height: 430, scrollArea: { width: 343, height: 600 }, count: 12, given: 0 });
+  assert.equal(l.scroll, false);
+  assert.deepEqual([l.lines, l.orientation, l.cardWidth], ["rows", "portrait", 78]);
+});
+
+test("chooseLayoutOrScroll: cards 44px on their short side are big enough; 43px are not", () => {
+  // 9 landscape cards, 3 rows of 100k plus 2 gaps: 152px gives 61 x 44
+  // cards, 151px gives 61 x 43, so the page scrolls: in 300px, portrait
+  // cards are 66 x 93 (3 * 140k + 20 <= 300).
+  const at = (height) => T.chooseLayoutOrScroll({ width: 1000, height, scrollArea: { width: 1000, height: 300 }, count: 9, given: 0 });
+  assert.deepEqual([at(152).scroll, at(152).cardHeight], [false, 44]);
+  assert.deepEqual([at(151).scroll, at(151).cardHeight], [true, 93]);
+});
+
 // --- Card keys ---
 
 // The layout for n Spread cards in 3 columns or 3 rows.

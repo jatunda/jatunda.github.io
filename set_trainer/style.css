@@ -28,7 +28,8 @@ body {
 }
 
 /* The page: the controls (.sidebar) and the play area (.play), together
-   exactly the window's height, so the page never scrolls. On a phone the
+   exactly the window's height, so the page does not scroll (but see
+   .app.scroll below for a window too short for the cards). On a phone the
    controls are one compact row at the top; from 700px wide and 520px tall
    they are a left sidebar and the play area gets the full window height.
    (A phone on its side is wide but too short for the sidebar's controls,
@@ -332,6 +333,36 @@ h1,
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+/* The gameplay: the board and, under it, the status line and buttons. */
+.gameplay {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A window too short for cards of a usable size (page.js sets .scroll,
+   see T.chooseLayoutOrScroll): the page scrolls. The header, Instructions
+   and deck count scroll off the top, and the gameplay is the window's
+   height, so scrolled down to it the cards and buttons all fit. */
+.app.scroll {
+  height: auto;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+.app.scroll .play,
+.app.scroll #drill-panel {
+  flex: none;
+}
+.app.scroll .play {
+  padding-bottom: 0;
+}
+.app.scroll .gameplay {
+  flex: none;
+  height: 100vh;
+  height: 100dvh;
+  padding: 8px 0 12px;
 }
 
 @media (min-width: 700px) and (min-height: 520px) {

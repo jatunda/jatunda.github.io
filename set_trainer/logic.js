@@ -612,8 +612,9 @@
   // first: each group of 3 cards is one line, so new cards make a new line
   // at the end of the long side. The given tray (3 items at trayScale of the
   // card size) sits above the Spread in a 3-column grid and left of it in a
-  // 3-row grid. All sizes are in CSS pixels.
-  const LAYOUT = { gap: 10, trayPadding: 10, trayGap: 14, trayScale: 0.75, maxLongSide: 200 };
+  // 3-row grid. Cards under minCardSide on their short side are too small
+  // to play (see chooseLayoutOrScroll). All sizes are in CSS pixels.
+  const LAYOUT = { gap: 10, trayPadding: 10, trayGap: 14, trayScale: 0.75, maxLongSide: 200, minCardSide: 44 };
   const SHAPES_BY_ORIENTATION = { portrait: [100, 140], landscape: [140, 100] };
 
   // The biggest card scale (1 = 100 x 140) at which `count` cards and the
@@ -692,6 +693,18 @@
     return { ...layout, ...usedSpace(layout, given) };
   }
 
+  // The layout for the board as the page stands (width x height, under
+  // the header, Instructions and deck count), or, where that makes the
+  // cards smaller than minCardSide on their short side, for scrollArea
+  // ({ width, height }): the board when the page scrolls those off and only
+  // the status line and buttons share the window with the cards. Takes
+  // chooseLayout's options and returns its layout with scroll: true or false.
+  function chooseLayoutOrScroll({ scrollArea, ...options }) {
+    const fit = chooseLayout(options);
+    if (Math.min(fit.cardWidth, fit.cardHeight) >= LAYOUT.minCardSide) return { ...fit, scroll: false };
+    return { ...chooseLayout({ ...options, ...scrollArea }), scroll: true };
+  }
+
   // --- Card keys ---
   //
   // The keyboard rows card keys come from, top to bottom.
@@ -724,7 +737,7 @@
     createRng, generatePuzzle, checkAnswer, revealAnswer, nextHint,
     statsKey, computeStats,
     newGame, findSet, callNoSet, containsSet,
-    LAYOUT, chooseLayout, keysForLayout,
+    LAYOUT, chooseLayout, chooseLayoutOrScroll, keysForLayout,
     hardDecoyCount, pairUpFallback, // exported for their unit tests
   };
 });

@@ -65,21 +65,26 @@
 
           <p id="deck" class="deck" hidden></p>
 
-          <!-- The board: the room left for the cards. page.js lays them out in it. -->
-          <div id="board" class="board">
-            <div class="cards">
-              <div id="given" class="given" role="group" aria-label="Given cards" hidden></div>
-              <div id="spread" class="spread" role="group" aria-label="Spread"></div>
-              <div id="values" class="values" role="group" aria-label="Completing card" hidden></div>
+          <!-- The gameplay: the board and the controls that stay with it. On a
+               window too short for the cards, the page scrolls the rest off
+               and the gameplay fills the window (page.js decides). -->
+          <div class="gameplay">
+            <!-- The board: the room left for the cards. page.js lays them out in it. -->
+            <div id="board" class="board">
+              <div class="cards">
+                <div id="given" class="given" role="group" aria-label="Given cards" hidden></div>
+                <div id="spread" class="spread" role="group" aria-label="Spread"></div>
+                <div id="values" class="values" role="group" aria-label="Completing card" hidden></div>
+              </div>
             </div>
-          </div>
 
-          <div class="controls">
-            <p id="status" class="status" role="status"></p>
-            <div class="actions">
-              <button id="hint" type="button" class="secondary">Hint</button>
-              <button id="no-set" type="button" class="action" hidden>No Set</button>
-              <button id="next" type="button" class="action" disabled><span class="label">Next</span></button>
+            <div class="controls">
+              <p id="status" class="status" role="status"></p>
+              <div class="actions">
+                <button id="hint" type="button" class="secondary">Hint</button>
+                <button id="no-set" type="button" class="action" hidden>No Set</button>
+                <button id="next" type="button" class="action" disabled><span class="label">Next</span></button>
+              </div>
             </div>
           </div>
 
