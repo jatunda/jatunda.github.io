@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, spreadCards, cardNames, chooseDrill } = require("./helpers");
+const { parse, findTrio, spreadCards, cardNames, chooseDrill, hintButton, reveal } = require("./helpers");
 
 const instructions = (page) => page.locator("#instructions");
 // The one toggle: "How to play" while collapsed, "Hide" while open.
@@ -66,13 +66,22 @@ test("after 3 solves and a reload the Instructions start collapsed", async ({ pa
   await expectCollapsed(page);
 });
 
-test("2 solves keep them open; a given-up Puzzle does not count", async ({ page }) => {
+test("2 solves keep them open; a Revealed Puzzle does not count", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=i3");
   for (let n = 0; n < 2; n++) await solve(page);
-  await page.getByRole("button", { name: "Give up" }).click();
+  await reveal(page);
   await page.keyboard.press("Enter");
   await page.reload();
   await expectOpen(page);
+});
+
+test("a Hinted solve counts", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=i5");
+  for (let n = 0; n < 2; n++) await solve(page);
+  await hintButton(page).click();
+  await solve(page);
+  await page.reload();
+  await expectCollapsed(page);
 });
 
 test("a manual toggle persists after a reload and wins over the count", async ({ page }) => {

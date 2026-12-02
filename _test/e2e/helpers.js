@@ -91,6 +91,20 @@ async function chooseDrill(page, name) {
   else await page.getByRole("combobox", { name: "Drill" }).selectOption({ label: name });
 }
 
+// The Hint button in its two states.
+const hintButton = (page) => page.getByRole("button", { name: "Hint", exact: true });
+const revealButton = (page) => page.getByRole("button", { name: "Reveal answer" });
+
+// Takes Hints until the button reads Reveal answer, then Reveals.
+async function reveal(page) {
+  const button = page.locator("#hint");
+  for (let n = 0; (await button.textContent()) !== "Reveal answer"; n++) {
+    expect(n, "the Hints should run out").toBeLessThan(5);
+    await button.click();
+  }
+  await button.click();
+}
+
 // The stats as { label: value }, read from the Stats popover's visible text.
 // Opens the popover if it is closed, and then closes it again with Esc
 // (focus goes back to the Stats button).
@@ -110,4 +124,4 @@ async function readStats(page) {
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
-module.exports = { WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats };
+module.exports = { WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal };

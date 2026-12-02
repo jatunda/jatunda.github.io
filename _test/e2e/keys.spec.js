@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, chooseDrill } = require("./helpers");
+const { parse, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, chooseDrill, reveal } = require("./helpers");
 
 // The keyboard rows, top to bottom, as the spec lays card keys on them.
 const KEY_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
@@ -96,7 +96,7 @@ test("0 and n no longer call No Set or move on", async ({ page }) => {
   const names = await open(page, "kz-", "Set or No Set", "Medium", 12, false);
   await page.keyboard.press("0");
   await expect(status(page)).toHaveText("");
-  await page.getByRole("button", { name: "Give up" }).click();
+  await page.getByRole("button", { name: "Reveal answer" }).click();
   await page.keyboard.press("n");
   expect(await cardNames(page)).toEqual(names);
 });
@@ -105,8 +105,8 @@ test("Enter is Next", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=ke");
   await expect(spreadCards(page)).toHaveCount(9);
   const names = await cardNames(page);
-  await page.getByRole("button", { name: "Give up" }).click();
-  // Give up keeps focus; move it off the button, as after a click elsewhere.
+  await reveal(page);
+  // Reveal answer keeps focus; move it off the button, as after a click elsewhere.
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press("Enter");
   await expect.poll(() => cardNames(page)).not.toEqual(names);
@@ -131,8 +131,8 @@ test("after a mouse click on a card, Enter is Next and does not toggle the card"
   await card.click();
   await page.keyboard.press("Enter"); // not over yet: nothing happens
   await expect(card).toHaveAttribute("aria-pressed", "true");
-  // Give up without taking focus from the card, then Enter moves on.
-  await page.getByRole("button", { name: "Give up" }).dispatchEvent("click");
+  // Hint twice and Reveal without taking focus from the card, then Enter moves on.
+  for (let n = 0; n < 3; n++) await page.locator("#hint").dispatchEvent("click");
   await expect(card).toBeFocused();
   await page.keyboard.press("Enter");
   await expect.poll(() => cardNames(page)).not.toEqual(names);
@@ -140,13 +140,13 @@ test("after a mouse click on a card, Enter is Next and does not toggle the card"
 
 test("a button focused by the keyboard keeps its own Space and Enter", async ({ page }) => {
   await open(page, "kb-", "Set or No Set", "Medium", 12, true);
-  await page.getByRole("button", { name: "Give up" }).focus();
+  await page.getByRole("button", { name: "Reveal answer" }).focus();
   // Tab to the next control, then back: focus by the keyboard.
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Give up" })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Reveal answer" })).toBeFocused();
   await page.keyboard.press("Space");
-  // Space pressed Give up (not a No Set call).
+  // Space pressed Reveal answer (not a No Set call).
   await expect(status(page)).toContainText("Here is a Set");
 });
 
@@ -162,7 +162,7 @@ test.describe("on a phone", () => {
     await select.focus();
     await page.keyboard.press(first);
     await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "false");
-    await page.getByRole("button", { name: "Give up" }).dispatchEvent("click");
+    for (let n = 0; n < 3; n++) await page.locator("#hint").dispatchEvent("click");
     await select.focus();
     await page.keyboard.press("Enter");
     expect(await cardNames(page)).toEqual(names);
@@ -182,7 +182,7 @@ for (const [labels, want] of [["on", true], ["off", false]]) {
     await page.addInitScript((keyLabels) => localStorage.setItem("setTrainer.settings", JSON.stringify({ keyLabels })), labels);
     await page.goto("/set_trainer.html?seed=g14");
     const seen = [];
-    // Full Game, seed g14: play to a table with no Set; Give up says to call it.
+    // Full Game, seed g14: play to a table with no Set; a Hint says to call it.
     await chooseDrill(page, "Full Game");
     for (let n = 0; ; n++) {
       const names = await cardNames(page);
@@ -192,8 +192,11 @@ for (const [labels, want] of [["on", true], ["off", false]]) {
       for (const i of findTrio(values, true)) await spreadCards(page).nth(i).click();
       await expect.poll(() => cardNames(page)).not.toEqual(names);
     }
-    await page.getByRole("button", { name: "Give up" }).click();
-    await expect(status(page)).toHaveText(`There is no Set here. Press No Set${want ? " (Space)" : ""}.`);
+    // The label leaks nothing: it stays Hint, Hint after Hint.
+    for (let n = 0; n < 3; n++) {
+      await page.getByRole("button", { name: "Hint", exact: true }).click();
+      await expect(status(page)).toHaveText("There is no Set here. Make a No Set call.");
+    }
     seen.push(...(await texts(page)));
     await chooseDrill(page, "Set or No Set");
     seen.push(...(await texts(page)));

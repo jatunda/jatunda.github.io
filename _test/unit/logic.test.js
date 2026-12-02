@@ -588,15 +588,16 @@ test("failureReason agrees with the brute-force rule across all trios", () => {
 
 // --- Stats ---
 
-const solved = (ms, wrongPicks = 0) => ({ ms, wrongPicks, gaveUp: false });
-const gaveUp = (ms, wrongPicks = 0) => ({ ms, wrongPicks, gaveUp: true });
+const solved = (ms, wrongPicks = 0) => ({ ms, wrongPicks, hints: 0, revealed: false });
+const hinted = (ms, hints = 1) => ({ ms, wrongPicks: 0, hints, revealed: false });
+const revealed = (ms, wrongPicks = 0) => ({ ms, wrongPicks, hints: 0, revealed: true });
 
 test("computeStats: an empty log has nothing to report", () => {
   assert.deepEqual(T.computeStats([]), { attempted: 0, firstTryRate: null, streak: 0, avgSolveMs: null, medianSolveMs: null });
 });
 
-test("computeStats: first-try rate counts only Puzzles with no wrong pick and no Give up", () => {
-  const s = T.computeStats([solved(1000), solved(2000, 1), gaveUp(3000), solved(4000)]);
+test("computeStats: first-try rate counts only Puzzles with no wrong pick, no Hint and no Reveal", () => {
+  const s = T.computeStats([solved(1000), solved(2000, 1), revealed(3000), solved(4000)]);
   assert.equal(s.attempted, 4);
   assert.equal(s.firstTryRate, 0.5);
 });
@@ -607,15 +608,28 @@ test("computeStats: a wrong pick resets the streak", () => {
   assert.equal(T.computeStats([solved(1), solved(1, 1), solved(1), solved(1)]).streak, 2);
 });
 
-test("computeStats: a Give up resets the streak, even with no wrong pick", () => {
-  assert.equal(T.computeStats([solved(1), solved(1), gaveUp(1)]).streak, 0);
-  assert.equal(T.computeStats([gaveUp(1), solved(1)]).streak, 1);
+test("computeStats: a Reveal resets the streak, even with no wrong pick", () => {
+  assert.equal(T.computeStats([solved(1), solved(1), revealed(1)]).streak, 0);
+  assert.equal(T.computeStats([revealed(1), solved(1)]).streak, 1);
 });
 
 test("computeStats: average time is over solved Puzzles only, wrong picks included", () => {
-  const s = T.computeStats([solved(2000), solved(5000, 3), gaveUp(60000)]);
+  const s = T.computeStats([solved(2000), solved(5000, 3), revealed(60000)]);
   assert.equal(s.avgSolveMs, 3500);
-  assert.equal(T.computeStats([gaveUp(1000)]).avgSolveMs, null);
+  assert.equal(T.computeStats([revealed(1000)]).avgSolveMs, null);
+});
+
+test("computeStats: a Hinted solve is not first-try and ends the streak", () => {
+  const s = T.computeStats([solved(1000), solved(1000), hinted(1000)]);
+  assert.equal(s.firstTryRate, 2 / 3);
+  assert.equal(s.streak, 0);
+  assert.equal(T.computeStats([hinted(1000), solved(1000)]).streak, 1);
+});
+
+test("computeStats: a Hinted solve counts in the average and median times", () => {
+  const s = T.computeStats([solved(1000), hinted(5000, 2), revealed(90000)]);
+  assert.equal(s.avgSolveMs, 3000);
+  assert.equal(s.medianSolveMs, 3000);
 });
 
 test("computeStats: median time of an odd count is the middle solved time, in any log order", () => {
@@ -627,8 +641,8 @@ test("computeStats: median time of an even count is the mean of the middle two",
 });
 
 test("computeStats: median time is over solved Puzzles only; none solved is null", () => {
-  assert.equal(T.computeStats([gaveUp(100), solved(3000), gaveUp(200), solved(7000, 2), solved(4000)]).medianSolveMs, 4000);
-  assert.equal(T.computeStats([gaveUp(1000), gaveUp(2000)]).medianSolveMs, null);
+  assert.equal(T.computeStats([revealed(100), solved(3000), revealed(200), solved(7000, 2), solved(4000)]).medianSolveMs, 4000);
+  assert.equal(T.computeStats([revealed(1000), revealed(2000)]).medianSolveMs, null);
 });
 
 test("statsKey: separate per Drill and Level; Drills without Levels ignore the Level", () => {
@@ -1142,4 +1156,156 @@ test("keysForLayout: keys are unique for every Spread size, and growth keeps the
       assert.deepEqual(T.keysForLayout(grid(lines, n + 3)).slice(0, n), T.keysForLayout(grid(lines, n)).slice(0, n), `${lines} ${n}`);
     }
   }
+});
+
+// --- Hints ---
+
+const REVEAL = { kind: "reveal" };
+
+test("nextHint: Set or No Set has no Hints, with or without a Set", () => {
+  for (const wantSet of [true, false]) {
+    const p = firstPuzzleWith("medium", wantSet);
+    assert.deepEqual(T.nextHint(p, 0), REVEAL);
+  }
+});
+
+// The card names of a Hint's outlined cards.
+const outlined = (p, hint) => hint.outline.map((i) => T.cardName(p.spread[i]));
+
+test("nextHint: Find a Set outlines one card of a Set, then two of the same Set, then reveals", () => {
+  for (let seed = 0; seed < 30; seed++) {
+    const p = T.generatePuzzle("find-a-set", "hard", T.createRng("fash" + seed));
+    const first = T.nextHint(p, 0);
+    const second = T.nextHint(p, 1);
+    assert.equal(first.kind, "hint");
+    assert.equal(first.outline.length, 1);
+    assert.equal(second.kind, "hint");
+    assert.equal(second.outline.length, 2);
+    assert.equal(second.outline[0], first.outline[0]);
+    // The message names the outlined cards, so the Hint is not only an outline.
+    assert.equal(first.message, `One card of a Set: ${outlined(p, first)[0]}.`);
+    assert.equal(second.message, `Two cards of a Set: ${outlined(p, second).join(" and ")}.`);
+    // The two outlined cards and some third card make a Set.
+    const [i, j] = second.outline;
+    assert.ok(p.spread.some((x, k) => k !== i && k !== j && T.isSet(p.spread[i], p.spread[j], x)), `seed ${seed}`);
+    assert.deepEqual(T.nextHint(p, 2), REVEAL);
+  }
+});
+
+// A Full Game Puzzle as the page makes it: the table is the Spread.
+const gameTable = (table) => ({ drill: "full-game", level: "medium", given: [], spread: table, hasSet: null });
+
+test("nextHint: Full Game on a table with a Set works like Find a Set", () => {
+  const p = gameTable(T.newGame(T.createRng("fgh")).table);
+  assert.ok(T.containsSet(p.spread));
+  const second = T.nextHint(p, 1);
+  assert.equal(T.nextHint(p, 0).outline.length, 1);
+  assert.equal(second.kind, "hint");
+  assert.equal(second.outline.length, 2);
+  assert.deepEqual(T.nextHint(p, 2), REVEAL);
+});
+
+test("nextHint: Full Game on a table with no Set always gives a Hint that says so", () => {
+  const p = gameTable(firstPuzzleWith("hard", false).spread);
+  for (const n of [0, 1, 2, 5]) {
+    const hint = T.nextHint(p, n);
+    assert.equal(hint.kind, "hint");
+    assert.deepEqual(hint.outline, []);
+    assert.equal(hint.message, "There is no Set here. Make a No Set call.");
+  }
+});
+
+test("nextHint: Pair Up outlines and names one card of a valid pair, then reveals", () => {
+  for (let seed = 0; seed < 30; seed++) {
+    const p = T.generatePuzzle("pair-up", "hard", T.createRng("puh" + seed));
+    const hint = T.nextHint(p, 0);
+    assert.equal(hint.kind, "hint");
+    assert.equal(hint.outline.length, 1);
+    const [i] = hint.outline;
+    assert.ok(p.spread.some((x, k) => k !== i && T.isSet(p.given[0], p.spread[i], x)), `seed ${seed}`);
+    assert.equal(hint.message, `One card of a pair: ${outlined(p, hint)[0]}.`);
+    assert.deepEqual(T.nextHint(p, 1), REVEAL);
+  }
+});
+
+// Complete the Card for 1 red solid diamond and 2 green striped ovals: the
+// completing card is 3 purple empty squiggles.
+const ctc = { drill: "complete-the-card", level: "medium", given: [[0, 0, 0, 0], [1, 1, 1, 1]], spread: [], hasSet: true };
+
+test("nextHint: Complete the Card fills in the next unsolved row with its right Value", () => {
+  const first = T.nextHint(ctc, 0, [false, false, false, false]);
+  assert.equal(first.kind, "hint");
+  assert.deepEqual(first.fill, { row: 0, attribute: "number", value: 2 });
+  assert.equal(first.message, "It has 3 symbols.");
+  // Rows already right (picked or Hinted) are skipped.
+  const later = T.nextHint(ctc, 1, [true, true, false, false]);
+  assert.deepEqual(later.fill, { row: 2, attribute: "color", value: 2 });
+  assert.equal(later.message, "It is purple.");
+});
+
+test("nextHint: Complete the Card reveals once one unsolved row is left", () => {
+  assert.deepEqual(T.nextHint(ctc, 0, [true, false, true, true]), REVEAL);
+  assert.deepEqual(T.nextHint(ctc, 3, [true, true, true, false]), REVEAL);
+  assert.equal(T.nextHint(ctc, 2, [false, true, false, true]).fill.row, 0);
+});
+
+// Pick the Completer for 1 red solid diamond and 2 green striped ovals
+// (answer: 3 purple empty squiggles, the card [2, 2, 2, 2]).
+const ptc = (level, spread) => ({ drill: "pick-the-completer", level, given: [[0, 0, 0, 0], [1, 1, 1, 1]], spread, hasSet: true });
+
+test("nextHint: Pick the Completer on Easy has no Hints", () => {
+  for (let seed = 0; seed < 20; seed++) {
+    const p = T.generatePuzzle("pick-the-completer", "easy", T.createRng("ptce" + seed));
+    assert.deepEqual(T.nextHint(p, 0), REVEAL);
+  }
+});
+
+test("nextHint: Pick the Completer names number, shape, then color, dimming the cards each rules out", () => {
+  const p = ptc("medium", [
+    [2, 2, 2, 2], // the answer
+    [0, 2, 2, 1], // wrong number
+    [2, 0, 1, 2], // wrong shape
+    [2, 2, 0, 0], // wrong color
+    [1, 1, 2, 2], // wrong number
+    [2, 2, 2, 0], // wrong shading only
+  ]);
+  const hints = [0, 1, 2].map((n) => T.nextHint(p, n));
+  assert.deepEqual(hints.map((h) => h.message), ["It has 3 symbols.", "It is a squiggle.", "It is purple."]);
+  assert.deepEqual(hints.map((h) => h.dim), [[1, 4], [1, 2, 4], [1, 2, 3, 4]]);
+  // Shading would leave only the answer: Reveal answer.
+  assert.deepEqual(T.nextHint(p, 3), REVEAL);
+});
+
+test("nextHint: Pick the Completer skips an attribute that would dim no card still undimmed", () => {
+  const p = ptc("hard", [
+    [0, 2, 1, 2], // wrong number and color
+    [2, 2, 2, 2], // the answer
+    [2, 2, 0, 1], // wrong color and shading
+    [2, 2, 2, 1], // wrong shading only
+  ]);
+  // Number, then no card differs on shape: color.
+  assert.deepEqual([0, 1].map((n) => T.nextHint(p, n).message), ["It has 3 symbols.", "It is purple."]);
+  assert.deepEqual(T.nextHint(p, 1).dim, [0, 2]);
+  assert.deepEqual(T.nextHint(p, 2), REVEAL);
+});
+
+test("nextHint: Pick the Completer skips an attribute that would leave only the answer", () => {
+  const p = ptc("medium", [
+    [2, 2, 2, 2], // the answer
+    [0, 1, 0, 2], // wrong number, shape and color
+    [1, 2, 2, 2], // wrong number only
+  ]);
+  // Number would dim both other cards; shape dims one.
+  const hint = T.nextHint(p, 0);
+  assert.equal(hint.message, "It is a squiggle.");
+  assert.deepEqual(hint.dim, [1]);
+  assert.deepEqual(T.nextHint(p, 1), REVEAL);
+});
+
+test("nextHint: a named attribute reads naturally for every Value", () => {
+  // Complete the Card with given cards that make the completing card
+  // 1 red solid oval: [0, 1, 0, 0].
+  const p = { ...ctc, given: [[1, 0, 2, 1], [2, 2, 1, 2]] };
+  const messages = [0, 1, 2].map((r) => T.nextHint(p, r, T.ATTRIBUTES.map((a, i) => i < r)).message);
+  assert.deepEqual(messages, ["It has 1 symbol.", "It is an oval.", "It is red."]);
 });

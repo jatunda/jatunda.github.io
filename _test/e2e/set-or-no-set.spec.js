@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio, hasSet, pressCard, spreadCards, cardNames, levelButton, chooseDrill, readStats } = require("./helpers");
+const { parse, isSet, findTrio, hasSet, pressCard, spreadCards, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton } = require("./helpers");
 
 const noSetButton = (page) => page.getByRole("button", { name: /^No Set/ });
 const status = (page) => page.getByRole("status");
@@ -70,16 +70,19 @@ test("Space makes the call; a wrong call buzzes and you keep looking", async ({ 
   expect([stats.Attempted, stats["First try"], stats.Streak]).toEqual(["1", "0%", "0"]);
 });
 
-test("Give up shows a Set, or says there is none", async ({ page }) => {
+test("no Hints: Reveal answer shows a Set, or says there is none", async ({ page }) => {
   await open(page, "s4-", true, "Easy", 9);
-  await page.getByRole("button", { name: "Give up" }).click();
+  // Any Hint would give away whether there is a Set.
+  await expect(hintButton(page)).toHaveCount(0);
+  await revealButton(page).click();
   const text = await status(page).innerText();
   const m = text.match(/^Here is a Set: (.+), (.+), (.+)\. Press Next to go on\.$/);
   expect(m, text).not.toBeNull();
   expect(isSet(parse(m[1]), parse(m[2]), parse(m[3]))).toBe(true);
 
   await open(page, "s5-", false, "Easy", 9);
-  await page.getByRole("button", { name: "Give up" }).click();
+  await expect(hintButton(page)).toHaveCount(0);
+  await revealButton(page).click();
   await expect(status(page)).toHaveText("There is no Set here. Press Next to go on.");
 });
 

@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, wrongTrioText, givenCards, spreadCards, names, cardNames, levelButton, readStats, pressCard } = require("./helpers");
+const { parse, isSet, wrongTrioText, givenCards, spreadCards, names, cardNames, levelButton, readStats, pressCard, hintButton, revealButton } = require("./helpers");
 
 // Opens Pick the Completer and reads the Puzzle as the user sees it.
 async function open(page, seed, level = "Medium", size = 6) {
@@ -48,13 +48,15 @@ test("a wrong tap buzzes and explains which attribute broke the Set", async ({ p
   await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
 });
 
-test("keys select cards; Give up names the completing card", async ({ page }) => {
+test("keys select cards; Reveal answer names the completing card", async ({ page }) => {
   const { names: spreadNames, right, wrong } = await open(page, "p4");
   await pressCard(page, wrong);
   await expect(page.getByRole("status")).toContainText("Not a Set");
   await expect(spreadCards(page).nth(wrong)).toHaveAttribute("aria-pressed", "false");
 
-  await page.getByRole("button", { name: "Give up" }).click();
+  await page.locator("#hint").click();
+  while (await hintButton(page).isVisible()) await hintButton(page).click();
+  await revealButton(page).click();
   await expect(page.getByRole("status")).toHaveText(
     `Here is the completing card: ${spreadNames[right]}. Press Next to go on.`
   );
@@ -93,4 +95,35 @@ test("axe: no serious or critical violations, including after a wrong pick", asy
   await spreadCards(page).nth(wrong).click();
   await expect(page.getByRole("status")).toContainText("Not a Set");
   await scan();
+});
+
+test("Easy has no Hints: the button is Reveal answer from the start", async ({ page }) => {
+  const { names: spreadNames, right } = await open(page, "p6", "Easy", 3);
+  await expect(hintButton(page)).toHaveCount(0);
+  await revealButton(page).click();
+  await expect(page.getByRole("status")).toHaveText(`Here is the completing card: ${spreadNames[right]}. Press Next to go on.`);
+});
+
+test("each Hint names an attribute and dims the cards it rules out, never the answer; a dimmed card can still be tapped", async ({ page }) => {
+  const { given, values, right } = await open(page, "p7", "Hard", 9);
+  const dimmed = page.getByRole("group", { name: "Spread" }).locator(".dimmed");
+  let hints = 0;
+  while (await hintButton(page).isVisible()) {
+    const before = await dimmed.count();
+    await hintButton(page).click();
+    hints++;
+    await expect(page.getByRole("status")).toHaveText(/^It (is|has) .+\.$/);
+    expect(await dimmed.count()).toBeGreaterThan(before);
+    await expect(spreadCards(page).nth(right)).not.toHaveClass(/dimmed/);
+    // Never down to the answer alone.
+    expect(await dimmed.count()).toBeLessThan(values.length - 1);
+  }
+  expect(hints).toBeGreaterThan(0);
+  expect(hints).toBeLessThanOrEqual(3);
+  // A dimmed card is a wrong pick as usual.
+  const i = await spreadCards(page).evaluateAll((els) => els.findIndex((e) => e.classList.contains("dimmed")));
+  await spreadCards(page).nth(i).click();
+  await expect(page.getByRole("status")).toHaveText(wrongTrioText([given[0], given[1], values[i]]));
+  await revealButton(page).click();
+  await expect(page.getByRole("status")).toContainText("Here is the completing card");
 });

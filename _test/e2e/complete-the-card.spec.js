@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { WORDS, parse, givenCards, names, readStats } = require("./helpers");
+const { WORDS, parse, givenCards, names, readStats, hintButton, revealButton } = require("./helpers");
 
 const ATTRIBUTES = ["number", "shape", "color", "shading"];
 // The key for attribute row r, Value v: one keyboard row per attribute.
@@ -67,7 +67,7 @@ test("a wrong Value explains the rule in plain English; keep picking until the r
   expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "0%", Streak: "0" });
 });
 
-test("Values are on keys; Give up fills in the answer and counts in the stats", async ({ page }) => {
+test("Values are on keys; Reveal answer fills in the answer and counts in the stats", async ({ page }) => {
   const { answer } = await open(page, "c3");
   for (let r = 0; r < 4; r++) await page.keyboard.press(valueKey(r, answer[r]));
   await expect(page.getByRole("status")).toHaveText("Set!");
@@ -78,7 +78,9 @@ test("Values are on keys; Give up fills in the answer and counts in the stats", 
   await expect(valueButton(page, 0, 0)).toHaveAttribute("aria-pressed", "false");
   const next = await open(page, "c3"); // reload, fresh sitting
   await valueButton(page, 0, next.answer[0]).click();
-  await page.getByRole("button", { name: "Give up" }).click();
+  await hintButton(page).click();
+  await hintButton(page).click();
+  await revealButton(page).click();
   await expect(page.getByRole("status")).toContainText("Here is the completing card: ");
   for (let r = 0; r < 4; r++) {
     await expect(valueButton(page, r, next.answer[r])).toHaveClass(/correct|revealed/);
@@ -88,6 +90,41 @@ test("Values are on keys; Give up fills in the answer and counts in the stats", 
   // Values can't be picked once the Puzzle is over.
   await page.keyboard.press(valueKey(1, (next.answer[1] + 1) % 3));
   await expect(page.getByRole("status")).toContainText("Here is the completing card: ");
+});
+
+// "It has 3 symbols.", "It is an oval.", "It is purple." for attribute row r.
+function hintText(r, v) {
+  const w = WORDS[r][v];
+  if (r === 0) return `It has ${w} symbol${w === "1" ? "" : "s"}.`;
+  if (r === 1) return `It is ${w === "oval" ? "an" : "a"} ${w}.`;
+  return `It is ${w}.`;
+}
+
+test("each Hint fills in the next row and says it; with one row left the button is Reveal answer", async ({ page }) => {
+  const { answer } = await open(page, "c5");
+  for (let r = 0; r < 3; r++) {
+    await hintButton(page).click();
+    await expect(valueButton(page, r, answer[r])).toHaveClass(/revealed/);
+    await expect(page.getByRole("status")).toHaveText(hintText(r, answer[r]));
+    // A Hinted row is done: its other Values are out of play.
+    await expect(valueButton(page, r, (answer[r] + 1) % 3)).toBeDisabled();
+  }
+  await expect(hintButton(page)).toHaveCount(0);
+  await revealButton(page).click();
+  await expect(page.getByRole("status")).toContainText("Here is the completing card: ");
+  await expect(valueButton(page, 3, answer[3])).toHaveClass(/revealed/);
+  expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "0%", Streak: "0" });
+});
+
+test("a Hinted solve is solved, but not first-try", async ({ page }) => {
+  const { answer } = await open(page, "c6");
+  await hintButton(page).click();
+  // Rows picked right count too: with one row left, the button is Reveal answer.
+  for (const r of [1, 2]) await valueButton(page, r, answer[r]).click();
+  await expect(revealButton(page)).toBeVisible();
+  await valueButton(page, 3, answer[3]).click();
+  await expect(page.getByRole("status")).toHaveText("Set!");
+  expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "0%", Streak: "0", "Avg time": expect.stringMatching(/ s$/) });
 });
 
 test("axe: no serious or critical violations, including after a wrong Value", async ({ page }) => {

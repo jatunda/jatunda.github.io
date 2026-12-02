@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats } = require("./helpers");
+const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal } = require("./helpers");
 
 const status = (page) => page.getByRole("status");
 const deckCount = async (page) => Number((await page.getByText(/^Cards left in the deck:/).innerText()).match(/\d+/)[0]);
@@ -90,18 +90,26 @@ test("a correct No Set call deals 3 more cards", async ({ page }) => {
   expect(await deckCount(page)).toBe(deck - 3);
 });
 
-test("Give up shows a Set and the game goes on", async ({ page }) => {
+test("two Hints, then Reveal answer shows a Set and the game goes on; a new table starts with Hints again", async ({ page }) => {
   await open(page, "f2");
-  await page.getByRole("button", { name: "Give up" }).click();
+  const hinted = page.getByRole("group", { name: "Spread" }).locator(".hinted");
+  await hintButton(page).click();
+  await expect(status(page)).toHaveText(/^One card of a Set: .+\.$/);
+  await hintButton(page).click();
+  await expect(hinted).toHaveCount(2);
+  await expect(hintButton(page)).toHaveCount(0);
+  await revealButton(page).click();
   await expect(status(page)).toHaveText(/^Here is a Set: .+\. Take it to go on\.$/);
-  await expect(page.getByRole("button", { name: "Give up" })).toBeEnabled();
+  await expect(revealButton(page)).toBeEnabled();
   await move(page);
   expect(await deckCount(page)).toBe(66);
+  await expect(hinted).toHaveCount(0);
+  await expect(hintButton(page)).toBeEnabled();
 });
 
 test("a played-out game ends with the deck empty; the end screen and New game work", async ({ page }) => {
   test.setTimeout(90_000);
-  // Two Full Games finished before: this third one (Give up used) collapses
+  // Two Full Games finished before: this third one (Revealed) collapses
   // the Instructions from the next visit on.
   await page.addInitScript(() => {
     if (localStorage.getItem("setTrainer.instructions") === null) localStorage.setItem("setTrainer.instructions", JSON.stringify({ "full-game": { completed: 2 } }));
@@ -115,8 +123,8 @@ test("a played-out game ends with the deck empty; the end screen and New game wo
   await expect(spreadCards(page).and(page.locator(".wrong"))).toHaveCount(0);
   await page.keyboard.press("Space");
   await expect(status(page)).toHaveText("There is a Set here. Keep looking.");
-  // Give up shows a Set; the game, once played out, still counts as finished.
-  await page.getByRole("button", { name: "Give up" }).click();
+  // Reveal answer shows a Set; the game, once played out, still counts as finished.
+  await reveal(page);
 
   let sets = 0;
   while (await endScreen(page).isHidden()) {

@@ -502,10 +502,26 @@ h1 {
   border-color: var(--wrong);
   background: var(--wrong-bg);
 }
-/* Give up: the revealed Set gets a thick dashed outline, distinct from a green "solved". */
+/* Reveal answer: the revealed Set gets a thick dashed outline, distinct from a green "solved". */
 .card.revealed {
   border: 4px dashed var(--select);
   padding: 4px;
+}
+/* Hint: a dotted ring outside the card, distinct by its line from the solid
+   selection border and the dashed Reveal outline, so it shows on a
+   selected card too and leaves the card's own outline for focus. */
+.card.hinted::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 3px dotted var(--text);
+  border-radius: 14px;
+  pointer-events: none;
+}
+/* Hint, Pick the Completer: a card the named attribute rules out. It
+   stays tappable. */
+.card.dimmed svg {
+  opacity: 0.3;
 }
 
 /* Complete the Card: one row per attribute, a label then three Values. */

@@ -14,8 +14,8 @@
   const STORAGE_KEY = "setTrainer.settings";
   const INSTRUCTIONS_KEY = "setTrainer.instructions";
   // Each Drill's words: the Instructions, given whether Key labels
-  // are on, and how Give up introduces the cards it reveals (default "Here
-  // is a Set"). With labels off the Instructions mention no keys.
+  // are on, and how Reveal answer introduces the cards it shows (default
+  // "Here is a Set"). With labels off the Instructions mention no keys.
   const TEXT = {
     "complete-the-card": { instructions: (keys) => `Pick each Value of the card that makes a Set with the two given cards${keys ? ", or press its key" : ""}.` },
     "pick-the-completer": {
@@ -64,7 +64,7 @@
   const valuesEl = document.getElementById("values");
   const statusEl = document.getElementById("status");
   const nextBtn = document.getElementById("next");
-  const giveUpBtn = document.getElementById("give-up");
+  const hintBtn = document.getElementById("hint");
   const noSetBtn = document.getElementById("no-set");
   const deckEl = document.getElementById("deck");
   const gameOverEl = document.getElementById("game-over");
@@ -183,10 +183,12 @@
   const state = {
     puzzle: null,
     game: null,
-    gaveUp: false, // Full Game: Give up was used this game
+    revealed: false, // Full Game: Reveal answer was used this game
+    hints: 0, // Hints taken on this Puzzle (Full Game: on this table)
+    hintsUsed: 0, // Hints taken on this Puzzle or game, for the stats
     selected: [],
     rowsRight: [], // Complete the Card: which attribute rows are right
-    over: false, // solved or given up (failed): waiting for Next
+    over: false, // solved or Revealed (failed): waiting for Next
     startedAt: 0, // when the Puzzle appeared (performance.now)
     wrongPicks: 0,
     flashing: false, // a wrong pick is showing: taps wait
@@ -592,13 +594,14 @@
       btn.setAttribute("aria-pressed", "true");
       buttons.forEach((b) => (b.disabled = b !== btn));
       if (state.rowsRight.every(Boolean)) {
-        endPuzzle({ gaveUp: false });
+        endPuzzle({ revealed: false });
         showCompleting(T.revealAnswer(state.puzzle).card);
         say("Set!");
         celebrate([givenEl.lastElementChild]);
         state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
       } else {
         say(`Right: ${attribute} ${T.VALUES[attribute][v]}.`);
+        renderHintButton();
       }
     } else {
       state.wrongPicks++;
@@ -616,12 +619,14 @@
     state.game = null;
     state.puzzle = play().start();
     state.over = false;
-    state.gaveUp = false;
+    state.revealed = false;
+    state.hints = 0;
+    state.hintsUsed = 0;
     state.startedAt = performance.now();
     state.wrongPicks = 0;
     state.rowsRight = T.ATTRIBUTES.map(() => false);
     nextBtn.disabled = true;
-    giveUpBtn.disabled = false;
+    hintBtn.disabled = false;
     noSetBtn.disabled = false;
     statusEl.textContent = "";
     gameOverEl.hidden = true;
@@ -635,6 +640,7 @@
       ui.el.hidden = ui !== current;
     }
     current.render();
+    renderHintButton();
   }
 
   // --- Card layout ---
@@ -734,17 +740,17 @@
   }
   new MutationObserver(fitStatus).observe(statusEl, { childList: true, characterData: true, subtree: true });
 
-  // Ends the Puzzle, solved or given up, and logs it for the stats: from now
+  // Ends the Puzzle, solved or Revealed, and logs it for the stats: from now
   // on only Next (or auto-advance) moves on.
-  function endPuzzle({ gaveUp }) {
+  function endPuzzle({ revealed }) {
     state.over = true;
     nextBtn.disabled = false;
-    giveUpBtn.disabled = true;
+    hintBtn.disabled = true;
     noSetBtn.disabled = true;
-    currentLog().push({ ms: performance.now() - state.startedAt, wrongPicks: state.wrongPicks, gaveUp });
+    currentLog().push({ ms: performance.now() - state.startedAt, wrongPicks: state.wrongPicks, hints: state.hintsUsed, revealed });
     renderStats();
-    // A Full Game counts once finished, Give up or not.
-    if (!gaveUp || T.drillById(settings.drill).game) countCompletion();
+    // A Full Game counts once finished, Revealed or not.
+    if (!revealed || T.drillById(settings.drill).game) countCompletion();
   }
 
   // Drop the current selection and any red flash.
@@ -778,7 +784,7 @@
     const buttons = state.selected.map((i) => cardButtons()[i]);
     const result = T.checkAnswer(state.puzzle, { picks: state.selected });
     if (result.correct) {
-      endPuzzle({ gaveUp: false });
+      endPuzzle({ revealed: false });
       buttons.forEach((b) => b.classList.add("correct"));
       statusEl.textContent = "Set!";
       celebrate(buttons);
@@ -832,6 +838,9 @@
     const grew = game.table.length - state.game.table.length;
     state.game = game;
     state.puzzle = gamePuzzle();
+    // A new table starts its Hints afresh.
+    state.hints = 0;
+    renderHintButton();
     clearSelection();
     spreadEl.replaceChildren();
     if (grew) layOut(grew > 0 ? "grow" : "shrink");
@@ -844,7 +853,7 @@
   function endGame() {
     const g = state.game;
     state.wrongPicks = g.wrongPicks + g.wrongNoSetCalls;
-    endPuzzle({ gaveUp: state.gaveUp });
+    endPuzzle({ revealed: state.revealed });
     const log = currentLog();
     endEls.time.textContent = formatTime(log[log.length - 1].ms);
     endEls.sets.textContent = String(g.setsFound);
@@ -872,7 +881,7 @@
   function callNoSetInPuzzle() {
     if (T.checkAnswer(state.puzzle, { noSet: true }).correct) {
       clearSelection();
-      endPuzzle({ gaveUp: false });
+      endPuzzle({ revealed: false });
       say("Right: no Set.");
       celebrate([statusEl]);
       state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
@@ -901,25 +910,62 @@
     }
   }
 
-  function giveUp() {
-    if (state.over) return;
-    clearSelection();
-    play().giveUp();
+  // --- Hint and Reveal answer ---
+
+  // The next step of the Hint ladder (see T.nextHint): a Hint, or Reveal.
+  const nextHint = () => T.nextHint(state.puzzle, state.hints, state.rowsRight);
+
+  // The button reads Hint, or Reveal answer once the next step would give
+  // the whole answer.
+  function renderHintButton() {
+    hintBtn.textContent = nextHint().kind === "reveal" ? "Reveal answer" : "Hint";
   }
 
-  function giveUpPuzzle() {
-    endPuzzle({ gaveUp: true });
-    answerUi().giveUp(T.revealAnswer(state.puzzle));
+  function hintOrReveal() {
+    if (state.over) return;
+    const hint = nextHint();
+    if (hint.kind === "reveal") return reveal();
+    state.hints++;
+    state.hintsUsed++;
+    showHint(hint);
+    say(hint.message);
+    renderHintButton();
+  }
+
+  // A Hint's cards are outlined (not selected: you still pick them) or
+  // dimmed (still tappable); a Hinted Value is filled in, marked as
+  // revealed, and its row counts as right.
+  function showHint({ outline, dim, fill }) {
+    const buttons = cardButtons();
+    outline.forEach((i) => buttons[i].classList.add("hinted"));
+    dim.forEach((i) => buttons[i].classList.add("dimmed"));
+    if (fill) {
+      state.rowsRight[fill.row] = true;
+      valueButtons(fill.row).forEach((b, j) => {
+        b.disabled = j !== fill.value;
+        if (j === fill.value) b.classList.add("revealed");
+      });
+    }
+  }
+
+  function reveal() {
+    clearSelection();
+    play().reveal();
+  }
+
+  function revealPuzzle() {
+    endPuzzle({ revealed: true });
+    answerUi().reveal(T.revealAnswer(state.puzzle));
   }
 
   // Full Game: show a Set (or that there is none); the game goes on.
-  function giveUpInGame() {
-    state.gaveUp = true;
+  function revealInGame() {
+    state.revealed = true;
     revealPicks(T.revealAnswer(state.puzzle));
   }
 
-  // Give up, "cards" Drills: outline the revealed cards and name them, so the
-  // answer isn't only shown by an outline.
+  // Reveal answer, "cards" Drills: outline the revealed cards and name them,
+  // so the answer is not only shown by an outline.
   function revealPicks({ picks }) {
     const buttons = cardButtons();
     picks.forEach((i) => buttons[i].classList.add("revealed"));
@@ -929,7 +975,7 @@
     statusEl.textContent = picks.length ? `${intro}: ${names}. ${afterSet}` : `There is no Set here. ${afterNoSet()}`;
   }
 
-  // Give up, "values" Drills: fill in every row's right Value and draw the card.
+  // Reveal answer, "values" Drills: fill in every row's right Value and draw the card.
   function revealValues({ card }) {
     card.forEach((v, r) => {
       valueButtons(r).forEach((b, j) => {
@@ -943,28 +989,29 @@
 
   // The page side of each kind of answer (a Drill's answerBy): where it is
   // shown, how it is drawn, its keys (one per position), what a key at
-  // position pos does, and how Give up shows the revealed answer.
+  // position pos does, and how Reveal answer shows the answer.
   const ANSWER_UI = {
-    cards: { el: spreadEl, render: renderSpread, keys: () => T.keysForLayout(state.layout), key: toggle, giveUp: revealPicks },
+    cards: { el: spreadEl, render: renderSpread, keys: () => T.keysForLayout(state.layout), key: toggle, reveal: revealPicks },
     values: {
       el: valuesEl,
       render: renderValues,
       keys: () => VALUE_KEYS,
       key: (pos) => pickValue(Math.floor(pos / 3), pos % 3),
-      giveUp: revealValues,
+      reveal: revealValues,
     },
   };
   const answerUi = () => ANSWER_UI[T.drillById(settings.drill).answerBy];
 
   // How a Drill is played (by its game flag): one Puzzle after another, or
   // one whole game (Full Game). start returns the first Puzzle; afterSet and
-  // afterNoSet() end Give up's message (afterNoSet can name a key).
+  // afterNoSet() end Reveal answer's message. (A Full Game table with no Set
+  // never reaches Reveal answer: its Hint says so instead.)
   const PLAY = {
     puzzles: {
       start: () => T.generatePuzzle(settings.drill, settings.level, rng),
       pick: checkPuzzlePick,
       noSet: callNoSetInPuzzle,
-      giveUp: giveUpPuzzle,
+      reveal: revealPuzzle,
       afterSet: "Press Next to go on.",
       afterNoSet: () => "Press Next to go on.",
     },
@@ -972,9 +1019,8 @@
       start: startGame,
       pick: checkGamePick,
       noSet: callNoSetInGame,
-      giveUp: giveUpInGame,
+      reveal: revealInGame,
       afterSet: "Take it to go on.",
-      afterNoSet: () => `Press ${keyed("No Set", "Space")}.`,
     },
   };
   const play = () => PLAY[T.drillById(settings.drill).game ? "game" : "puzzles"];
@@ -1127,7 +1173,7 @@
 
   nextBtn.addEventListener("click", next);
   newGameBtn.addEventListener("click", next);
-  giveUpBtn.addEventListener("click", giveUp);
+  hintBtn.addEventListener("click", hintOrReveal);
   noSetBtn.addEventListener("click", callNoSet);
   // Whether focus last arrived by the keyboard (Tab, say) rather than by a
   // pointer click. (:focus-visible can't tell: Chromium makes the focused

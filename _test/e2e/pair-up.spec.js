@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const {
-  parse, isSet, wrongTrioText, findPairs, pressCard, givenCards, spreadCards, names, cardNames, levelButton, readStats,
+  parse, isSet, wrongTrioText, findPairs, pressCard, givenCards, spreadCards, names, cardNames, levelButton, readStats, hintButton, revealButton,
 } = require("./helpers");
 
 // Opens Pair Up and reads the Puzzle as the user sees it: the given card,
@@ -56,7 +56,7 @@ test("a wrong pair explains which attribute broke the Set and keeps the Puzzle",
   await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
 });
 
-test("keys select a pair; Give up names a valid pair; stats count it", async ({ page }) => {
+test("keys select a pair; a Hint names one card of a pair, then Reveal answer names a valid pair; stats count it", async ({ page }) => {
   const { names: spreadNames, given, pairs } = await open(page, "u4", "Hard", 12);
   const [i] = pairs[0];
   // Select then deselect one card by key: nothing is checked.
@@ -64,7 +64,17 @@ test("keys select a pair; Give up names a valid pair; stats count it", async ({ 
   await pressCard(page, i);
   await expect(spreadCards(page).nth(i)).toHaveAttribute("aria-pressed", "false");
 
-  await page.getByRole("button", { name: "Give up" }).click();
+  await hintButton(page).click();
+  const hinted = page.getByRole("group", { name: "Spread" }).locator(".hinted");
+  await expect(hinted).toHaveCount(1);
+  const hintedName = await hinted.getAttribute("aria-label");
+  await expect(page.getByRole("status")).toHaveText(`One card of a pair: ${hintedName}.`);
+  // Outlined, not selected: you still pick it.
+  await expect(hinted).toHaveAttribute("aria-pressed", "false");
+  const h = spreadNames.indexOf(hintedName);
+  expect(pairs.some((p) => p.includes(h))).toBe(true);
+  await expect(hintButton(page)).toHaveCount(0);
+  await revealButton(page).click();
   const status = await page.getByRole("status").innerText();
   const m = status.match(/^Here is a pair: (.+), (.+)\. Press Next to go on\.$/);
   expect(m, status).not.toBeNull();

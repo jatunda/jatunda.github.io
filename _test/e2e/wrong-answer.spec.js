@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio, spreadCards, cardNames } = require("./helpers");
+const { parse, isSet, findTrio, spreadCards, cardNames, reveal } = require("./helpers");
 
 const spread = (page) => page.getByRole("group", { name: "Spread" });
 
@@ -60,15 +60,15 @@ test("muted: a wrong pick makes no sound", async ({ page }) => {
   expect(await page.evaluate(() => window.__buzzes)).toBe(0);
 });
 
-test("Give up reveals a valid Set, then Next moves on", async ({ page }) => {
+test("Reveal answer shows a valid Set, then Next moves on", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=w2");
   await expect(spreadCards(page)).toHaveCount(9);
   const names = await cardNames(page);
   const nextBtn = page.getByRole("button", { name: /Next/ });
   await expect(nextBtn).toBeDisabled();
 
-  await spreadCards(page).nth(0).click(); // a part-made pick is cleared by Give up
-  await page.getByRole("button", { name: "Give up" }).click();
+  await spreadCards(page).nth(0).click(); // a part-made pick is cleared by Reveal answer
+  await reveal(page);
 
   const revealed = spread(page).locator(".revealed");
   await expect(revealed).toHaveCount(3);
@@ -77,7 +77,7 @@ test("Give up reveals a valid Set, then Next moves on", async ({ page }) => {
   // The status names the revealed cards, so the answer isn't only an outline.
   for (const name of await revealed.evaluateAll((els) => els.map((e) => e.getAttribute("aria-label"))))
     await expect(page.getByRole("status")).toContainText(name);
-  await expect(page.getByRole("button", { name: "Give up" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Reveal answer" })).toBeDisabled();
   await expect(spread(page).locator('[aria-pressed="true"]')).toHaveCount(0);
 
   // The revealed Puzzle waits for Next; taps do nothing.
@@ -87,13 +87,15 @@ test("Give up reveals a valid Set, then Next moves on", async ({ page }) => {
   await nextBtn.click();
   await expect(spread(page).locator(".revealed")).toHaveCount(0);
   expect(await cardNames(page)).not.toEqual(names);
-  await expect(page.getByRole("button", { name: "Give up" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Hint", exact: true })).toBeEnabled();
 });
 
-test("Give up during the red flash still reveals a Set", async ({ page }) => {
+test("Reveal answer during the red flash still shows a Set", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=w3");
+  await page.locator("#hint").click();
+  await page.locator("#hint").click();
   await pickWrong(page);
-  await page.getByRole("button", { name: "Give up" }).click();
+  await page.getByRole("button", { name: "Reveal answer" }).click();
   await expect(spread(page).locator(".revealed")).toHaveCount(3);
   await expect(spread(page).locator(".wrong")).toHaveCount(0);
   await expect(page.getByRole("status")).toContainText("Here is a Set");
@@ -136,10 +138,14 @@ test("axe: no serious or critical violations during the red flash", async ({ pag
   await expectNoSeriousAxe(page);
 });
 
-test("axe: no serious or critical violations after a Give up", async ({ page }) => {
+test("axe: no serious or critical violations after Hints and a Reveal", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=w2");
   await expect(spreadCards(page)).toHaveCount(9);
-  await page.getByRole("button", { name: "Give up" }).click();
+  await page.locator("#hint").click();
+  await page.locator("#hint").click();
+  await expect(spread(page).locator(".hinted")).toHaveCount(2);
+  await expectNoSeriousAxe(page);
+  await page.locator("#hint").click();
   await expect(spread(page).locator(".revealed")).toHaveCount(3);
   await expectNoSeriousAxe(page);
 });

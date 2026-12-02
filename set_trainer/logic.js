@@ -65,14 +65,15 @@
   // - generate(level, size, rng): returns { given, spread, hasSet }; null
   //   for a Drill that doesn't serve Puzzles.
   // - game: plays one whole game (see newGame) instead of Puzzles.
+  // - hint(puzzle, hintsSoFar, progress): the Drill's Hint ladder (see nextHint).
   // - ready (derived): the Drill can be played.
   const DRILLS = [
-    { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, answerBy: "values", pickSize: null, explains: true, noSetCall: false, generate: completeTheCard, game: false },
-    { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 9 }, answerBy: "cards", pickSize: 1, explains: true, noSetCall: false, generate: pickTheCompleter, game: false },
-    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, answerBy: "cards", pickSize: 2, explains: true, noSetCall: false, generate: pairUp, game: false },
-    { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: false, generate: findASet, game: false },
-    { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 9, medium: 12, hard: 15 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: setOrNoSet, game: false },
-    { id: "full-game", name: "Full Game", spreadSizes: null, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: null, game: true },
+    { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, answerBy: "values", pickSize: null, explains: true, noSetCall: false, generate: completeTheCard, game: false, hint: valueHint },
+    { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 9 }, answerBy: "cards", pickSize: 1, explains: true, noSetCall: false, generate: pickTheCompleter, game: false, hint: completerHint },
+    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, answerBy: "cards", pickSize: 2, explains: true, noSetCall: false, generate: pairUp, game: false, hint: pairHint },
+    { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: false, generate: findASet, game: false, hint: setHint },
+    { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 9, medium: 12, hard: 15 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: setOrNoSet, game: false, hint: noHints },
+    { id: "full-game", name: "Full Game", spreadSizes: null, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: null, game: true, hint: gameHint },
   ];
   for (const d of DRILLS) {
     d.levels = d.spreadSizes ? LEVELS.filter((l) => l in d.spreadSizes) : [];
@@ -397,9 +398,91 @@
     return false;
   }
 
-  // An answer the player could have given; used by Give up. See ANSWERS.
+  // An answer the player could have given; used by Reveal answer. See ANSWERS.
   function revealAnswer(puzzle) {
     return ANSWERS[drillById(puzzle.drill).answerBy].reveal(puzzle);
+  }
+
+  // The next Hint for a Puzzle, after hintsSoFar Hints: { kind: "hint",
+  // outline, dim, fill, message } or, when the next step would give the
+  // whole answer, { kind: "reveal" }. outline: Spread indices to outline
+  // (all so far); dim: Spread indices ruled out (all so far); fill: a
+  // Value to fill in, { row, attribute, value }, or null; message: the
+  // Hint in words. progress is the Drill's own state (Complete the Card:
+  // rowsRight, which attribute rows are right). See each Drill's hint.
+  function nextHint(puzzle, hintsSoFar, progress) {
+    return drillById(puzzle.drill).hint(puzzle, hintsSoFar, progress);
+  }
+  const REVEAL = { kind: "reveal" };
+  const hintOf = (fields) => ({ kind: "hint", outline: [], dim: [], fill: null, ...fields });
+
+  // Set or No Set (and Pick the Completer on Easy): any Hint would give
+  // the answer away, so there are none.
+  function noHints() {
+    return REVEAL;
+  }
+
+  // One attribute of the completing card in words, e.g. "It is purple."
+  // or "It has 2 symbols."
+  function attributeHint(attribute, v) {
+    const value = VALUES[attribute][v];
+    if (attribute === "number") return `It has ${value} symbol${value === 1 ? "" : "s"}.`;
+    if (attribute === "shape") return `It is ${value === "oval" ? "an" : "a"} ${value}.`;
+    return `It is ${value}.`;
+  }
+
+  // Complete the Card: fill in the next unsolved row, until one is left.
+  function valueHint(puzzle, hintsSoFar, rowsRight) {
+    const unsolved = ATTRIBUTES.map((a, r) => r).filter((r) => !rowsRight[r]);
+    if (unsolved.length <= 1) return REVEAL;
+    const row = unsolved[0];
+    const attribute = ATTRIBUTES[row];
+    const value = completingCard(puzzle.given[0], puzzle.given[1])[row];
+    return hintOf({ fill: { row, attribute, value }, message: attributeHint(attribute, value) });
+  }
+
+  // Pick the Completer, Medium and Hard: name one attribute of the
+  // completing card and dim the Spread cards it rules out. Attributes are
+  // tried in order, skipping any that would dim no card still undimmed, or
+  // leave only the answer undimmed. Easy has no Hints (3 cards: any Hint
+  // nearly gives it away).
+  function completerHint(puzzle, hintsSoFar) {
+    if (puzzle.level === "easy") return REVEAL;
+    const answer = completingCard(puzzle.given[0], puzzle.given[1]);
+    let undimmed = puzzle.spread.map((x, i) => i);
+    let used = 0;
+    for (let a = 0; a < ATTRIBUTES.length; a++) {
+      const left = undimmed.filter((i) => puzzle.spread[i][a] === answer[a]);
+      if (left.length === undimmed.length || left.length <= 1) continue;
+      undimmed = left;
+      if (used++ < hintsSoFar) continue;
+      const dim = puzzle.spread.map((x, i) => i).filter((i) => !undimmed.includes(i));
+      return hintOf({ dim, message: attributeHint(ATTRIBUTES[a], answer[a]) });
+    }
+    return REVEAL;
+  }
+
+  // Pair Up: one card of a valid pair.
+  function pairHint(puzzle, hintsSoFar) {
+    if (hintsSoFar >= 1) return REVEAL;
+    const outline = revealPicks(puzzle).picks.slice(0, 1);
+    return hintOf({ outline, message: `One card of a pair: ${cardName(puzzle.spread[outline[0]])}.` });
+  }
+
+  // Full Game: like Find a Set, for the current table. A table with no Set
+  // still gets a Hint (never Reveal answer), so the button's label leaks
+  // nothing: it says there is no Set.
+  function gameHint(puzzle, hintsSoFar) {
+    if (!containsSet(puzzle.spread)) return hintOf({ message: "There is no Set here. Make a No Set call." });
+    return setHint(puzzle, hintsSoFar);
+  }
+
+  // Find a Set: the 1st card of a Set, then its 2nd.
+  function setHint(puzzle, hintsSoFar) {
+    if (hintsSoFar >= SET_SIZE - 1) return REVEAL;
+    const outline = revealPicks(puzzle).picks.slice(0, hintsSoFar + 1);
+    const names = outline.map((i) => cardName(puzzle.spread[i]));
+    return hintOf({ outline, message: names.length === 1 ? `One card of a Set: ${names[0]}.` : `Two cards of a Set: ${names.join(" and ")}.` });
   }
 
   function checkValue(puzzle, answer) {
@@ -487,9 +570,10 @@
   }
 
   // log: one entry per finished Puzzle, oldest first:
-  // { ms (time from appearing to solved or given up), wrongPicks, gaveUp }.
-  // A first-try success has no wrong pick and no Give up; anything else ends
-  // the streak. Average time covers solved Puzzles only (null if none).
+  // { ms (time from appearing to solved or Revealed), wrongPicks, hints,
+  // revealed }. A first-try success has no wrong pick, no Hint and no
+  // Reveal; anything else ends the streak. A Hinted solve is still solved.
+  // Average and median time cover solved Puzzles only (null if none).
   // The middle of the numbers once sorted (the mean of the middle two for
   // an even count); null for none.
   function median(numbers) {
@@ -500,10 +584,10 @@
   }
 
   function computeStats(log) {
-    const firstTry = (e) => e.wrongPicks === 0 && !e.gaveUp;
+    const firstTry = (e) => e.wrongPicks === 0 && !e.hints && !e.revealed;
     let streak = 0;
     while (streak < log.length && firstTry(log[log.length - 1 - streak])) streak++;
-    const solvedTimes = log.filter((e) => !e.gaveUp).map((e) => e.ms);
+    const solvedTimes = log.filter((e) => !e.revealed).map((e) => e.ms);
     return {
       attempted: log.length,
       firstTryRate: log.length ? log.filter(firstTry).length / log.length : null,
@@ -629,7 +713,7 @@
   return {
     ALL_CARDS, SET_SIZE, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, wrongTrioMessage, wrongValueMessage, cardName,
     LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings, resolveSettings, instructionsOpen, parseInstructions,
-    createRng, generatePuzzle, checkAnswer, revealAnswer,
+    createRng, generatePuzzle, checkAnswer, revealAnswer, nextHint,
     statsKey, computeStats,
     newGame, findSet, callNoSet, containsSet,
     LAYOUT, chooseLayout, keysForLayout,

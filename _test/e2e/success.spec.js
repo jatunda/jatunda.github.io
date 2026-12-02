@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio, hasSet, pressCard, givenCards, names, spreadCards, cardNames, chooseDrill } = require("./helpers");
+const { parse, findTrio, hasSet, pressCard, givenCards, names, spreadCards, cardNames, chooseDrill, hintButton, reveal } = require("./helpers");
 
 const popover = (page) => page.getByRole("dialog", { name: "Settings" });
 const confetti = (page) => page.locator(".confetti");
@@ -120,11 +120,24 @@ test("a Revealed Puzzle neither chimes nor throws confetti", async ({ page }) =>
   await watchConfetti(page);
   await page.goto("/set_trainer.html?seed=c1");
   await setChoice(page, "Confetti", "On");
-  await page.getByRole("button", { name: "Give up" }).click();
+  await reveal(page);
   await expect(page.getByRole("status")).toContainText("Here is a Set");
   await page.waitForTimeout(300);
   expect(await sounds(page)).toBe(0);
   expect(await page.evaluate(() => window.__confetti)).toBe(false);
+});
+
+test("a solve after a Hint still chimes and throws confetti", async ({ page }) => {
+  await stubAudio(page);
+  await watchConfetti(page);
+  await page.goto("/set_trainer.html?seed=c1");
+  await setChoice(page, "Confetti", "On");
+  await hintButton(page).click();
+  expect(await sounds(page)).toBe(0);
+  await pick(page, true);
+  await expect(page.getByRole("status")).toHaveText("Set!");
+  expect(await sounds(page)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.__confetti)).toBe(true);
 });
 
 test("Full Game: a found Set chimes and throws confetti", async ({ page }) => {

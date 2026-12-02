@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, spreadCards, cardNames, readStats } = require("./helpers");
+const { parse, findTrio, spreadCards, cardNames, readStats, hintButton, reveal } = require("./helpers");
 
 const statsButton = (page) => page.getByRole("button", { name: "Stats" });
 const popover = (page) => page.getByRole("dialog", { name: "Stats" });
@@ -43,19 +43,31 @@ test("a first-try solve, then a wrong-then-correct solve", async ({ page }) => {
   expect(await readStats(page)).toEqual({ Attempted: "2", "First try": "50%", Streak: "0", "Avg time": "3.5 s", "Median time": "3.5 s" });
 });
 
-test("Give up counts as attempted, resets the streak and isn't timed", async ({ page }) => {
+test("a Reveal counts as attempted, resets the streak and isn't timed", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=s1");
   await page.clock.fastForward(3000);
   await pick(page, true);
   await page.keyboard.press("Enter");
   await page.clock.fastForward(10000);
-  await page.getByRole("button", { name: "Give up" }).click();
+  await reveal(page);
+  expect(await readStats(page)).toEqual({ Attempted: "2", "First try": "50%", Streak: "0", "Avg time": "3.0 s", "Median time": "3.0 s" });
+});
+
+test("a Hinted solve is timed but not first-try, and ends the streak", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await page.clock.fastForward(2000);
+  await pick(page, true);
+  await page.keyboard.press("Enter");
+  await page.clock.fastForward(4000);
+  await hintButton(page).click();
+  await pick(page, true);
+  await expect(page.getByRole("status")).toHaveText("Set!");
   expect(await readStats(page)).toEqual({ Attempted: "2", "First try": "50%", Streak: "0", "Avg time": "3.0 s", "Median time": "3.0 s" });
 });
 
 test("stats are kept separately for each Level", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=s1");
-  await page.getByRole("button", { name: "Give up" }).click();
+  await reveal(page);
   expect((await readStats(page)).Attempted).toBe("1");
 
   await page.getByRole("button", { name: "Hard" }).click();
@@ -130,8 +142,8 @@ test("the numbers update when a Puzzle ends while the popover is open", async ({
   expect((await readStats(page)).Attempted).toBe("0");
   await page.clock.fastForward(2000);
   // Any real click outside would close the popover, so end the Puzzle with
-  // a click that reaches Give up but does not bubble to the document.
-  await page.getByRole("button", { name: "Give up" }).evaluate((b) => b.dispatchEvent(new MouseEvent("click", { bubbles: false })));
+  // clicks that reach Hint, then Reveal answer, but do not bubble to the document.
+  for (let n = 0; n < 3; n++) await page.locator("#hint").evaluate((b) => b.dispatchEvent(new MouseEvent("click", { bubbles: false })));
   await expect(popover(page)).toBeVisible();
   expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "0%", "Median time": "–" });
 });
