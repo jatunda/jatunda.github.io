@@ -24,45 +24,64 @@ body {
   line-height: 1.4;
 }
 
-.site-nav {
-  padding: 8px 16px;
+/* The page: the controls (.sidebar) and the play area (.play). On a phone
+   the controls are one compact row at the top; from 700px wide they are a
+   left sidebar and the play area gets the full window height. */
+.sidebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 4px 12px 8px;
   border-bottom: 1px solid var(--card-border);
+}
+.site-nav {
+  flex-basis: 100%;
+  font-size: 0.85rem;
 }
 .site-nav a {
   color: var(--select);
 }
-
-main {
-  max-width: 620px;
-  margin: 0 auto;
-  padding: 8px 16px 32px;
-}
-
 h1 {
-  font-size: 1.6rem;
-  margin: 8px 0 0;
-}
-h2 {
-  font-size: 1.15rem;
-  margin: 4px 0;
-}
-.hint {
-  margin: 0 0 12px;
-  color: var(--muted);
+  display: none;
 }
 
-/* Drill tabs: wrap onto extra lines on narrow screens rather than scroll. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Phone Drill picker: a select that takes the row's spare width. */
+.drill-pick {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.drill-pick select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--card);
+  border: 2px solid var(--card-border);
+  border-radius: 8px;
+}
+
+/* Sidebar Drill picker: vertical tabs, shown from 700px wide. */
 .drill-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 10px 0 8px;
+  display: none;
 }
 .drill-tabs [role="tab"] {
   min-height: 44px;
   padding: 0 12px;
   font: inherit;
   font-size: 0.9rem;
+  text-align: left;
   color: var(--text);
   background: var(--card);
   border: 2px solid var(--card-border);
@@ -81,40 +100,157 @@ h2 {
   cursor: not-allowed;
 }
 
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 4px;
-}
+/* Level: a segmented control. On a phone the buttons show E / M / H; their
+   names stay Easy / Medium / Hard (aria-label). */
 .levels {
+  display: flex;
+}
+.levels[hidden] {
+  display: none;
+}
+.levels button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  min-width: 40px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text);
+  background: var(--card);
+  border: 2px solid var(--card-border);
+  border-radius: 0;
+  cursor: pointer;
+}
+.levels button + button {
+  margin-left: -2px;
+}
+.levels button:first-child {
+  border-radius: 8px 0 0 8px;
+}
+.levels button:last-child {
+  border-radius: 0 8px 8px 0;
+}
+.levels button[aria-pressed="true"] {
+  position: relative; /* its border sits over its neighbours' */
+  color: #fff;
+  background: var(--select);
+  border-color: var(--select);
+  font-weight: 600;
+}
+.levels button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+.levels .long {
+  display: none;
+}
+
+/* Icon buttons: mute (later, stats and settings). */
+.icons {
   display: flex;
   gap: 6px;
 }
-.levels button,
-.mute {
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0 14px;
-  font: inherit;
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   color: var(--text);
   background: var(--card);
   border: 2px solid var(--card-border);
   border-radius: 8px;
   cursor: pointer;
 }
-.levels button[aria-pressed="true"],
-.mute[aria-pressed="true"] {
+.icon svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon .speaker {
+  fill: currentColor;
+}
+/* Mute shows a speaker with sound waves, or with a cross when muted. */
+.icon[aria-pressed="true"] {
   border-color: var(--select);
   box-shadow: inset 0 0 0 2px var(--select);
-  font-weight: 600;
 }
-.levels[hidden] {
+#mute .sound-off,
+#mute[aria-pressed="true"] .sound-on {
   display: none;
 }
-.mute {
-  margin-left: auto;
+#mute[aria-pressed="true"] .sound-off {
+  display: inline;
+}
+
+.hint {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+/* The play area. --chrome is the height taken by everything but the cards
+   (bars, hint, controls), so a whole Spread fits the window. */
+.play {
+  --chrome: 230px;
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 8px 16px 32px;
+}
+
+@media (min-width: 700px) {
+  .app {
+    display: grid;
+    grid-template-columns: 210px minmax(0, 1fr);
+  }
+  .sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 10px;
+    padding: 8px 12px 12px;
+    border-bottom: none;
+    border-right: 1px solid var(--card-border);
+  }
+  .site-nav {
+    flex-basis: auto;
+  }
+  h1 {
+    display: block;
+    margin: 0;
+    font-size: 1.3rem;
+  }
+  .drill-pick {
+    display: none;
+  }
+  .drill-tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .levels .long {
+    display: inline;
+  }
+  .levels .short {
+    display: none;
+  }
+  .icons {
+    margin-top: auto;
+  }
+  .play {
+    --chrome: 140px;
+    width: 100%;
+    max-width: 720px;
+    padding-top: 12px;
+  }
 }
 
 /* The Spread narrows as rows are added, so a whole Spread fits a short
@@ -123,7 +259,7 @@ h2 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  max-width: max(240px, calc(3 * (100vh - 280px) / (1.4 * var(--rows, 3))));
+  max-width: max(240px, calc(3 * (100vh - var(--chrome)) / (1.4 * var(--rows, 3))));
   margin: 0 auto;
 }
 
@@ -132,7 +268,7 @@ h2 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-  max-width: max(240px, calc(3 * (100vh - 280px) / (1.4 * var(--rows, 3))));
+  max-width: max(240px, calc(3 * (100vh - var(--chrome)) / (1.4 * var(--rows, 3))));
   margin: 0 auto 14px;
 }
 .given[hidden] {
@@ -382,7 +518,7 @@ h2 {
   padding-top: 10px;
   border-top: 1px solid var(--card-border);
 }
-.stats h3 {
+.stats h2 {
   margin: 0 0 6px;
   font-size: 1rem;
 }
@@ -440,7 +576,7 @@ h2 {
 .game-over[hidden] {
   display: none;
 }
-.game-over h3 {
+.game-over h2 {
   margin: 0 0 6px;
   font-size: 1.1rem;
 }

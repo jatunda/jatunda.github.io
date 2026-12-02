@@ -47,7 +47,7 @@
   const panelEl = document.getElementById("drill-panel");
   const levelsEl = document.getElementById("levels");
   const muteBtn = document.getElementById("mute");
-  const titleEl = document.getElementById("drill-title");
+  const selectEl = document.getElementById("drill-select");
   const hintEl = document.getElementById("hint");
   const givenEl = document.getElementById("given");
   const spreadEl = document.getElementById("spread");
@@ -644,10 +644,17 @@
     if (state.over) newPuzzle();
   }
 
-  // --- Drill tabs, Level buttons, mute ---
+  // --- Drill tabs and select, Level buttons, mute ---
 
-  function buildTabs() {
+  // Two Drill pickers, one per layout: vertical tabs in the sidebar and a
+  // select in the phone bar. CSS shows one of them.
+  function buildDrillPickers() {
     T.DRILLS.forEach((drill) => {
+      const option = document.createElement("option");
+      option.value = drill.id;
+      option.textContent = drill.name;
+      option.disabled = !drill.ready;
+      selectEl.appendChild(option);
       const tab = document.createElement("button");
       tab.type = "button";
       tab.id = "tab-" + drill.id;
@@ -664,16 +671,17 @@
       const tabs = Array.from(tabsEl.querySelectorAll('[role="tab"]:not(:disabled)'));
       const at = tabs.indexOf(document.activeElement);
       if (at < 0) return;
-      const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
+      const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: tabs.length - 1 }[e.key];
       if (to === undefined) return;
       e.preventDefault();
       const tab = tabs[(to + tabs.length) % tabs.length];
       tab.focus();
       applySettings({ drill: tab.dataset.drill });
     });
+    selectEl.addEventListener("change", () => applySettings({ drill: selectEl.value }));
   }
 
-  // Draws the settings: Drill tabs, title, hint, Level buttons and mute.
+  // Draws the settings: Drill tabs and select, hint, Level buttons and mute.
   function renderSettings() {
     const drill = T.drillById(settings.drill);
     for (const tab of tabsEl.querySelectorAll('[role="tab"]')) {
@@ -682,7 +690,7 @@
       tab.tabIndex = on ? 0 : -1;
     }
     panelEl.setAttribute("aria-labelledby", "tab-" + drill.id);
-    titleEl.textContent = drill.name;
+    selectEl.value = drill.id;
     hintEl.textContent = (TEXT[drill.id] || {}).hint || "";
     levelsEl.hidden = drill.levels.length === 0;
     noSetBtn.hidden = !drill.noSetCall;
@@ -719,6 +727,8 @@
   noSetBtn.addEventListener("click", callNoSet);
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // Keys typed into the Drill select pick an option, not a card.
+    if (e.target === selectEl) return;
     const pos = CARD_KEYS.indexOf(e.key.toLowerCase());
     if (e.key.length === 1 && pos >= 0) answerUi().key(pos);
     else if (e.key === NO_SET_KEY) callNoSet();
@@ -730,7 +740,7 @@
   });
 
   buildPatterns();
-  buildTabs();
+  buildDrillPickers();
   renderSettings();
   renderStats();
   newPuzzle();

@@ -75,6 +75,14 @@ const names = (locator) => locator.evaluateAll((els) => els.map((e) => e.getAttr
 const cardNames = (page) => names(spreadCards(page));
 const levelButton = (page, name) => page.getByRole("group", { name: "Level" }).getByRole("button", { name });
 
+// Chooses a Drill as a user would: its tab on a wide window, the Drill
+// select on a phone.
+async function chooseDrill(page, name) {
+  const tab = page.getByRole("tab", { name });
+  if (await tab.isVisible()) await tab.click();
+  else await page.getByRole("combobox", { name: "Drill" }).selectOption({ label: name });
+}
+
 // The stats panel as { label: value }, read from its visible text.
 async function readStats(page) {
   const panel = page.getByRole("region", { name: "Stats" });
@@ -83,4 +91,4 @@ async function readStats(page) {
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
-module.exports = { WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, givenCards, spreadCards, names, cardNames, levelButton, readStats };
+module.exports = { WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats };

@@ -71,16 +71,26 @@ test("the chosen Drill persists after a reload", async ({ page }) => {
   await expect(page.getByRole("group", { name: "Given cards" }).getByRole("img")).toHaveCount(2);
 });
 
-test("arrow keys move between the playable Drill tabs", async ({ page }) => {
+test("Up and Down arrows, Home and End move between the Drill tabs", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=d11");
+  await expect(page.getByRole("tablist", { name: "Drill" })).toHaveAttribute("aria-orientation", "vertical");
   await page.getByRole("tab", { name: "Find a Set" }).focus();
-  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("tab", { name: "Pair Up" })).toBeFocused();
   await expect(page.getByRole("tab", { name: "Pair Up" })).toHaveAttribute("aria-selected", "true");
   await expect(spreadCards(page)).toHaveCount(8);
-  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("tab", { name: "Pick the Completer" })).toBeFocused();
   await expect(spreadCards(page)).toHaveCount(6);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("tab", { name: "Pair Up" })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tab", { name: "Full Game" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("tab", { name: "Complete the Card" })).toBeFocused();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Home");
+  await expect(page.getByRole("tab", { name: "Complete the Card" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("with browser storage blocked, the page still works with defaults", async ({ page }) => {

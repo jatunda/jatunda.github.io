@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, readStats } = require("./helpers");
+const { parse, isSet, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, chooseDrill, readStats } = require("./helpers");
 
 const noSetButton = (page) => page.getByRole("button", { name: /^No Set/ });
 const status = (page) => page.getByRole("status");
@@ -10,7 +10,7 @@ const status = (page) => page.getByRole("status");
 async function open(page, prefix, wantSet, level = "Medium", size = 12) {
   for (let n = 0; n < 30; n++) {
     await page.goto(`/set_trainer.html?seed=${prefix}${n}`);
-    await page.getByRole("tab", { name: "Set or No Set" }).click();
+    await chooseDrill(page, "Set or No Set");
     await levelButton(page, level).click();
     await expect(spreadCards(page)).toHaveCount(size);
     const names = await cardNames(page);
