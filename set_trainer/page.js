@@ -49,6 +49,9 @@
   const muteBtn = document.getElementById("mute");
   const settingsBtn = document.getElementById("settings-button");
   const settingsEl = document.getElementById("settings");
+  const statsBtn = document.getElementById("stats-button");
+  const statsEl = document.getElementById("stats");
+  const statsScopeEl = document.getElementById("stats-scope");
   const selectEl = document.getElementById("drill-select");
   const hintEl = document.getElementById("hint");
   const givenEl = document.getElementById("given");
@@ -72,6 +75,7 @@
     firstTry: document.getElementById("stat-first-try"),
     streak: document.getElementById("stat-streak"),
     avgTime: document.getElementById("stat-avg-time"),
+    medianTime: document.getElementById("stat-median-time"),
   };
 
   // Browser storage can be blocked; the page then runs on defaults.
@@ -130,12 +134,18 @@
     return (logs[key] = logs[key] || []);
   }
 
+  // Fills in the Stats popover, open or not, so it is always current.
   function renderStats() {
+    const drill = T.drillById(settings.drill);
+    const level = settings.level[0].toUpperCase() + settings.level.slice(1);
+    statsScopeEl.textContent = drill.levels.length ? `${drill.name}, ${level}` : drill.name;
     const s = T.computeStats(currentLog());
+    const seconds = (ms) => (ms === null ? "–" : (ms / 1000).toFixed(1) + " s");
     statEls.attempted.textContent = String(s.attempted);
     statEls.firstTry.textContent = s.firstTryRate === null ? "–" : Math.round(s.firstTryRate * 100) + "%";
     statEls.streak.textContent = String(s.streak);
-    statEls.avgTime.textContent = s.avgSolveMs === null ? "–" : (s.avgSolveMs / 1000).toFixed(1) + " s";
+    statEls.avgTime.textContent = seconds(s.avgSolveMs);
+    statEls.medianTime.textContent = seconds(s.medianSolveMs);
   }
 
   // A short, low two-tone buzz made with Web Audio (no audio file).
@@ -718,7 +728,7 @@
   });
   window.addEventListener("resize", () => openPopover && placePopover(openPopover));
 
-  // --- Drill tabs and select, Level buttons, mute, Settings ---
+  // --- Drill tabs and select, Level buttons, mute, Stats, Settings ---
 
   // Two Drill pickers, one per layout: vertical tabs in the sidebar and a
   // select in the phone bar. CSS shows one of them.
@@ -797,6 +807,7 @@
   }
   muteBtn.addEventListener("click", () => applySettings({ muted: !settings.muted }));
   makePopover(settingsBtn, settingsEl);
+  makePopover(statsBtn, statsEl);
   // Each radio's name is its setting; Sound is the muted boolean.
   settingsEl.addEventListener("change", (e) => {
     const { name, value } = e.target;

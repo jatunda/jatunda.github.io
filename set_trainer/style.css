@@ -145,7 +145,7 @@ h1 {
   display: none;
 }
 
-/* Icon buttons: mute and settings (later, stats). */
+/* Icon buttons: stats, mute and settings. */
 .icons {
   display: flex;
   gap: 6px;
@@ -195,7 +195,7 @@ h1 {
   outline-offset: 2px;
 }
 
-/* A popover (Settings) floats over the page next to its button; page.js
+/* A popover (Stats, Settings) floats over the page next to its button; page.js
    places it. */
 .popover {
   position: fixed;
@@ -575,36 +575,36 @@ h1 {
   overflow: hidden;
 }
 
-/* Stats for the current Drill and Level: four figures in a row (two on narrow screens). */
-.stats {
-  margin-top: 18px;
-  padding-top: 10px;
-  border-top: 1px solid var(--card-border);
-}
-.stats h2 {
-  margin: 0 0 6px;
-  font-size: 1rem;
+/* The Stats popover: which Drill and Level, then one figure per row. */
+.stats .scope {
+  margin: -4px 0 8px;
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 .stats dl {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  gap: 4px;
+  min-width: 180px;
   margin: 0;
 }
-@media (max-width: 420px) {
-  .stats dl {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.stats dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
 }
 .stats dt {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   color: var(--muted);
 }
 .stats dd {
   margin: 0;
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.stats:focus {
+  outline: none;
 }
 
 /* Full Game: cards left in the deck, under the hint. */

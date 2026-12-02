@@ -33,6 +33,11 @@
         </div>
 
         <div class="icons">
+          <button type="button" id="stats-button" class="icon" aria-label="Stats" aria-expanded="false" aria-controls="stats">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M4 20 H20 M7 16 V11 M12 16 V5 M17 16 V8" />
+            </svg>
+          </button>
           <button type="button" id="mute" class="icon" aria-label="Mute" aria-pressed="false">
             <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
               <path class="speaker" d="M4 9 H8 L13 5 V19 L8 15 H4 Z" />
@@ -79,17 +84,23 @@
             <button id="new-game" type="button" class="action">New game (N)</button>
           </section>
 
-          <section class="stats" aria-labelledby="stats-title">
-            <h2 id="stats-title">Stats</h2>
-            <dl>
-              <div><dt>Attempted</dt><dd id="stat-attempted"></dd></div>
-              <div><dt>First try</dt><dd id="stat-first-try"></dd></div>
-              <div><dt>Streak</dt><dd id="stat-streak"></dd></div>
-              <div><dt>Avg time</dt><dd id="stat-avg-time"></dd></div>
-            </dl>
-          </section>
         </section>
       </main>
+    </div>
+
+    <!-- The Stats popover, opened by the Stats button: this sitting's figures
+         for the current Drill and Level. page.js keeps them up to date, also
+         while it is open. -->
+    <div id="stats" class="popover stats" role="dialog" aria-labelledby="stats-title" aria-describedby="stats-scope" tabindex="-1" hidden>
+      <h2 id="stats-title">Stats</h2>
+      <p id="stats-scope" class="scope"></p>
+      <dl>
+        <div><dt>Attempted</dt><dd id="stat-attempted"></dd></div>
+        <div><dt>First try</dt><dd id="stat-first-try"></dd></div>
+        <div><dt>Streak</dt><dd id="stat-streak"></dd></div>
+        <div><dt>Avg time</dt><dd id="stat-avg-time"></dd></div>
+        <div><dt>Median time</dt><dd id="stat-median-time"></dd></div>
+      </dl>
     </div>
 
     <!-- The Settings popover, opened by the Settings button. Each setting is

@@ -554,7 +554,7 @@ const solved = (ms, wrongPicks = 0) => ({ ms, wrongPicks, gaveUp: false });
 const gaveUp = (ms, wrongPicks = 0) => ({ ms, wrongPicks, gaveUp: true });
 
 test("computeStats: an empty log has nothing to report", () => {
-  assert.deepEqual(T.computeStats([]), { attempted: 0, firstTryRate: null, streak: 0, avgSolveMs: null });
+  assert.deepEqual(T.computeStats([]), { attempted: 0, firstTryRate: null, streak: 0, avgSolveMs: null, medianSolveMs: null });
 });
 
 test("computeStats: first-try rate counts only Puzzles with no wrong pick and no Give up", () => {
@@ -578,6 +578,19 @@ test("computeStats: average time is over solved Puzzles only, wrong picks includ
   const s = T.computeStats([solved(2000), solved(5000, 3), gaveUp(60000)]);
   assert.equal(s.avgSolveMs, 3500);
   assert.equal(T.computeStats([gaveUp(1000)]).avgSolveMs, null);
+});
+
+test("computeStats: median time of an odd count is the middle solved time, in any log order", () => {
+  assert.equal(T.computeStats([solved(80000), solved(900), solved(1000)]).medianSolveMs, 1000);
+});
+
+test("computeStats: median time of an even count is the mean of the middle two", () => {
+  assert.equal(T.computeStats([solved(8000), solved(1000), solved(2000), solved(5000)]).medianSolveMs, 3500);
+});
+
+test("computeStats: median time is over solved Puzzles only; none solved is null", () => {
+  assert.equal(T.computeStats([gaveUp(100), solved(3000), gaveUp(200), solved(7000, 2), solved(4000)]).medianSolveMs, 4000);
+  assert.equal(T.computeStats([gaveUp(1000), gaveUp(2000)]).medianSolveMs, null);
 });
 
 test("statsKey: separate per Drill and Level; Drills without Levels ignore the Level", () => {

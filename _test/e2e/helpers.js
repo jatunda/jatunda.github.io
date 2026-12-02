@@ -1,3 +1,5 @@
+const { expect } = require("@playwright/test");
+
 // Shared helpers for the page tests. The tests' own Set oracle: it only uses
 // what a user can read (each card's accessible name, e.g. "2 red striped ovals").
 const WORDS = [
@@ -83,11 +85,22 @@ async function chooseDrill(page, name) {
   else await page.getByRole("combobox", { name: "Drill" }).selectOption({ label: name });
 }
 
-// The stats panel as { label: value }, read from its visible text.
+// The stats as { label: value }, read from the Stats popover's visible text.
+// Opens the popover if it is closed, and then closes it again with Esc
+// (focus goes back to the Stats button).
 async function readStats(page) {
-  const panel = page.getByRole("region", { name: "Stats" });
+  const panel = page.getByRole("dialog", { name: "Stats" });
+  const wasOpen = await panel.isVisible();
+  if (!wasOpen) {
+    await page.getByRole("button", { name: "Stats" }).click();
+    await expect(panel).toBeVisible();
+  }
   const terms = await panel.getByRole("term").allInnerTexts();
   const values = await panel.getByRole("definition").allInnerTexts();
+  if (!wasOpen) {
+    await page.keyboard.press("Escape");
+    await expect(panel).toBeHidden();
+  }
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 

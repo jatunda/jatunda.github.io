@@ -121,8 +121,8 @@ test("a played-out game ends with the deck empty; the end screen and New game wo
   const end = await readEnd(page);
   expect(end).toMatchObject({ "Sets found": String(sets), "Wrong picks": "1", "Wrong No Set calls": "1" });
   expect(end.Time).toMatch(/^\d+:\d\d$/);
-  expect((await readStats(page)).Attempted).toBe("1");
   await expect(page.getByRole("button", { name: /^New game/ })).toBeFocused();
+  expect((await readStats(page)).Attempted).toBe("1");
   await axeScan(page);
 
   // The game is over: cards and calls do nothing until New game.

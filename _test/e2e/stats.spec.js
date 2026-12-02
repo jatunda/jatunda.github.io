@@ -1,5 +1,9 @@
 const { test, expect } = require("@playwright/test");
+const AxeBuilder = require("@axe-core/playwright").default;
 const { parse, findTrio, spreadCards, cardNames, readStats } = require("./helpers");
+
+const statsButton = (page) => page.getByRole("button", { name: "Stats" });
+const popover = (page) => page.getByRole("dialog", { name: "Stats" });
 
 async function pick(page, wantSet) {
   await expect(spreadCards(page)).toHaveCount(9);
@@ -15,7 +19,7 @@ test.beforeEach(async ({ page }) => {
 
 test("stats start empty", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=s1");
-  expect(await readStats(page)).toEqual({ Attempted: "0", "First try": "–", Streak: "0", "Avg time": "–" });
+  expect(await readStats(page)).toEqual({ Attempted: "0", "First try": "–", Streak: "0", "Avg time": "–", "Median time": "–" });
 });
 
 test("a first-try solve, then a wrong-then-correct solve", async ({ page }) => {
@@ -24,7 +28,7 @@ test("a first-try solve, then a wrong-then-correct solve", async ({ page }) => {
   await page.clock.fastForward(2000);
   await pick(page, true);
   await expect(page.getByRole("status")).toHaveText("Set!");
-  expect(await readStats(page)).toEqual({ Attempted: "1", "First try": "100%", Streak: "1", "Avg time": "2.0 s" });
+  expect(await readStats(page)).toEqual({ Attempted: "1", "First try": "100%", Streak: "1", "Avg time": "2.0 s", "Median time": "2.0 s" });
 
   await page.keyboard.press("n");
   await page.clock.fastForward(4000);
@@ -33,8 +37,9 @@ test("a first-try solve, then a wrong-then-correct solve", async ({ page }) => {
   await expect(page.getByRole("group", { name: "Spread" }).locator('[aria-pressed="true"]')).toHaveCount(0);
   await pick(page, true);
   await expect(page.getByRole("status")).toHaveText("Set!");
-  // 2 s and 5 s average to 3.5 s; the wrong pick broke the streak.
-  expect(await readStats(page)).toEqual({ Attempted: "2", "First try": "50%", Streak: "0", "Avg time": "3.5 s" });
+  // 2 s and 5 s average to 3.5 s, and their median is the same; the wrong
+  // pick broke the streak.
+  expect(await readStats(page)).toEqual({ Attempted: "2", "First try": "50%", Streak: "0", "Avg time": "3.5 s", "Median time": "3.5 s" });
 });
 
 test("Give up counts as attempted, resets the streak and isn't timed", async ({ page }) => {
@@ -44,7 +49,7 @@ test("Give up counts as attempted, resets the streak and isn't timed", async ({ 
   await page.keyboard.press("n");
   await page.clock.fastForward(10000);
   await page.getByRole("button", { name: "Give up" }).click();
-  expect(await readStats(page)).toEqual({ Attempted: "2", "First try": "50%", Streak: "0", "Avg time": "3.0 s" });
+  expect(await readStats(page)).toEqual({ Attempted: "2", "First try": "50%", Streak: "0", "Avg time": "3.0 s", "Median time": "3.0 s" });
 });
 
 test("stats are kept separately for each Level", async ({ page }) => {
@@ -57,4 +62,85 @@ test("stats are kept separately for each Level", async ({ page }) => {
 
   await page.getByRole("button", { name: "Medium" }).click();
   expect((await readStats(page)).Attempted).toBe("1");
+});
+
+test("Median time differs from Avg time: the middle of three solves", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  for (const seconds of [1, 2, 9]) {
+    await page.clock.fastForward(seconds * 1000);
+    await pick(page, true);
+    await expect(page.getByRole("status")).toHaveText("Set!");
+    await page.keyboard.press("n");
+  }
+  expect(await readStats(page)).toMatchObject({ Attempted: "3", "Avg time": "4.0 s", "Median time": "2.0 s" });
+});
+
+test("the stats are not on the page until the Stats button opens them", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await expect(statsButton(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(popover(page)).toBeHidden();
+  await expect(page.getByText("Attempted")).toBeHidden();
+
+  await statsButton(page).click();
+  await expect(popover(page)).toBeVisible();
+  await expect(statsButton(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(popover(page).getByText("Attempted")).toBeVisible();
+  // Focus moves into the popover.
+  expect(await popover(page).evaluate((el) => el.contains(document.activeElement))).toBe(true);
+});
+
+test("Esc closes the Stats popover and focus returns to the button", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await statsButton(page).click();
+  await expect(popover(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(popover(page)).toBeHidden();
+  await expect(statsButton(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(statsButton(page)).toBeFocused();
+});
+
+test("a click outside closes the Stats popover; the button toggles it", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await statsButton(page).click();
+  await page.locator("h1").click();
+  await expect(popover(page)).toBeHidden();
+  await expect(statsButton(page)).toHaveAttribute("aria-expanded", "false");
+  await expect(statsButton(page)).toBeFocused();
+
+  await statsButton(page).click();
+  await expect(popover(page)).toBeVisible();
+  await statsButton(page).click();
+  await expect(popover(page)).toBeHidden();
+});
+
+test("one popover at a time: opening Stats closes Settings", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await statsButton(page).click();
+  await expect(popover(page)).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeHidden();
+});
+
+test("the numbers update when a Puzzle ends while the popover is open", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await statsButton(page).click();
+  await expect(popover(page)).toBeVisible();
+  expect((await readStats(page)).Attempted).toBe("0");
+  await page.clock.fastForward(2000);
+  // Any real click outside would close the popover, so end the Puzzle with
+  // a click that reaches Give up but does not bubble to the document.
+  await page.getByRole("button", { name: "Give up" }).evaluate((b) => b.dispatchEvent(new MouseEvent("click", { bubbles: false })));
+  await expect(popover(page)).toBeVisible();
+  expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "0%", "Median time": "–" });
+});
+
+test("axe: no serious or critical violations with the Stats popover open", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await statsButton(page).click();
+  await expect(popover(page)).toBeVisible();
+  await page.clock.resume(); // axe waits on timers
+  const results = await new AxeBuilder({ page }).analyze();
+  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
+  expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
 });
