@@ -442,6 +442,57 @@ test("failureReason names exactly the broken attributes, with their values in or
   assert.deepEqual(T.failureReason([0, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2]), []);
 });
 
+test("wrongTrioMessage says in plain English which attribute broke the Set", () => {
+  // 1 red solid diamond, 2 green solid ovals, 3 green solid squiggles
+  let reason = T.failureReason([0, 0, 0, 0], [1, 1, 1, 0], [2, 2, 1, 0]);
+  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two are green but one is red. Try again.");
+  // the odd one in the middle: empty, striped, empty
+  reason = T.failureReason([0, 0, 0, 2], [1, 1, 1, 1], [2, 2, 2, 2]);
+  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two are empty but one is striped. Try again.");
+});
+
+test("wrongTrioMessage counts symbols for number, with \"1 symbol\" for one", () => {
+  // 2, 2, 3 symbols; everything else a Set
+  let reason = T.failureReason([1, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2]);
+  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two have 2 symbols but one has 3. Try again.");
+  // 3, 1, 1 symbols
+  reason = T.failureReason([2, 0, 0, 0], [0, 1, 1, 1], [0, 2, 2, 2]);
+  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two have 1 symbol but one has 3. Try again.");
+  // 1, 2, 2 symbols
+  reason = T.failureReason([0, 0, 0, 0], [1, 1, 1, 1], [1, 2, 2, 2]);
+  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two have 2 symbols but one has 1. Try again.");
+});
+
+test("wrongTrioMessage names shapes in the plural after \"two are\", with a or an after \"one is\"", () => {
+  // diamond, oval, oval
+  let reason = T.failureReason([0, 0, 0, 0], [1, 1, 1, 1], [2, 1, 2, 2]);
+  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two are ovals but one is a diamond. Try again.");
+  // oval, squiggle, squiggle
+  reason = T.failureReason([0, 1, 0, 0], [1, 2, 1, 1], [2, 2, 2, 2]);
+  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two are squiggles but one is an oval. Try again.");
+});
+
+test("wrongTrioMessage joins two broken attributes with \", and\"", () => {
+  // green, green, red and solid, solid, empty; number and shape a Set
+  const reason = T.failureReason([0, 0, 1, 0], [1, 1, 1, 0], [2, 2, 0, 2]);
+  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two are green but one is red, and two are solid but one is empty. Try again.");
+});
+
+test("wrongTrioMessage lists three or more broken attributes with commas and a final \"and\", in attribute order", () => {
+  // 2, 2, 3 symbols; diamond, oval, oval; red, red, green; shading a Set
+  let reason = T.failureReason([1, 0, 0, 0], [1, 1, 0, 1], [2, 1, 1, 2]);
+  assert.equal(
+    T.wrongTrioMessage(reason),
+    "Not a Set: two have 2 symbols but one has 3, two are ovals but one is a diamond, and two are red but one is green. Try again."
+  );
+  // all four broken: 1, 1, 2; diamond, diamond, oval; red, red, green; solid, solid, striped
+  reason = T.failureReason([0, 0, 0, 0], [0, 0, 0, 0], [1, 1, 1, 1]);
+  assert.equal(
+    T.wrongTrioMessage(reason),
+    "Not a Set: two have 1 symbol but one has 2, two are diamonds but one is an oval, two are red but one is green, and two are solid but one is striped. Try again."
+  );
+});
+
 test("failureReason agrees with the brute-force rule across all trios", () => {
   const C = T.ALL_CARDS;
   const names = ["number", "shape", "color", "shading"];
@@ -531,23 +582,51 @@ test("Complete the Card: checkAnswer grades one attribute Value at a time", () =
   }
 });
 
-test("ruleReason explains the rule for one attribute in words", () => {
+test("ruleReason gives one attribute's given Values and the right Value, in words", () => {
   // red + green, both striped
   const a = [0, 1, 0, 1], b = [1, 1, 1, 1];
   assert.deepEqual(T.ruleReason(a, b, 2), {
     attribute: "color",
     values: ["red", "green"],
     answer: "purple",
-    rule: "red + green → purple: when two differ, take the third",
   });
   assert.deepEqual(T.ruleReason(a, b, 3), {
     attribute: "shading",
     values: ["striped", "striped"],
     answer: "striped",
-    rule: "both striped → striped: when two match, keep it",
   });
-  assert.equal(T.ruleReason(a, b, 0).rule, "1 + 2 → 3: when two differ, take the third");
-  assert.equal(T.ruleReason([2, 0, 0, 0], [2, 1, 0, 0], 1).rule, "diamond + oval → squiggle: when two differ, take the third");
+  assert.equal(T.ruleReason(a, b, 0).answer, "3");
+  assert.equal(T.ruleReason([2, 0, 0, 0], [2, 1, 0, 0], 1).answer, "squiggle");
+});
+
+test("wrongValueMessage: when the two Values differ, it says so and points at the other Value", () => {
+  // red and green: the answer is purple
+  const reason = T.ruleReason([0, 1, 0, 1], [1, 1, 1, 1], 2);
+  assert.equal(T.wrongValueMessage(reason), "Not that one: red and green are different, so the third card is the other color.");
+});
+
+test("wrongValueMessage: number, shape and shading differ with \"has the other\"", () => {
+  const a = [0, 0, 0, 0], b = [1, 1, 1, 1];
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 0)), "Not that one: 1 and 2 are different, so the third card has the other number.");
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 1)), "Not that one: diamond and oval are different, so the third card has the other shape.");
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 3)), "Not that one: solid and striped are different, so the third card has the other shading.");
+});
+
+test("wrongValueMessage: when the two Values match, the third card matches too", () => {
+  const a = [0, 1, 0, 1], b = [1, 1, 1, 1];
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 3)), "Not that one: both cards have the same shading, so the third card does too.");
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 1)), "Not that one: both cards have the same shape, so the third card does too.");
+});
+
+test("wrongValueMessage never names the right Value", () => {
+  const C = T.ALL_CARDS;
+  for (let i = 0; i < 81; i += 5)
+    for (let j = 0; j < 81; j += 3)
+      for (let k = 0; k < 4; k++) {
+        const reason = T.ruleReason(C[i], C[j], k);
+        const words = T.wrongValueMessage(reason).replace(/[.,:]/g, "").split(" ");
+        assert.ok(!words.includes(reason.answer), T.wrongValueMessage(reason));
+      }
 });
 
 test("Complete the Card: revealAnswer gives the completing card", () => {

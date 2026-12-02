@@ -38,17 +38,19 @@ test("two given cards and four rows of three Values, each a named button showing
   }
 });
 
-test("a wrong Value explains the rule; keep picking until the row is right, then the card is drawn", async ({ page }) => {
+test("a wrong Value explains the rule in plain English; keep picking until the row is right, then the card is drawn", async ({ page }) => {
   const { a, b, answer } = await open(page, "c2");
   const r = 2; // color
   const wrong = (answer[r] + 1) % 3;
   await valueButton(page, r, wrong).click();
 
   const [x, y, z] = [a[r], b[r], answer[r]].map((v) => WORDS[r][v]);
-  const rule = a[r] === b[r]
-    ? `both ${x} → ${z}: when two match, keep it`
-    : `${x} + ${y} → ${z}: when two differ, take the third`;
-  await expect(page.getByRole("status")).toHaveText(`Wrong color (${rule}). Try again.`);
+  // Plain English, and the right Value is never named.
+  const message = x === y
+    ? "Not that one: both cards have the same color, so the third card does too."
+    : `Not that one: ${x} and ${y} are different, so the third card is the other color.`;
+  await expect(page.getByRole("status")).toHaveText(message);
+  if (x !== y) await expect(page.getByRole("status")).not.toContainText(z);
   await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
 
   // Still in play: the right Value now counts for that row.
@@ -96,7 +98,7 @@ test("axe: no serious or critical violations, including after a wrong Value", as
   };
   await scan();
   await valueButton(page, 3, (answer[3] + 2) % 3).click();
-  await expect(page.getByRole("status")).toContainText("Wrong shading");
+  await expect(page.getByRole("status")).toContainText("Not that one");
   await valueButton(page, 0, answer[0]).click();
   await scan();
 });

@@ -119,6 +119,24 @@
     );
   }
 
+  // The message for a wrong trio, from its failureReason, e.g. "Not a Set:
+  // two are green but one is red. Try again."
+  function wrongTrioMessage(reason) {
+    const parts = reason.map(twoButOne);
+    const last = parts.pop();
+    return `Not a Set: ${parts.length ? `${parts.join(", ")}, and ${last}` : last}. Try again.`;
+  }
+
+  // "two are green but one is red" for one broken attribute.
+  function twoButOne({ attribute, values }) {
+    const [x, y, z] = values;
+    const two = x === y || x === z ? x : y;
+    const one = values.find((v) => v !== two);
+    if (attribute === "number") return `two have ${two} symbol${two === "1" ? "" : "s"} but one has ${one}`;
+    if (attribute === "shape") return `two are ${two}s but one is ${one === "oval" ? "an" : "a"} ${one}`;
+    return `two are ${two} but one is ${one}`;
+  }
+
   // Cards that differ from `card` on exactly one attribute: its 8 near misses.
   function nearMisses(card) {
     return ALL_CARDS.filter((x) => oneOff(x, card));
@@ -279,18 +297,23 @@
       for (const rest of combinations(n, k - 1, i + 1)) yield [i, ...rest];
   }
 
-  // The rule for one attribute of the completing card of a and b, in words:
-  // { attribute, values: [a's, b's], answer, rule }, e.g. rule
-  // "red + green → purple: when two differ, take the third".
+  // The rule for one attribute of the completing card of a and b:
+  // { attribute, values: [a's, b's], answer }, e.g. { attribute: "color",
+  // values: ["red", "green"], answer: "purple" }. See wrongValueMessage.
   function ruleReason(a, b, i) {
     const attribute = ATTRIBUTES[i];
     const name = (v) => String(VALUES[attribute][v]);
-    const values = [name(a[i]), name(b[i])];
-    const answer = name(completingCard(a, b)[i]);
-    const rule = a[i] === b[i]
-      ? `both ${values[0]} → ${answer}: when two match, keep it`
-      : `${values[0]} + ${values[1]} → ${answer}: when two differ, take the third`;
-    return { attribute, values, answer, rule };
+    return { attribute, values: [name(a[i]), name(b[i])], answer: name(completingCard(a, b)[i]) };
+  }
+
+  // The message for a wrong Value, from its ruleReason. It never names the
+  // right Value, e.g. "Not that one: red and green are different, so the
+  // third card is the other color."
+  function wrongValueMessage({ attribute, values }) {
+    const [x, y] = values;
+    if (x === y) return `Not that one: both cards have the same ${attribute}, so the third card does too.`;
+    const verb = attribute === "color" ? "is" : "has";
+    return `Not that one: ${x} and ${y} are different, so the third card ${verb} the other ${attribute}.`;
   }
 
   // How each kind of answer (a Drill's answerBy) is checked and revealed.
@@ -437,7 +460,7 @@
   }
 
   return {
-    ALL_CARDS, SET_SIZE, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, cardName,
+    ALL_CARDS, SET_SIZE, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, wrongTrioMessage, wrongValueMessage, cardName,
     LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings,
     createRng, generatePuzzle, checkAnswer, revealAnswer,
     statsKey, computeStats,

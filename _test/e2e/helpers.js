@@ -19,6 +19,26 @@ function parse(name) {
 
 const isSet = (a, b, c) => [0, 1, 2, 3].every((i) => (a[i] + b[i] + c[i]) % 3 === 0);
 
+// The message for a trio of card values that is not a Set, e.g. "Not a Set:
+// two are green but one is red, and two are solid but one is empty. Try again."
+function wrongTrioText(trio) {
+  const parts = [];
+  for (let i = 0; i < 4; i++) {
+    const vs = trio.map((c) => c[i]);
+    if (new Set(vs).size !== 2) continue;
+    const two = vs.find((v) => vs.filter((w) => w === v).length === 2);
+    const [t, o] = [WORDS[i][two], WORDS[i][vs.find((v) => v !== two)]];
+    parts.push([
+      `two have ${t} ${t === "1" ? "symbol" : "symbols"} but one has ${o}`,
+      `two are ${t}s but one is ${o === "oval" ? "an" : "a"} ${o}`,
+      `two are ${t} but one is ${o}`,
+      `two are ${t} but one is ${o}`,
+    ][i]);
+  }
+  const last = parts.pop();
+  return `Not a Set: ${parts.length ? parts.join(", ") + ", and " + last : last}. Try again.`;
+}
+
 // Indices of the first trio that is (or isn't) a Set.
 function findTrio(values, wantSet) {
   for (let i = 0; i < values.length; i++)
@@ -63,4 +83,4 @@ async function readStats(page) {
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
-module.exports = { WORDS, parse, isSet, findTrio, hasSet, findPairs, cardKey, givenCards, spreadCards, names, cardNames, levelButton, readStats };
+module.exports = { WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, givenCards, spreadCards, names, cardNames, levelButton, readStats };

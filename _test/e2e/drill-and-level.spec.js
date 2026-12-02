@@ -135,3 +135,23 @@ test("axe: no serious or critical violations on each Level", async ({ page }) =>
     expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
   }
 });
+
+test("no page text uses contractions, on any Drill", async ({ page }) => {
+  // Text and labels, hidden ones included (Instructions, other panels).
+  const pageWords = () => page.evaluate(() => {
+    const words = [];
+    for (const el of document.body.querySelectorAll("*")) {
+      if (["SCRIPT", "STYLE"].includes(el.tagName)) continue;
+      for (const n of el.childNodes) if (n.nodeType === Node.TEXT_NODE) words.push(n.textContent);
+      for (const a of ["aria-label", "title", "alt", "placeholder"]) if (el.hasAttribute(a)) words.push(el.getAttribute(a));
+    }
+    return words.join(" ");
+  });
+  const contraction = /\b\w+(n['’]t|['’](re|ll|ve|m|d))\b|\b(it|there|that|what|here|let|who|where|how)['’]s\b/i;
+  await page.goto("/set_trainer.html?seed=d9");
+  const tabs = page.getByRole("tablist", { name: "Drill" }).getByRole("tab");
+  for (let i = 0; i < 6; i++) {
+    await tabs.nth(i).click();
+    expect(await pageWords()).not.toMatch(contraction);
+  }
+});

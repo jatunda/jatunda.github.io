@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { WORDS, parse, isSet, givenCards, spreadCards, names, cardNames, levelButton, readStats } = require("./helpers");
+const { parse, isSet, wrongTrioText, givenCards, spreadCards, names, cardNames, levelButton, readStats } = require("./helpers");
 
 // Opens Pick the Completer and reads the Puzzle as the user sees it.
 async function open(page, seed, level = "Medium", size = 6) {
@@ -37,20 +37,14 @@ test("a wrong tap buzzes and explains which attribute broke the Set", async ({ p
   const { names, given, values, wrong } = await open(page, "p3");
   await spreadCards(page).nth(wrong).click();
 
-  // The explanation names each broken attribute with its three values.
-  const picked = values[wrong];
-  const attrs = ["number", "shape", "color", "shading"];
-  const broken = attrs
-    .map((a, i) => [a, i, [given[0][i], given[1][i], picked[i]]])
-    .filter(([, , vs]) => new Set(vs).size === 2)
-    .map(([a, i, vs]) => `${a}: ${vs.map((v) => WORDS[i][v]).join(", ")}`);
-  expect(broken.length).toBeGreaterThan(0);
-  await expect(page.getByRole("status")).toHaveText(`Not a Set (${broken.join("; ")}). Try again.`);
+  // The explanation says in plain English how each broken attribute splits.
+  const message = wrongTrioText([given[0], given[1], values[wrong]]);
+  await expect(page.getByRole("status")).toHaveText(message);
 
   // Same Puzzle, selection cleared for a retry, explanation still shown.
   await expect(spreadCards(page).nth(wrong)).toHaveAttribute("aria-pressed", "false");
   expect(await cardNames(page)).toEqual(names);
-  await expect(page.getByRole("status")).toContainText(broken[0]);
+  await expect(page.getByRole("status")).toHaveText(message);
   await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
 });
 

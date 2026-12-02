@@ -371,7 +371,7 @@
       state.wrongPicks++;
       btn.classList.add("wrong");
       setTimeout(() => btn.classList.remove("wrong"), WRONG_FLASH_MS);
-      say(`Wrong ${attribute} (${result.reason.rule}). Try again.`);
+      say(T.wrongValueMessage(result.reason));
       buzz();
       shake(valuesEl);
     }
@@ -445,11 +445,6 @@
     if (state.selected.length === T.drillById(settings.drill).pickSize) check();
   }
 
-  // "color: red, green, green; shading: …" for a wrong pick's reason.
-  function explain(reason) {
-    return reason.map((r) => `${r.attribute}: ${r.values.join(", ")}`).join("; ");
-  }
-
   function check() {
     play().pick();
   }
@@ -473,7 +468,7 @@
   function wrongPick(reason) {
     state.flashing = true;
     state.selected.forEach((i) => cardButtons()[i].classList.add("wrong"));
-    statusEl.textContent = reason ? `Not a Set (${explain(reason)}). Try again.` : "Not a Set. Try again.";
+    statusEl.textContent = reason ? T.wrongTrioMessage(reason) : "Not a Set. Try again.";
     buzz();
     shake(spreadEl);
     state.wrongTimer = setTimeout(clearSelection, WRONG_FLASH_MS);
