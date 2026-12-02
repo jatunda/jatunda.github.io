@@ -187,35 +187,46 @@ const boxes = (page) =>
   }));
 const EVIDENCE = process.env.EVIDENCE_DIR;
 
-// The card width when the Game over panel showed, before the page could
-// lay anything out again.
-function recordCardWidthAtGameOver() {
+// Resolves once the page has had the chance to lay out again: a
+// ResizeObserver callback runs before the frame it observed is painted,
+// so two frames on, any re-layout the last change caused has happened.
+const afterLayout = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+// The cards' boxes on the page (scroll included) when the Game over panel
+// first showed, before the page could lay anything out again; and
+// window.cardBoxesOnPage() to read them again.
+function recordCardsAtGameOver() {
+  window.cardBoxesOnPage = () =>
+    [...document.querySelectorAll("#spread .card")].map((c) => {
+      const r = c.getBoundingClientRect();
+      return [r.left + scrollX, r.top + scrollY, r.width, r.height];
+    });
   addEventListener("DOMContentLoaded", () => {
     const panel = document.getElementById("game-over");
     new MutationObserver(() => {
-      if (!panel.hidden) window.cardWidthAtGameOver = document.querySelector("#spread .card").getBoundingClientRect().width;
+      if (!panel.hidden && !window.cardsAtGameOver) window.cardsAtGameOver = window.cardBoxesOnPage();
     }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
   });
 }
 
-for (const viewport of [{ width: 640, height: 360 }, { width: 740, height: 375 }, { width: 812, height: 375 }, { width: 1024, height: 519 }, { width: 700, height: 520 }, { width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1280, height: 720 }, { width: 1280, height: 1000 }]) {
+for (const viewport of [{ width: 640, height: 360 }, { width: 740, height: 375 }, { width: 812, height: 375 }, { width: 1024, height: 519 }, { width: 700, height: 520 }, { width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1280, height: 720 }, { width: 1280, height: 800 }, { width: 768, height: 1024 }, { width: 1280, height: 1000 }]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
     test("the Game over panel keeps the cards as they were, inside the board", async ({ page }) => {
       await page.addInitScript(shortGame, NO_SET_15);
-      await page.addInitScript(recordCardWidthAtGameOver);
+      await page.addInitScript(recordCardsAtGameOver);
       await page.goto("/set_trainer.html?seed=g3");
       await chooseDrillAnyLayout(page);
       await expect(spreadCards(page)).toHaveCount(12);
       await page.getByRole("button", { name: /^No Set/ }).click();
       await expect(endScreen(page)).toBeVisible();
       await expect(spreadCards(page)).toHaveCount(15);
-      await page.waitForTimeout(300); // a re-layout would come with the next frames
-      const at = await page.evaluate(() => window.cardWidthAtGameOver);
+      await afterLayout(page);
+      const at = await page.evaluate(() => window.cardsAtGameOver);
       const after = await boxes(page);
       if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/game-over-${viewport.width}x${viewport.height}.png`, fullPage: true });
-      expect(after.cards[0][0], "the cards keep their size").toBe(at);
+      expect(await page.evaluate(() => window.cardBoxesOnPage()), "the cards keep their size and places").toEqual(at);
       for (const [i, [, h, top]] of after.cards.entries()) {
         expect(top, `card ${i} top`).toBeGreaterThanOrEqual(-1);
         expect(top + h, `card ${i} bottom`).toBeLessThanOrEqual(after.board.height + 1);
@@ -249,4 +260,50 @@ async function chooseDrillAnyLayout(page) {
   const tab = page.getByRole("tab", { name: "Full Game" });
   if (await tab.isVisible()) await tab.click();
   else await page.getByRole("combobox", { name: "Drill" }).selectOption({ label: "Full Game" });
+}
+
+// A real change of the window's size during Game over (a rotation, say)
+// lays the table out again for the new window: the cards stay inside the
+// board, and the page does not scroll sideways.
+for (const [from, to] of [
+  [{ width: 844, height: 390 }, { width: 390, height: 844 }],
+  [{ width: 1280, height: 800 }, { width: 700, height: 600 }],
+]) {
+  test.describe(`${from.width}x${from.height} to ${to.width}x${to.height}`, () => {
+    test.use({ viewport: from });
+
+    // Plays the short game to Game over.
+    async function gameOver(page) {
+      await page.addInitScript(shortGame, NO_SET_15);
+      await page.goto("/set_trainer.html?seed=g3");
+      await chooseDrillAnyLayout(page);
+      await expect(spreadCards(page)).toHaveCount(12);
+      await page.getByRole("button", { name: /^No Set/ }).click();
+      await expect(endScreen(page)).toBeVisible();
+    }
+
+    test("a resize during Game over lays the table out for the new window", async ({ page, browser }) => {
+      await gameOver(page);
+      await page.setViewportSize(to);
+      await afterLayout(page);
+      // The cards are the size they would be had the game been played on
+      // this window.
+      const there = await browser.newPage({ viewport: to });
+      await gameOver(there);
+      const size = (p) => p.evaluate(() => document.querySelector("#spread .card").getBoundingClientRect().toJSON()).then((r) => [r.width, r.height]);
+      expect(await size(page), "card size").toEqual(await size(there));
+      await there.close();
+      const after = await boxes(page);
+      const m = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth }));
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h2-game-over-${from.width}x${from.height}-to-${to.width}x${to.height}.png`, fullPage: true });
+      expect(m.scrollWidth, "no sideways scroll").toBeLessThanOrEqual(m.innerWidth);
+      const lefts = await page.evaluate(() => [...document.querySelectorAll("#spread .card")].map((c) => c.getBoundingClientRect().right - document.getElementById("board").getBoundingClientRect().left));
+      for (const [i, right] of lefts.entries()) expect(right, `card ${i} right edge inside the board`).toBeLessThanOrEqual(after.board.width + 1);
+      for (const [i, [, h, top]] of after.cards.entries()) {
+        expect(top, `card ${i} top`).toBeGreaterThanOrEqual(-1);
+        expect(top + h, `card ${i} bottom`).toBeLessThanOrEqual(after.board.height + 1);
+      }
+      await expect(endScreen(page)).toBeVisible();
+    });
+  });
 }

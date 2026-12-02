@@ -650,9 +650,7 @@
     hintBtn.disabled = false;
     noSetBtn.disabled = false;
     statusEl.textContent = "";
-    gameOverEl.hidden = true;
-    appEl.classList.remove("over");
-    gameplayEl.style.minHeight = "";
+    hideGameOver();
     renderDeck();
     layOut("new");
     renderGiven();
@@ -734,6 +732,7 @@
     setScroll(chosen.scroll, y);
     const area = chosen.scroll ? areas.scroll : areas.fit;
     state.area = area;
+    state.windowSize = windowSize();
     const layout = T.placeCards(chosen, area, change === "grow" ? before : null);
     state.layout = layout;
 
@@ -754,12 +753,27 @@
     }
   }
 
+  // The window's size, to tell a resize or rotation from a change of the
+  // page around the board.
+  const windowSize = () => `${innerWidth}x${innerHeight}`;
+
   // The board's size changes with the window, a rotation, or the page
   // around it: choose the layout afresh. (Selection and status text never
   // change it: the status line has a fixed height.)
-  // While a Full Game is over, the table stays as it is (showGameOver).
+  // While a Full Game is over, the table stays as it is (showGameOver),
+  // unless the window itself changed size: then it is laid out for the
+  // new window, with the Game over panel under it again.
   new ResizeObserver(() => {
-    if (!state.puzzle || (state.game && state.game.over)) return;
+    if (!state.puzzle) return;
+    if (state.game && state.game.over) {
+      if (state.windowSize === windowSize()) return;
+      const y = scrollY;
+      hideGameOver();
+      layOut("new");
+      showGameOver();
+      scrollTo(scrollX, y);
+      return;
+    }
     const area = boardArea();
     if (state.area && area.width === state.area.width && area.height === state.area.height) return;
     layOut("new");
@@ -922,6 +936,12 @@
     gameplayEl.style.minHeight = gameplayEl.getBoundingClientRect().height - below + "px";
     appEl.classList.add("over");
     gameOverEl.hidden = false;
+  }
+
+  function hideGameOver() {
+    gameOverEl.hidden = true;
+    appEl.classList.remove("over");
+    gameplayEl.style.minHeight = "";
   }
 
   // "m:ss"
