@@ -664,3 +664,14 @@ h1 {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+
+/* Confetti: one canvas over the whole window, there only while a burst
+   runs. It takes no taps and no space. */
+.confetti {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 100;
+}

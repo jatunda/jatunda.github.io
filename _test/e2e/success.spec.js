@@ -1,0 +1,180 @@
+const { test, expect } = require("@playwright/test");
+const { parse, findTrio, hasSet, cardKey, givenCards, names, spreadCards, cardNames, chooseDrill } = require("./helpers");
+
+const popover = (page) => page.getByRole("dialog", { name: "Settings" });
+const confetti = (page) => page.locator(".confetti");
+
+// Sets one setting from the Settings popover, e.g. setChoice(page, "Confetti", "On").
+async function setChoice(page, setting, label) {
+  await page.getByRole("button", { name: "Settings" }).click();
+  await popover(page).getByRole("group", { name: setting }).getByRole("radio", { name: label }).check();
+  await page.keyboard.press("Escape");
+  await expect(popover(page)).toBeHidden();
+}
+
+// Records, from page load on, whether a confetti layer was ever added.
+async function watchConfetti(page) {
+  await page.addInitScript(() => {
+    window.__confetti = false;
+    new MutationObserver((records) => {
+      for (const r of records)
+        for (const n of r.addedNodes) if (n.classList && n.classList.contains("confetti")) window.__confetti = true;
+    }).observe(document, { childList: true, subtree: true });
+  });
+}
+
+// Replace Web Audio with a stub that counts contexts made and sounds started.
+async function stubAudio(page) {
+  await page.addInitScript(() => {
+    window.__contexts = 0;
+    window.__sounds = 0;
+    const node = () => ({
+      connect() { return this; },
+      start() { window.__sounds++; },
+      stop() {},
+      frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+      type: "",
+    });
+    window.AudioContext = function () {
+      window.__contexts++;
+      return { currentTime: 0, state: "running", resume() {}, destination: {}, createOscillator: node, createGain: node };
+    };
+  });
+}
+
+// Find a Set: pick three cards that are (or are not) a Set.
+async function pick(page, wantSet) {
+  await expect(spreadCards(page)).toHaveCount(9);
+  for (const i of findTrio((await cardNames(page)).map(parse), wantSet)) await spreadCards(page).nth(i).click();
+}
+
+const sounds = (page) => page.evaluate(() => window.__sounds);
+
+test("Confetti On: a solve adds the confetti layer, which is gone again within 3s", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=c1");
+  await setChoice(page, "Confetti", "On");
+  await pick(page, true);
+  await expect(confetti(page)).toHaveCount(1);
+  await expect(confetti(page)).toHaveAttribute("aria-hidden", "true");
+  // It never takes taps or space on the page.
+  expect(await confetti(page).evaluate((el) => [getComputedStyle(el).pointerEvents, getComputedStyle(el).position])).toEqual([
+    "none",
+    "fixed",
+  ]);
+  await expect(confetti(page)).toHaveCount(0, { timeout: 3000 });
+});
+
+test("Confetti Off: a solve never adds the confetti layer", async ({ page }) => {
+  await watchConfetti(page);
+  await page.goto("/set_trainer.html?seed=c1");
+  await setChoice(page, "Confetti", "Off");
+  await pick(page, true);
+  await expect(page.getByRole("status")).toHaveText("Set!");
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__confetti)).toBe(false);
+});
+
+test("Confetti On: a wrong pick never adds the confetti layer", async ({ page }) => {
+  await watchConfetti(page);
+  await page.goto("/set_trainer.html?seed=c1");
+  await setChoice(page, "Confetti", "On");
+  await pick(page, false);
+  await expect(page.getByRole("status")).toContainText("Not a Set");
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__confetti)).toBe(false);
+});
+
+test("Confetti On: a correct No Set call adds the confetti layer", async ({ page }) => {
+  for (let n = 0; ; n++) {
+    expect(n, "a seed with no Set").toBeLessThan(30);
+    await page.goto(`/set_trainer.html?seed=c2-${n}`);
+    await chooseDrill(page, "Set or No Set");
+    await expect(spreadCards(page)).toHaveCount(12);
+    if (!hasSet((await cardNames(page)).map(parse))) break;
+  }
+  await setChoice(page, "Confetti", "On");
+  await page.getByRole("button", { name: /^No Set/ }).click();
+  await expect(confetti(page)).toHaveCount(1);
+});
+
+test("Sound On: a solve chimes", async ({ page }) => {
+  await stubAudio(page);
+  await page.goto("/set_trainer.html?seed=c1");
+  await pick(page, true);
+  await expect(page.getByRole("status")).toHaveText("Set!");
+  expect(await sounds(page)).toBeGreaterThan(0);
+});
+
+test("Sound Off: a solve creates no AudioContext", async ({ page }) => {
+  await stubAudio(page);
+  await page.goto("/set_trainer.html?seed=c1");
+  await setChoice(page, "Sound", "Off");
+  await pick(page, true);
+  await expect(page.getByRole("status")).toHaveText("Set!");
+  expect(await page.evaluate(() => window.__contexts)).toBe(0);
+});
+
+test("a Revealed Puzzle neither chimes nor throws confetti", async ({ page }) => {
+  await stubAudio(page);
+  await watchConfetti(page);
+  await page.goto("/set_trainer.html?seed=c1");
+  await setChoice(page, "Confetti", "On");
+  await page.getByRole("button", { name: "Give up" }).click();
+  await expect(page.getByRole("status")).toContainText("Here is a Set");
+  await page.waitForTimeout(300);
+  expect(await sounds(page)).toBe(0);
+  expect(await page.evaluate(() => window.__confetti)).toBe(false);
+});
+
+test("Full Game: a found Set chimes and throws confetti", async ({ page }) => {
+  await stubAudio(page);
+  await page.goto("/set_trainer.html?seed=c3");
+  await setChoice(page, "Confetti", "On");
+  await page.getByRole("tab", { name: "Full Game" }).click();
+  await expect(spreadCards(page)).toHaveCount(12);
+  for (const i of findTrio((await cardNames(page)).map(parse), true)) await spreadCards(page).nth(i).click();
+  await expect(page.getByRole("status")).toContainText("1 found");
+  await expect(confetti(page)).toHaveCount(1);
+  expect(await sounds(page)).toBeGreaterThan(0);
+});
+
+test("Complete the Card: a solve chimes and throws confetti", async ({ page }) => {
+  await stubAudio(page);
+  await page.goto("/set_trainer.html?seed=c4");
+  await setChoice(page, "Confetti", "On");
+  await page.getByRole("tab", { name: "Complete the Card" }).click();
+  await expect(givenCards(page)).toHaveCount(2);
+  const [a, b] = (await names(givenCards(page))).map(parse);
+  // Values are on keys 1-9, a-c: three per attribute row.
+  for (let r = 0; r < 4; r++) await page.keyboard.press(cardKey(r * 3 + ((6 - a[r] - b[r]) % 3)));
+  await expect(page.getByRole("status")).toHaveText("Set!");
+  await expect(confetti(page)).toHaveCount(1);
+  expect(await sounds(page)).toBeGreaterThan(0);
+});
+
+test("Full Game: game over chimes and throws a bigger, longer burst that then clears", async ({ page }) => {
+  test.setTimeout(90_000);
+  await stubAudio(page);
+  await page.goto("/set_trainer.html?seed=c5");
+  await setChoice(page, "Confetti", "On");
+  await page.getByRole("tab", { name: "Full Game" }).click();
+  await expect(spreadCards(page)).toHaveCount(12);
+  const endScreen = page.getByRole("region", { name: "Game over" });
+  let soundsBefore = 0;
+  while (await endScreen.isHidden()) {
+    soundsBefore = await sounds(page);
+    const before = await cardNames(page);
+    const values = before.map(parse);
+    if (hasSet(values)) for (const i of findTrio(values, true)) await page.keyboard.press(cardKey(i));
+    else await page.keyboard.press("0");
+    await expect.poll(() => cardNames(page)).not.toEqual(before);
+  }
+  // The last move ended the game: it chimed.
+  expect(await sounds(page)).toBeGreaterThan(soundsBefore);
+  await expect(confetti(page)).toHaveCount(1);
+  // Still falling after a small burst would have ended, gone by 3s.
+  await page.waitForTimeout(1300);
+  await expect(confetti(page)).toHaveCount(1);
+  await expect(confetti(page)).toHaveCount(0, { timeout: 3000 });
+});

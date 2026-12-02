@@ -148,22 +148,30 @@
     statEls.medianTime.textContent = seconds(s.medianSolveMs);
   }
 
-  // A short, low two-tone buzz made with Web Audio (no audio file).
+  // The page's one AudioContext, made on first use (null when there is no
+  // Web Audio). Sounds are made with Web Audio, with no audio files.
   let audio = null;
+  function audioContext() {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    audio = audio || new Ctx();
+    if (audio.state === "suspended") audio.resume();
+    return audio;
+  }
+
+  // A short, low two-tone buzz.
   function buzz() {
     if (settings.muted) return;
     try {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      audio = audio || new Ctx();
-      if (audio.state === "suspended") audio.resume();
-      const t = audio.currentTime;
-      const gain = audio.createGain();
+      const ctx = audioContext();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const gain = ctx.createGain();
       gain.gain.setValueAtTime(0.15, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-      gain.connect(audio.destination);
+      gain.connect(ctx.destination);
       for (const freq of [110, 116]) {
-        const osc = audio.createOscillator();
+        const osc = ctx.createOscillator();
         osc.type = "square";
         osc.frequency.setValueAtTime(freq, t);
         osc.connect(gain);
@@ -173,6 +181,120 @@
     } catch (e) {
       // no sound available; the visual feedback still shows
     }
+  }
+
+  // A short, bright chime: three rising sine notes (C, E, G), each a soft
+  // pluck that rings out.
+  function chime() {
+    if (settings.muted) return;
+    try {
+      const ctx = audioContext();
+      if (!ctx) return;
+      const t0 = ctx.currentTime;
+      [1047, 1319, 1568].forEach((freq, k) => {
+        const t = t0 + k * 0.07;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.12, t + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+        gain.connect(ctx.destination);
+        const osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t);
+        osc.connect(gain);
+        osc.start(t);
+        osc.stop(t + 0.5);
+      });
+    } catch (e) {
+      // no sound available; the visual feedback still shows
+    }
+  }
+
+  // --- Confetti ---
+
+  // Confetti: one fixed canvas over the page (no taps, no layout), added for
+  // a burst and removed when it ends. A small burst comes from the given
+  // elements' boxes; a big one falls across the whole window.
+  const CONFETTI_COLORS = [...COLORS, "#e8a317", "#1f6fd1"];
+  let confettiLayer = null;
+  function throwConfetti(fromEls, big = false) {
+    if (!resolved.confetti) return;
+    const rects = fromEls.filter(Boolean).map((el) => el.getBoundingClientRect());
+    if (!big && !rects.length) return;
+    if (confettiLayer) confettiLayer.remove();
+    const canvas = document.createElement("canvas");
+    canvas.className = "confetti";
+    canvas.setAttribute("aria-hidden", "true");
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = innerWidth * dpr;
+    canvas.height = innerHeight * dpr;
+    document.body.appendChild(canvas);
+    confettiLayer = canvas;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return canvas.remove();
+    ctx.scale(dpr, dpr);
+
+    const lifeMs = big ? 2200 : 1000;
+    const pieces = [];
+    const count = big ? 160 : 14 * rects.length;
+    for (let k = 0; k < count; k++) {
+      // Big: from along the top edge, falling. Small: from a box, upwards and out.
+      const r = rects[k % (rects.length || 1)];
+      const x = big ? Math.random() * innerWidth : r.left + Math.random() * r.width;
+      const y = big ? -10 - Math.random() * innerHeight * 0.3 : r.top + Math.random() * r.height;
+      const angle = big ? Math.PI / 2 + (Math.random() - 0.5) : -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
+      const speed = big ? 100 + Math.random() * 200 : 250 + Math.random() * 350;
+      pieces.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        spin: (Math.random() - 0.5) * 12,
+        turn: Math.random() * Math.PI,
+        w: 5 + Math.random() * 4,
+        h: 3 + Math.random() * 3,
+        color: CONFETTI_COLORS[k % CONFETTI_COLORS.length],
+      });
+    }
+
+    const start = performance.now();
+    let last = start;
+    function frame(now) {
+      if (confettiLayer !== canvas) return; // a newer burst took over
+      const age = now - start;
+      if (age >= lifeMs) {
+        canvas.remove();
+        confettiLayer = null;
+        return;
+      }
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      ctx.clearRect(0, 0, innerWidth, innerHeight);
+      // Fade out over the last third of the burst.
+      ctx.globalAlpha = Math.min(1, (3 * (lifeMs - age)) / lifeMs);
+      for (const p of pieces) {
+        p.vy += 900 * dt; // gravity
+        p.vx *= 1 - 1.5 * dt; // air drag
+        p.vy *= 1 - 1.5 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.turn += p.spin * dt;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.turn);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.cos(p.turn * 2));
+        ctx.restore();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // A solve: the chime and a small burst from the given elements.
+  function celebrate(fromEls) {
+    chime();
+    throwConfetti(fromEls);
   }
 
   // Restart the shake on the answer area only (the Spread or the Value
@@ -391,6 +513,7 @@
         endPuzzle({ gaveUp: false });
         showCompleting(T.revealAnswer(state.puzzle).card);
         say("Set!");
+        celebrate([givenEl.lastElementChild]);
         state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
       } else {
         say(`Right: ${attribute} ${T.VALUES[attribute][v]}.`);
@@ -484,6 +607,7 @@
       endPuzzle({ gaveUp: false });
       buttons.forEach((b) => b.classList.add("correct"));
       statusEl.textContent = "Set!";
+      celebrate(buttons);
       state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
     } else {
       state.wrongPicks++;
@@ -523,6 +647,8 @@
       return wrongPick(null);
     }
     say(`Set! ${game.setsFound} found.`);
+    // From the found cards, before new ones take their places.
+    if (!game.over) celebrate(state.selected.map((i) => cardButtons()[i]));
     playOn(game);
   }
 
@@ -551,6 +677,8 @@
     endEls.wrongCalls.textContent = String(g.wrongNoSetCalls);
     gameOverEl.hidden = false;
     say(`Game over: ${g.setsFound} Sets found.`);
+    chime();
+    throwConfetti([], true);
     newGameBtn.focus();
   }
 
@@ -571,6 +699,7 @@
       clearSelection();
       endPuzzle({ gaveUp: false });
       say("Right: no Set.");
+      celebrate([statusEl]);
       state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
     } else {
       state.wrongPicks++;
@@ -589,6 +718,7 @@
     const { correct, game } = T.callNoSet(state.game);
     if (correct) {
       say("Right: no Set. 3 more cards dealt.");
+      if (!game.over) celebrate([statusEl]);
       playOn(game);
     } else {
       state.game = game;
