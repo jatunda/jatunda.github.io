@@ -179,13 +179,22 @@
     return `Not a Set: ${parts.length ? `${parts.join(", ")}, and ${last}` : last}. Try again.`;
   }
 
+  // A Value in words after "has" (a number: "1 symbol", "2 symbols") or
+  // "is" (a shape: "a diamond", "an oval"; else the Value itself). The
+  // number may be given as a number or a string.
+  function valuePhrase(attribute, value) {
+    if (attribute === "number") return `${value} symbol${String(value) === "1" ? "" : "s"}`;
+    if (attribute === "shape") return `${value === "oval" ? "an" : "a"} ${value}`;
+    return String(value);
+  }
+
   // "two are green but one is red" for one broken attribute.
   function twoButOne({ attribute, values }) {
     const [x, y, z] = values;
     const two = x === y || x === z ? x : y;
     const one = values.find((v) => v !== two);
-    if (attribute === "number") return `two have ${two} symbol${two === "1" ? "" : "s"} but one has ${one}`;
-    if (attribute === "shape") return `two are ${two}s but one is ${one === "oval" ? "an" : "a"} ${one}`;
+    if (attribute === "number") return `two have ${valuePhrase(attribute, two)} but one has ${one}`;
+    if (attribute === "shape") return `two are ${two}s but one is ${valuePhrase(attribute, one)}`;
     return `two are ${two} but one is ${one}`;
   }
 
@@ -425,10 +434,7 @@
   // One attribute of the completing card in words, e.g. "It is purple."
   // or "It has 2 symbols."
   function attributeHint(attribute, v) {
-    const value = VALUES[attribute][v];
-    if (attribute === "number") return `It has ${value} symbol${value === 1 ? "" : "s"}.`;
-    if (attribute === "shape") return `It is ${value === "oval" ? "an" : "a"} ${value}.`;
-    return `It is ${value}.`;
+    return `It ${attribute === "number" ? "has" : "is"} ${valuePhrase(attribute, VALUES[attribute][v])}.`;
   }
 
   // Complete the Card: fill in the next unsolved row, until one is left.
@@ -577,11 +583,6 @@
     return d && d.levels.length ? `${drill}/${level}` : drill;
   }
 
-  // log: one entry per finished Puzzle, oldest first:
-  // { ms (time from appearing to solved or Revealed), wrongPicks, hints,
-  // revealed }. A first-try success has no wrong pick, no Hint and no
-  // Reveal; anything else ends the streak. A Hinted solve is still solved.
-  // Average and median time cover solved Puzzles only (null if none).
   // The middle of the numbers once sorted (the mean of the middle two for
   // an even count); null for none.
   function median(numbers) {
@@ -591,6 +592,11 @@
     return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
   }
 
+  // log: one entry per finished Puzzle, oldest first:
+  // { ms (time from appearing to solved or Revealed), wrongPicks, hints,
+  // revealed }. A first-try success has no wrong pick, no Hint and no
+  // Reveal; anything else ends the streak. A Hinted solve is still solved.
+  // Average and median time cover solved Puzzles only (null if none).
   function computeStats(log) {
     const firstTry = (e) => e.wrongPicks === 0 && !e.hints && !e.revealed;
     let streak = 0;
@@ -705,6 +711,22 @@
     return { ...chooseLayout({ ...options, ...scrollArea }), scroll: true };
   }
 
+  // Where the cards (tray and Spread together) start in the board
+  // (area: { width, height }): the layout with leadX and leadY, the free
+  // room left of and above them. They sit centred, but when a Full Game
+  // grows at the same card size (grownFrom: the layout before the new
+  // line), they stay where they were, or, where the new line does not fit
+  // there, move back only until it does (never re-centred).
+  function placeCards(layout, area, grownFrom = null) {
+    const keep = grownFrom !== null && layout.cardWidth === grownFrom.cardWidth;
+    const lead = (free, last) => (keep ? Math.min(last, free) : Math.floor(free / 2));
+    return {
+      ...layout,
+      leadX: lead(area.width - layout.usedWidth, keep && grownFrom.leadX),
+      leadY: lead(area.height - layout.usedHeight, keep && grownFrom.leadY),
+    };
+  }
+
   // --- Card keys ---
   //
   // The keyboard rows card keys come from, top to bottom.
@@ -737,7 +759,7 @@
     createRng, generatePuzzle, checkAnswer, revealAnswer, nextHint,
     statsKey, computeStats,
     newGame, findSet, callNoSet, containsSet,
-    LAYOUT, chooseLayout, chooseLayoutOrScroll, keysForLayout,
+    LAYOUT, chooseLayout, chooseLayoutOrScroll, placeCards, keysForLayout,
     hardDecoyCount, pairUpFallback, // exported for their unit tests
   };
 });

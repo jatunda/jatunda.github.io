@@ -1170,6 +1170,27 @@ test("chooseLayoutOrScroll: cards 44px on their short side are big enough; 43px 
   assert.deepEqual([at(151).scroll, at(151).cardHeight], [true, 93]);
 });
 
+test("placeCards: the cards sit centred in the board, rounded down", () => {
+  const l = T.placeCards({ cardWidth: 100, usedWidth: 320, usedHeight: 450 }, { width: 401, height: 500 });
+  assert.deepEqual([l.leadX, l.leadY], [40, 25]);
+  assert.equal(l.cardWidth, 100); // the rest of the layout is kept
+});
+
+test("placeCards: a Full Game growing at the same card size keeps the cards in place, moving back only as far as the new line needs", () => {
+  const before = { cardWidth: 100, usedWidth: 320, usedHeight: 450, leadX: 40, leadY: 25 };
+  const area = { width: 401, height: 600 };
+  // A new row that fits below: the grid stays where it was.
+  const kept = T.placeCards({ cardWidth: 100, usedWidth: 320, usedHeight: 560 }, area, before);
+  assert.deepEqual([kept.leadX, kept.leadY], [40, 25]);
+  // A new row that does not fit there: the grid moves up until it does
+  // (its bottom edge on the board's), not back to the centre.
+  const moved = T.placeCards({ cardWidth: 100, usedWidth: 320, usedHeight: 590 }, area, before);
+  assert.deepEqual([moved.leadX, moved.leadY], [40, 10]);
+  // Cards that shrank for the new line: a new layout, centred.
+  const shrunk = T.placeCards({ cardWidth: 90, usedWidth: 290, usedHeight: 560 }, area, before);
+  assert.deepEqual([shrunk.leadX, shrunk.leadY], [55, 20]);
+});
+
 // --- Card keys ---
 
 // The layout for n Spread cards in 3 columns or 3 rows.

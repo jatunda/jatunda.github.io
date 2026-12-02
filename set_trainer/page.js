@@ -719,17 +719,11 @@
     if (change === "grow") fixed.maxCardWidth = before.cardWidth;
     const count = state.puzzle.spread.length;
     const given = state.puzzle.given.length ? T.SET_SIZE : 0;
-    const layout = T.chooseLayoutOrScroll({ ...areas.fit, scrollArea: areas.scroll, count, given, ...fixed });
-    appEl.classList.toggle("scroll", layout.scroll);
-    const area = layout.scroll ? areas.scroll : areas.fit;
+    const chosen = T.chooseLayoutOrScroll({ ...areas.fit, scrollArea: areas.scroll, count, given, ...fixed });
+    appEl.classList.toggle("scroll", chosen.scroll);
+    const area = chosen.scroll ? areas.scroll : areas.fit;
     state.area = area;
-    // The cards sit centred in the board. On growth at the same card size
-    // they stay where they are, or, when the new line does not fit there,
-    // move back only until it does (never re-centred).
-    const keep = change === "grow" && layout.cardWidth === before.cardWidth;
-    const lead = (free, last) => (keep ? Math.min(last, free) : Math.floor(free / 2));
-    layout.leadX = lead(area.width - layout.usedWidth, before && before.leadX);
-    layout.leadY = lead(area.height - layout.usedHeight, before && before.leadY);
+    const layout = T.placeCards(chosen, area, change === "grow" ? before : null);
     state.layout = layout;
 
     boardEl.dataset.lines = layout.lines;
@@ -1025,7 +1019,7 @@
     const names = picks.map((i) => T.cardName(state.puzzle.spread[i])).join(", ");
     const intro = (TEXT[settings.drill] || {}).revealed || "Here is a Set";
     const { afterSet, afterNoSet } = play();
-    statusEl.textContent = picks.length ? `${intro}: ${names}. ${afterSet}` : `There is no Set here. ${afterNoSet()}`;
+    statusEl.textContent = picks.length ? `${intro}: ${names}. ${afterSet}` : `There is no Set here. ${afterNoSet}`;
   }
 
   // Reveal answer, "values" Drills: fill in every row's right Value and draw the card.
@@ -1057,8 +1051,9 @@
 
   // How a Drill is played (by its game flag): one Puzzle after another, or
   // one whole game (Full Game). start returns the first Puzzle; afterSet and
-  // afterNoSet() end Reveal answer's message. (A Full Game table with no Set
-  // never reaches Reveal answer: its Hint says so instead.)
+  // afterNoSet end Reveal answer's message. (A Full Game table with no Set
+  // never reaches Reveal answer, its Hint says so instead, so a game has no
+  // afterNoSet.)
   const PLAY = {
     puzzles: {
       start: () => T.generatePuzzle(settings.drill, settings.level, rng),
@@ -1066,7 +1061,7 @@
       noSet: callNoSetInPuzzle,
       reveal: revealPuzzle,
       afterSet: "Press Next to go on.",
-      afterNoSet: () => "Press Next to go on.",
+      afterNoSet: "Press Next to go on.",
     },
     game: {
       start: startGame,
