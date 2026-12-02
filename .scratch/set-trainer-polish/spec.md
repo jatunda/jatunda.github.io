@@ -28,10 +28,10 @@ The Set Trainer works, but it is clumsy to use day to day:
 - **Key labels** are a setting (On / Off / Device default). Keys work whether or not labels are shown. With labels hidden, the Instructions do not mention keys.
 
 ### Full Game growth
-- When cards are dealt (a correct No Set call), they are added as one new row or column at the end of the grid's long side, so existing cards and their keys stay put. The grid's direction is chosen at deal time and is recomputed only on resize.
+- When cards are dealt (a correct No Set call), they are added as one new row or column at the end of the grid's long side, so existing cards and their keys stay put. Existing cards move as little as possible: the grid's direction and card orientation are chosen at deal time and recomputed only on resize, and cards shrink only as much as the new line needs.
 
 ### Hint and Reveal answer
-- The Give up button becomes **Hint**. Each Hint reveals more of the answer. When the next step would give the full answer, the button becomes **Reveal answer**. The button is neutral, not red, in both states.
+- The Give up button becomes **Hint**. (Set or No Set, and Pick the Completer on Easy, have no Hints: the button is Reveal answer from the start.) Each Hint reveals more of the answer. When the next step would give the full answer, the button becomes **Reveal answer**. The button is neutral, not red, in both states.
 - A solve after a Hint counts as solved, but not first-try, and it ends the streak.
 
 ### Feedback
@@ -95,6 +95,6 @@ The Set Trainer works, but it is clumsy to use day to day:
 - A layout free of the 3-rows-or-3-columns rule.
 - A red Give up button (original task 15). It is dropped, since the button is now Hint or Reveal answer.
 
-## Open item (not confirmed with Eric)
+## Resolved item
 
-- **Full Game, a Set found when the table is not refilled** (more than 12 cards on the table, or the deck empty). Today the rest of the table closes up, which moves cards. Proposed: move the cards from the last row or column into the gaps, so the grid shrinks by one line and every other card stays put. Confirm before building (ticket 13, status `needs-info`; ticket 08 keeps the close-up meanwhile).
+- **Full Game, a Set found when the table is not refilled** (more than 12 cards on the table, or the deck empty). As in a real game of Set, the cards from the last row or column move into the gaps, so the grid shrinks by one line and every other card stays put. Confirmed by Eric (ticket 13).
