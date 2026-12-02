@@ -17,8 +17,8 @@ async function open(page, seed, level = "Medium", size = 6) {
   return { names: spreadNames, given, values, right, wrong };
 }
 
-test("two given cards and a Spread of 3 / 6 / 10 with one completing card", async ({ page }) => {
-  for (const [level, size] of [["Easy", 3], ["Medium", 6], ["Hard", 10]]) {
+test("two given cards and a Spread of 3 / 6 / 9 with one completing card", async ({ page }) => {
+  for (const [level, size] of [["Easy", 3], ["Medium", 6], ["Hard", 9]]) {
     const { given, values } = await open(page, "p1-" + level, level, size);
     expect(values.filter((v) => isSet(given[0], given[1], v))).toHaveLength(1);
   }
@@ -80,15 +80,16 @@ test("a key press on the completing card solves it and counts in this Drill's st
   expect((await readStats(page)).Attempted).toBe("0");
 });
 
-test("Hard: the tenth card is on key a", async ({ page }) => {
-  await open(page, "p6", "Hard", 10);
-  await page.keyboard.press("a");
-  // One-card picks are checked at once: the card either solves or flashes.
-  await expect(page.getByRole("status")).not.toHaveText("");
+test("Hard: the ninth card is on key 9", async ({ page }) => {
+  const { right } = await open(page, "p6", "Hard", 9);
+  await page.keyboard.press("9");
+  // One-card picks are checked at once: the ninth card either solves or is
+  // explained as not a Set.
+  await expect(page.getByRole("status")).toContainText(right === 8 ? "Set!" : "Not a Set");
 });
 
 test("axe: no serious or critical violations, including after a wrong pick", async ({ page }) => {
-  const { wrong } = await open(page, "p7", "Hard", 10);
+  const { wrong } = await open(page, "p7", "Hard", 9);
   const scan = async () => {
     const results = await new AxeBuilder({ page }).analyze();
     const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));

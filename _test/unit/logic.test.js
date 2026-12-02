@@ -208,15 +208,38 @@ test("revealAnswer: a Spread with no Set reveals no picks", () => {
   assert.deepEqual(T.revealAnswer(p), { picks: [] });
 });
 
+// --- Hard decoys ---
+
+// A stub rng that always returns v.
+const fixedRng = (v) => () => v;
+
+test("hardDecoyCount: 0 below 1/2, 1 from 1/2 to below 5/6, 2 from 5/6", () => {
+  assert.equal(T.hardDecoyCount(fixedRng(0)), 0);
+  assert.equal(T.hardDecoyCount(fixedRng(0.4999)), 0);
+  assert.equal(T.hardDecoyCount(fixedRng(0.5)), 1);
+  assert.equal(T.hardDecoyCount(fixedRng(0.8333)), 1);
+  assert.equal(T.hardDecoyCount(fixedRng(5 / 6)), 2);
+  assert.equal(T.hardDecoyCount(fixedRng(0.9999)), 2);
+});
+
+// Over n Hard Puzzles the share of 0 / 1 / 2 decoys is within 0.04 of
+// 1/2, 1/3, 1/6 (over 4 standard deviations at n = 3000).
+function assertDecoyShares(counts, n) {
+  const want = [1 / 2, 1 / 3, 1 / 6];
+  want.forEach((w, k) => {
+    const share = (counts[k] || 0) / n;
+    assert.ok(Math.abs(share - w) <= 0.04, `share of ${k} decoys is ${share} (counts ${counts})`);
+  });
+}
+
 // --- Pick the Completer ---
 
 // Attributes on which two cards differ.
 const diffCount = (x, y) => x.filter((v, i) => v !== y[i]).length;
 
 test("Pick the Completer: Spread size, one completing card, no duplicates, near misses only on Hard", () => {
-  const sizes = { easy: 3, medium: 6, hard: 10 };
+  const sizes = { easy: 3, medium: 6, hard: 9 };
   for (const [level, size] of Object.entries(sizes)) {
-    const counts = [0, 0, 0];
     for (let seed = 0; seed < 500; seed++) {
       const p = T.generatePuzzle("pick-the-completer", level, T.createRng("ptc" + seed));
       const [a, b] = p.given;
@@ -229,12 +252,20 @@ test("Pick the Completer: Spread size, one completing card, no duplicates, near 
       const nearMisses = p.spread.filter((x) => diffCount(x, c) === 1).length;
       if (level === "hard") assert.ok(nearMisses <= 2, `${nearMisses} near misses (seed ${seed})`);
       else assert.equal(nearMisses, 0, `near miss on ${level} (seed ${seed})`);
-      if (level === "hard") counts[nearMisses]++;
       assert.equal(p.hasSet, true);
     }
-    // Hard plants 0, 1 or 2 near misses at random: each count turns up often.
-    if (level === "hard") for (const n of counts) assert.ok(n > 100, `near-miss counts ${counts}`);
   }
+});
+
+test("Pick the Completer, Hard: 0 / 1 / 2 near misses about 1/2, 1/3, 1/6 of the time", () => {
+  const n = 3000;
+  const counts = [0, 0, 0];
+  for (let seed = 0; seed < n; seed++) {
+    const p = T.generatePuzzle("pick-the-completer", "hard", T.createRng("ptcd" + seed));
+    const c = T.completingCard(p.given[0], p.given[1]);
+    counts[p.spread.filter((x) => diffCount(x, c) === 1).length]++;
+  }
+  assertDecoyShares(counts, n);
 });
 
 test("Pick the Completer: checkAnswer accepts only the completing card", () => {
@@ -287,7 +318,6 @@ function pairUpNearMisses(p) {
 test("Pair Up: Spread size, at least one valid pair, no duplicates, near misses only on Hard", () => {
   const sizes = { easy: 5, medium: 8, hard: 12 };
   for (const [level, size] of Object.entries(sizes)) {
-    const counts = [0, 0, 0];
     for (let seed = 0; seed < 500; seed++) {
       const p = T.generatePuzzle("pair-up", level, T.createRng("pu" + seed));
       assert.equal(p.given.length, 1);
@@ -298,12 +328,21 @@ test("Pair Up: Spread size, at least one valid pair, no duplicates, near misses 
       const misses = pairUpNearMisses(p);
       if (level === "hard") assert.ok(misses <= 2, `${misses} near misses (seed ${seed})`);
       else assert.equal(misses, 0, `near miss on ${level} (seed ${seed})`);
-      if (level === "hard") counts[misses]++;
       assert.equal(p.hasSet, true);
     }
-    // Hard plants 0, 1 or 2 near misses at random: each count turns up often.
-    if (level === "hard") for (const n of counts) assert.ok(n > 100, `near-miss counts ${counts}`);
   }
+});
+
+// Counted on the generated Spread, so a fallback Spread (which ignores the
+// near-miss rule) counts as whatever it holds.
+test("Pair Up, Hard: 0 / 1 / 2 near misses about 1/2, 1/3, 1/6 of the time", () => {
+  const n = 3000;
+  const counts = [];
+  for (let seed = 0; seed < n; seed++) {
+    const misses = pairUpNearMisses(T.generatePuzzle("pair-up", "hard", T.createRng("pud" + seed)));
+    counts[misses] = (counts[misses] || 0) + 1;
+  }
+  assertDecoyShares(counts, n);
 });
 
 // Most random 5-card Spreads have no valid pair, so this also checks the

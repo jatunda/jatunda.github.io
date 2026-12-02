@@ -68,7 +68,7 @@
   // - ready (derived): the Drill can be played.
   const DRILLS = [
     { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, answerBy: "values", pickSize: null, explains: true, noSetCall: false, generate: completeTheCard, game: false },
-    { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 10 }, answerBy: "cards", pickSize: 1, explains: true, noSetCall: false, generate: pickTheCompleter, game: false },
+    { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 9 }, answerBy: "cards", pickSize: 1, explains: true, noSetCall: false, generate: pickTheCompleter, game: false },
     { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, answerBy: "cards", pickSize: 2, explains: true, noSetCall: false, generate: pairUp, game: false },
     { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: false, generate: findASet, game: false },
     { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 9, medium: 12, hard: 15 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: setOrNoSet, game: false },
@@ -179,11 +179,19 @@
     return { given: [pool[0], pool[1]], spread: [], hasSet: true };
   }
 
+  // How many near misses a Hard Puzzle plants as decoys (Pick the Completer
+  // and Pair Up): 0 half the time, 1 a third of the time, 2 a sixth.
+  function hardDecoyCount(rng) {
+    const r = rng();
+    if (r < 1 / 2) return 0;
+    if (r < 5 / 6) return 1;
+    return 2;
+  }
+
   // Pick the Completer: two given cards; the Spread holds their completing
   // card plus fillers. Only one card can complete a pair, so no filler does.
-  // Hard plants 0-2 near misses (at random) as decoys; otherwise fillers are
-  // never near misses, so Hard is the only Level with them.
-  const MAX_HARD_NEAR_MISSES = 2;
+  // Hard plants 0-2 near misses (hardDecoyCount) as decoys; otherwise fillers
+  // are never near misses, so Hard is the only Level with them.
   function pickTheCompleter(level, size, rng) {
     const pool = shuffle(ALL_CARDS, rng);
     const given = [pool[0], pool[1]];
@@ -191,7 +199,7 @@
     const misses = nearMisses(completing);
     const spread = [completing];
     if (level === "hard") {
-      const planted = Math.floor(rng() * (MAX_HARD_NEAR_MISSES + 1));
+      const planted = hardDecoyCount(rng);
       for (const m of shuffle(misses, rng)) {
         if (spread.length > planted) break;
         if (!isIn(m, given)) spread.push(m);
@@ -215,7 +223,7 @@
   }
 
   // Pair Up: one given card; the Spread holds a planted valid pair plus
-  // fillers. Hard plants 0-2 near misses (at random) as decoys. Fillers are
+  // fillers. Hard plants 0-2 near misses (hardDecoyCount) as decoys. Fillers are
   // random cards that don't add a near miss; they may form extra valid pairs.
   // If fillers run out, the build starts again; after PAIR_UP_MAX_BUILDS
   // tries it falls back to pairUpFallback (which ignores the near-miss rule).
@@ -225,7 +233,7 @@
       const pool = shuffle(ALL_CARDS, rng);
       const given = pool[0];
       const spread = [pool[1], completingCard(given, pool[1])];
-      const wanted = level === "hard" ? Math.floor(rng() * (MAX_HARD_NEAR_MISSES + 1)) : 0;
+      const wanted = level === "hard" ? hardDecoyCount(rng) : 0;
       // Adds x if it is new and brings the near-miss count to `want`.
       const tryAdd = (x, want) => {
         if (isIn(x, spread) || sameCard(x, given)) return;
@@ -434,6 +442,6 @@
     createRng, generatePuzzle, checkAnswer, revealAnswer,
     statsKey, computeStats,
     newGame, findSet, callNoSet, containsSet,
-    pairUpFallback, // exported for its unit test
+    hardDecoyCount, pairUpFallback, // exported for their unit tests
   };
 });
