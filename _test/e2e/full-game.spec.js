@@ -156,3 +156,97 @@ test("a played-out game ends with the deck empty; the end screen and New game wo
   await expect(page.locator("#instructions")).toBeHidden();
   await expect(page.getByRole("button", { name: "How to play" })).toHaveAttribute("aria-expanded", "false");
 });
+
+// A short game: the deck is stacked so the first 12 cards and the 3 after
+// them hold no Set, and nothing else is left. One No Set call deals the 3,
+// and with the deck empty and no Set on the table, the game is over.
+const NO_SET_15 = "2000 2112 1200 2210 1122 2012 1121 0222 2001 1100 2202 1210 2110 2200 1022".split(" ");
+function shortGame(cards) {
+  let logic;
+  Object.defineProperty(window, "SetTrainer", {
+    configurable: true,
+    get: () => logic,
+    set(T) {
+      T.newGame = () => {
+        const deck = cards.map((k) => T.ALL_CARDS.find((c) => c.join("") === k));
+        return { table: deck.slice(0, 12), deck: deck.slice(12), setsFound: 0, wrongPicks: 0, wrongNoSetCalls: 0, over: false };
+      };
+      logic = T;
+    },
+  });
+}
+
+// Each Spread card's box, and the board's.
+const boxes = (page) =>
+  page.evaluate(() => ({
+    board: document.getElementById("board").getBoundingClientRect().toJSON(),
+    cards: [...document.querySelectorAll("#spread .card")].map((c) => {
+      const r = c.getBoundingClientRect();
+      return [r.width, r.height, r.top - document.getElementById("board").getBoundingClientRect().top];
+    }),
+  }));
+const EVIDENCE = process.env.EVIDENCE_DIR;
+
+// The card width when the Game over panel showed, before the page could
+// lay anything out again.
+function recordCardWidthAtGameOver() {
+  addEventListener("DOMContentLoaded", () => {
+    const panel = document.getElementById("game-over");
+    new MutationObserver(() => {
+      if (!panel.hidden) window.cardWidthAtGameOver = document.querySelector("#spread .card").getBoundingClientRect().width;
+    }).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+  });
+}
+
+for (const viewport of [{ width: 640, height: 360 }, { width: 740, height: 375 }, { width: 812, height: 375 }, { width: 1024, height: 519 }, { width: 700, height: 520 }, { width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1280, height: 720 }, { width: 1280, height: 1000 }]) {
+  test.describe(`${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("the Game over panel keeps the cards as they were, inside the board", async ({ page }) => {
+      await page.addInitScript(shortGame, NO_SET_15);
+      await page.addInitScript(recordCardWidthAtGameOver);
+      await page.goto("/set_trainer.html?seed=g3");
+      await chooseDrillAnyLayout(page);
+      await expect(spreadCards(page)).toHaveCount(12);
+      await page.getByRole("button", { name: /^No Set/ }).click();
+      await expect(endScreen(page)).toBeVisible();
+      await expect(spreadCards(page)).toHaveCount(15);
+      await page.waitForTimeout(300); // a re-layout would come with the next frames
+      const at = await page.evaluate(() => window.cardWidthAtGameOver);
+      const after = await boxes(page);
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/game-over-${viewport.width}x${viewport.height}.png`, fullPage: true });
+      expect(after.cards[0][0], "the cards keep their size").toBe(at);
+      for (const [i, [, h, top]] of after.cards.entries()) {
+        expect(top, `card ${i} top`).toBeGreaterThanOrEqual(-1);
+        expect(top + h, `card ${i} bottom`).toBeLessThanOrEqual(after.board.height + 1);
+      }
+      // Focus scrolls New game into view (to the whole pixel).
+      await expect(page.getByRole("button", { name: /^New game/ })).toBeInViewport({ ratio: 0.95 });
+      // The page ends below the panel, with the play area's margin.
+      const end = await page.evaluate(() => document.documentElement.scrollHeight - (document.getElementById("game-over").getBoundingClientRect().bottom + scrollY));
+      expect(end, "room below the panel").toBeGreaterThanOrEqual(8);
+
+      // New game: the table is laid out afresh as at the start.
+      const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
+      const startedScrolling = await page.evaluate(() => document.querySelector(".app").classList.contains("scroll"));
+      await page.getByRole("button", { name: /^New game/ }).click();
+      await expect(endScreen(page)).toBeHidden();
+      await expect(spreadCards(page)).toHaveCount(12);
+      await expect.poll(scrolls).toBe(startedScrolling);
+      // and a shorter window still fits the cards and buttons (scrolled to
+      // the board, where the page scrolls).
+      await page.setViewportSize({ width: viewport.width, height: Math.round(viewport.height * 0.8) });
+      await expect(async () => {
+        await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));
+        for (const el of [...(await spreadCards(page).all()), page.getByRole("button", { name: /^No Set/ })]) await expect(el).toBeInViewport({ ratio: 0.95 });
+      }).toPass({ timeout: 3000 });
+    });
+  });
+}
+
+// The Full Game tab on a wide window, the Drill select on a narrow one.
+async function chooseDrillAnyLayout(page) {
+  const tab = page.getByRole("tab", { name: "Full Game" });
+  if (await tab.isVisible()) await tab.click();
+  else await page.getByRole("combobox", { name: "Drill" }).selectOption({ label: "Full Game" });
+}

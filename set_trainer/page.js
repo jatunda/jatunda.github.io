@@ -60,6 +60,7 @@
   const selectEl = document.getElementById("drill-select");
   const instructionsEl = document.getElementById("instructions");
   const instructionsBtn = document.getElementById("instructions-toggle");
+  const gameplayEl = document.querySelector(".gameplay");
   const boardEl = document.getElementById("board");
   const givenEl = document.getElementById("given");
   const spreadEl = document.getElementById("spread");
@@ -650,6 +651,8 @@
     noSetBtn.disabled = false;
     statusEl.textContent = "";
     gameOverEl.hidden = true;
+    appEl.classList.remove("over");
+    gameplayEl.style.minHeight = "";
     renderDeck();
     layOut("new");
     renderGiven();
@@ -749,8 +752,9 @@
   // The board's size changes with the window, a rotation, or the page
   // around it: choose the layout afresh. (Selection and status text never
   // change it: the status line has a fixed height.)
+  // While a Full Game is over, the table stays as it is (showGameOver).
   new ResizeObserver(() => {
-    if (!state.puzzle) return;
+    if (!state.puzzle || (state.game && state.game.over)) return;
     const area = boardArea();
     if (state.area && area.width === state.area.width && area.height === state.area.height) return;
     layOut("new");
@@ -896,11 +900,23 @@
     endEls.sets.textContent = String(g.setsFound);
     endEls.wrongPicks.textContent = String(g.wrongPicks);
     endEls.wrongCalls.textContent = String(g.wrongNoSetCalls);
-    gameOverEl.hidden = false;
+    showGameOver();
     say(`Game over: ${g.setsFound} Sets found.`);
     chime();
     throwConfetti([], true);
     newGameBtn.focus();
+  }
+
+  // The Game over panel goes under the gameplay. The table stays as it is
+  // (no new layout while the game is over, see the ResizeObserver): the
+  // panel takes the board's room below the cards, and where that is not
+  // enough, the page grows and scrolls.
+  function showGameOver() {
+    const { leadY, usedHeight } = state.layout;
+    const below = state.area.height - leadY - usedHeight;
+    gameplayEl.style.minHeight = gameplayEl.getBoundingClientRect().height - below + "px";
+    appEl.classList.add("over");
+    gameOverEl.hidden = false;
   }
 
   // "m:ss"
