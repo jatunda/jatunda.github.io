@@ -212,3 +212,29 @@ test.describe("the smallest window with a sidebar (700x520)", () => {
     expect(await scrollers(page)).toEqual([]);
   });
 });
+
+test.describe("a narrow window (650x800)", () => {
+  test.use({ viewport: { width: 650, height: 800 } });
+
+  test("after picking a Drill in the select by tap or click, card keys work at once", async ({ page }) => {
+    await page.goto("/set_trainer.html?seed=l7");
+    const select = page.getByRole("combobox", { name: "Drill" });
+    await select.click();
+    await select.selectOption({ label: "Pair Up" });
+    await expect(spreadCards(page)).toHaveCount(8);
+    await expect(select).not.toBeFocused();
+    await page.keyboard.press("1");
+    await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("the arrow keys step through the Drill select, which keeps focus", async ({ page }) => {
+    await page.goto("/set_trainer.html?seed=l7");
+    const select = page.getByRole("combobox", { name: "Drill" });
+    await select.focus();
+    await page.keyboard.press("ArrowUp");
+    await expect(select).toHaveValue("pair-up");
+    await expect(select).toBeFocused();
+    await page.keyboard.press("ArrowUp");
+    await expect(select).toHaveValue("pick-the-completer");
+  });
+});

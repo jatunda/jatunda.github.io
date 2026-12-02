@@ -1188,7 +1188,12 @@
       tab.focus();
       applySettings({ drill: tab.dataset.drill });
     });
-    selectEl.addEventListener("change", () => applySettings({ drill: selectEl.value }));
+    // A Drill picked by tap or click leaves the select, so card keys work
+    // at once; the arrow keys step through the Drills and keep it focused.
+    selectEl.addEventListener("change", () => {
+      applySettings({ drill: selectEl.value });
+      if (!lastInputByKeyboard) selectEl.blur();
+    });
   }
 
   // Draws the settings: Drill tabs and select, Instructions, Level buttons and mute.
