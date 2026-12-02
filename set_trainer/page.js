@@ -1058,7 +1058,9 @@
   // Stats icon is hidden), the popover sits by and returns focus to that
   // anchor instead.
   let openPopover = null;
+  const popoverButtons = [];
   function makePopover(button, panel) {
+    popoverButtons.push(button);
     const pop = {
       button,
       panel,
@@ -1082,7 +1084,16 @@
         if (refocus) pop.anchor.focus();
       },
     };
-    button.addEventListener("click", () => (openPopover === pop ? pop.close() : pop.open()));
+    // (While it is open, a click on the button is a click outside, below.)
+    button.addEventListener("click", () => pop.open());
+    // Focus leaving the popover (Tab, Shift+Tab) closes it, and stays
+    // where it went; on its anchor (its button) the popover stays open, for
+    // the button to close.
+    panel.addEventListener("focusout", (e) => {
+      const to = e.relatedTarget;
+      if (openPopover !== pop || !to || panel.contains(to) || to === pop.anchor) return;
+      pop.close({ refocus: false });
+    });
     return pop;
   }
 
@@ -1100,14 +1111,30 @@
     panel.style.top = Math.max(gap, Math.min(top, innerHeight - h - gap)) + "px";
   }
 
-  // A click outside the open popover (and its button) closes it. Runs on
-  // click, after the click has moved focus, so focus only goes back to the
-  // button when nothing else took it.
-  document.addEventListener("click", (e) => {
-    if (!openPopover || openPopover.panel.contains(e.target) || openPopover.button.contains(e.target)) return;
-    const active = document.activeElement;
-    openPopover.close({ refocus: !active || active === document.body || openPopover.panel.contains(active) });
-  });
+  // A click outside the open popover closes it, and does nothing else: the
+  // card, button, link or select under it does not act, and takes no
+  // focus, so focus goes back to the anchor. (A click on the anchor itself
+  // closes it the same way.) Both listeners run in the capture phase,
+  // before the clicked control. Another popover's button is the exception:
+  // it takes focus on mousedown, which closes this popover (focusout
+  // above), and then opens its own.
+  document.addEventListener(
+    "mousedown",
+    (e) => {
+      if (openPopover && !openPopover.panel.contains(e.target) && !popoverButtons.some((b) => b.contains(e.target))) e.preventDefault();
+    },
+    true
+  );
+  document.addEventListener(
+    "click",
+    (e) => {
+      if (!openPopover || openPopover.panel.contains(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openPopover.close();
+    },
+    true
+  );
   window.addEventListener("resize", () => openPopover && placePopover(openPopover));
 
   // --- Drill tabs and select, Level buttons, mute, Stats, Settings ---
@@ -1192,12 +1219,7 @@
   const statsPopover = makePopover(statsBtn, statsEl);
   // On a phone the Stats icon is hidden; the Settings popover's Stats
   // button opens Stats in its place, by the Settings icon.
-  // (The click goes no further: Stats is open by now, and the click is
-  // outside it.)
-  settingsStatsBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    statsPopover.open(settingsBtn);
-  });
+  settingsStatsBtn.addEventListener("click", () => statsPopover.open(settingsBtn));
   // Each radio's name is its setting; Sound is the muted boolean.
   settingsEl.addEventListener("change", (e) => {
     const { name, value } = e.target;

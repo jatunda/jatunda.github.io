@@ -81,6 +81,7 @@ test("each setting persists after a reload", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=s2");
   await openSettings(page);
   await choice(page, "Sound", "Off").check();
+  await expect(choice(page, "Sound", "Off")).toBeFocused(); // a click in the popover moves focus as usual
   await choice(page, "Confetti", "On").check();
   await choice(page, "Shake", "Off").check();
   await choice(page, "Key labels", "Off").check();

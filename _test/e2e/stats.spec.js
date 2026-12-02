@@ -126,6 +126,52 @@ test("a click outside closes the Stats popover; the button toggles it", async ({
   await expect(popover(page)).toBeHidden();
 });
 
+test("Tabbing out of the Settings popover closes it; focus stays where it went and game keys work again", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await expect(spreadCards(page)).toHaveCount(9);
+  const settingsButton = page.getByRole("button", { name: "Settings" });
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settingsButton.click();
+  await expect(settings).toBeVisible();
+  // Focus is on the first setting; Shift+Tab leaves the popover.
+  await page.keyboard.press("Shift+Tab");
+  await expect(settings).toBeHidden();
+  await expect(settingsButton).toHaveAttribute("aria-expanded", "false");
+  await expect(settingsButton).not.toBeFocused();
+  expect(await page.evaluate(() => document.activeElement !== document.body && !document.getElementById("settings").contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("1");
+  await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a click outside that closes a popover does nothing else", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await expect(spreadCards(page)).toHaveCount(9);
+  await statsButton(page).click();
+  await expect(popover(page)).toBeVisible();
+  // A card: the click only closes Stats; the card is not picked.
+  await spreadCards(page).nth(0).click();
+  await expect(popover(page)).toBeHidden();
+  await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "false");
+  // With nothing open, the same click picks it.
+  await spreadCards(page).nth(0).click();
+  await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "true");
+
+  // A Level button while Settings is open: the Level does not change.
+  const hard = page.getByRole("group", { name: "Level" }).getByRole("button", { name: "Hard" });
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
+  await hard.click();
+  await expect(page.getByRole("dialog", { name: "Settings" })).toBeHidden();
+  await expect(hard).toHaveAttribute("aria-pressed", "false");
+
+  // A link: the page stays.
+  await statsButton(page).click();
+  await page.getByRole("link", { name: "Main Page" }).click();
+  await expect(popover(page)).toBeHidden();
+  await page.waitForTimeout(300);
+  expect(page.url()).toMatch(/set_trainer\.html/);
+});
+
 test("one popover at a time: opening Stats closes Settings", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=s1");
   await page.getByRole("button", { name: "Settings" }).click();
@@ -141,9 +187,17 @@ test("the numbers update when a Puzzle ends while the popover is open", async ({
   await expect(popover(page)).toBeVisible();
   expect((await readStats(page)).Attempted).toBe("0");
   await page.clock.fastForward(2000);
-  // Any real click outside would close the popover, so end the Puzzle with
-  // clicks that reach Hint, then Reveal answer, but do not bubble to the document.
-  for (let n = 0; n < 3; n++) await page.locator("#hint").evaluate((b) => b.dispatchEvent(new MouseEvent("click", { bubbles: false })));
+  // A real click outside only closes the popover (and keys do nothing while
+  // it is open), so end the Puzzle with clicks that reach Hint, then Reveal
+  // answer, but not the document: each is sent while the button is
+  // briefly out of the page.
+  for (let n = 0; n < 3; n++)
+    await page.locator("#hint").evaluate((b) => {
+      const [parent, next] = [b.parentNode, b.nextSibling];
+      b.remove();
+      b.dispatchEvent(new MouseEvent("click"));
+      parent.insertBefore(b, next);
+    });
   await expect(popover(page)).toBeVisible();
   expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "0%", "Median time": "–" });
 });
