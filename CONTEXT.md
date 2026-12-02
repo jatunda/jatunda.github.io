@@ -50,6 +50,17 @@ _Avoid_: board, table, x cards
 **No Set call**:
 Your claim that the current Spread contains no Set.
 
+**Hint**:
+One step that reveals part of the current Puzzle's answer. Each Hint reveals more than the last, stopping one step short of the full answer. A Puzzle solved after a Hint still counts as solved, but not as solved on the first try.
+
+**Reveal**:
+Showing the full answer to the current Puzzle, which fails it. Offered once no further Hint is left.
+_Avoid_: give up
+
+**Instructions**:
+The short text that explains how to play the current Drill. It can be collapsed.
+_Avoid_: hint, description
+
 ### Drills
 
 **Complete the Card**:
