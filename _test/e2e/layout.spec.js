@@ -16,6 +16,11 @@ test.describe("desktop: a left sidebar", () => {
   test("tabs, Level and mute sit in a sidebar left of a full-height play area", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=l1");
     await expect(page.getByRole("heading", { level: 1, name: "Set Trainer" })).toBeVisible();
+    // Shown in full, above the tabs, and not clipped away.
+    const h1 = page.getByRole("heading", { level: 1 });
+    expect((await box(h1)).width).toBeGreaterThan(100);
+    expect((await box(h1)).bottom).toBeLessThanOrEqual((await box(page.getByRole("tablist", { name: "Drill" }))).top);
+    expect(await h1.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + 10, r.top + r.height / 2)); })).toBe(true);
     await expect(page.getByRole("heading", { name: "Find a Set" })).toHaveCount(0); // no Drill title
     await expect(page.getByRole("combobox", { name: "Drill" })).toBeHidden();
 
@@ -106,6 +111,16 @@ test.describe("phone: one compact row", () => {
     await page.keyboard.press("Escape");
     await expect(stats).toBeHidden();
     await expect(settingsButton).toBeFocused();
+  });
+
+  test("the page keeps its h1 for screen readers, but shows no heading", async ({ page }) => {
+    await page.goto("/set_trainer.html?seed=l2");
+    const h1 = page.getByRole("heading", { level: 1, name: "Set Trainer" });
+    await expect(h1).toHaveCount(1);
+    const b = await box(h1);
+    expect(b.width * b.height).toBeLessThanOrEqual(1);
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations.map((v) => v.id)).not.toContain("page-has-heading-one");
   });
 
   test("Level buttons show E, M, H but keep their full names", async ({ page }) => {

@@ -55,10 +55,9 @@ body {
 .site-nav a {
   color: var(--select);
 }
-h1 {
-  display: none;
-}
-
+/* On a phone the h1 is visually hidden: the bar has no room for it, but
+   screen readers still find the page's heading. The sidebar shows it. */
+h1,
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -355,7 +354,9 @@ h1 {
     flex-basis: auto;
   }
   h1 {
-    display: block;
+    position: static; /* back in the flow, so the clip and the rest no longer apply */
+    width: auto;
+    height: auto;
     margin: 0;
     font-size: 1.3rem;
   }
