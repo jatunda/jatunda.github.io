@@ -64,6 +64,7 @@
   const valuesEl = document.getElementById("values");
   const statusEl = document.getElementById("status");
   const nextBtn = document.getElementById("next");
+  const nextLabel = nextBtn.querySelector(".label");
   const hintBtn = document.getElementById("hint");
   const noSetBtn = document.getElementById("no-set");
   const deckEl = document.getElementById("deck");
@@ -170,7 +171,7 @@
   // The words that name keys: the buttons and the Instructions.
   function renderKeyWords() {
     noSetBtn.textContent = keyed("No Set", "Space");
-    nextBtn.textContent = keyed("Next", "Enter");
+    nextLabel.textContent = keyed("Next", "Enter");
     newGameBtn.textContent = keyed("New game", "Enter");
     const { instructions } = TEXT[settings.drill] || {};
     instructionsEl.textContent = instructions ? instructions(resolved.keyLabels) : "";
@@ -598,7 +599,7 @@
         showCompleting(T.revealAnswer(state.puzzle).card);
         say("Set!");
         celebrate([givenEl.lastElementChild]);
-        state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
+        autoAdvance();
       } else {
         say(`Right: ${attribute} ${T.VALUES[attribute][v]}.`);
         renderHintButton();
@@ -613,8 +614,25 @@
     }
   }
 
-  function newPuzzle() {
+  // Auto-advance: the Next button fills over AUTO_ADVANCE_MS, then the next
+  // Puzzle appears. The fill (hidden from assistive tech, so the button keeps
+  // its name) and the timer go together: cancelAutoAdvance stops both.
+  function autoAdvance() {
+    const fill = document.createElement("span");
+    fill.className = "advance-fill";
+    fill.setAttribute("aria-hidden", "true");
+    fill.style.animationDuration = `${AUTO_ADVANCE_MS}ms`;
+    nextBtn.prepend(fill);
+    state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
+  }
+
+  function cancelAutoAdvance() {
     clearTimeout(state.advanceTimer);
+    for (const fill of nextBtn.querySelectorAll(".advance-fill")) fill.remove();
+  }
+
+  function newPuzzle() {
+    cancelAutoAdvance();
     clearSelection();
     state.game = null;
     state.puzzle = play().start();
@@ -788,7 +806,7 @@
       buttons.forEach((b) => b.classList.add("correct"));
       statusEl.textContent = "Set!";
       celebrate(buttons);
-      state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
+      autoAdvance();
     } else {
       state.wrongPicks++;
       wrongPick(result.reason);
@@ -884,7 +902,7 @@
       endPuzzle({ revealed: false });
       say("Right: no Set.");
       celebrate([statusEl]);
-      state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
+      autoAdvance();
     } else {
       state.wrongPicks++;
       wrongNoSetCall();

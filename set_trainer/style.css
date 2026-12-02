@@ -703,6 +703,31 @@ h1 {
   border-color: var(--card-border);
   cursor: default;
 }
+/* Auto-advance: after a solve a darker band fills the Next button left to
+   right, then the next Puzzle appears. page.js sets the duration. It runs
+   under reduced motion too: a slow linear fill that says when the page will
+   move on, not a jump or a shake. The label sits above it. */
+#next {
+  position: relative;
+  overflow: hidden;
+}
+#next .label {
+  position: relative;
+}
+.advance-fill {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  transform-origin: left;
+  transform: scaleX(0);
+  animation: advance-fill linear forwards;
+  pointer-events: none;
+}
+@keyframes advance-fill {
+  to {
+    transform: scaleX(1);
+  }
+}
 
 /* Holds the shared pattern defs without taking space (display:none would break patterns). */
 .defs {
