@@ -97,4 +97,4 @@ The Set Trainer works, but it is clumsy to use day to day:
 
 ## Open item (not confirmed with Eric)
 
-- **Full Game, a Set found when the table is not refilled** (more than 12 cards on the table, or the deck empty). Today the rest of the table closes up, which moves cards. Proposed: move the cards from the last row or column into the gaps, so the grid shrinks by one line and every other card stays put. Confirm before building (ticket 08).
+- **Full Game, a Set found when the table is not refilled** (more than 12 cards on the table, or the deck empty). Today the rest of the table closes up, which moves cards. Proposed: move the cards from the last row or column into the gaps, so the grid shrinks by one line and every other card stays put. Confirm before building (ticket 13, status `needs-info`; ticket 08 keeps the close-up meanwhile).

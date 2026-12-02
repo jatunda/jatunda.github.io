@@ -4,15 +4,19 @@ Status: ready-for-agent
 Blocked by: 03, 07
 
 **What to build:**
-- **Candidates:** for every card Drill, lay the Spread out in exactly 3 rows or 3 columns, with portrait (100×140) or landscape (140×100) cards. Landscape cards place the symbols side by side, like a real Set card.
-- **Choice:** compute all four candidates for the play area's width and height and the card count, and pick the one with the biggest cards that all fit without scrolling. Then cap the card's long side at about 200px. Recompute on resize and on a new Puzzle.
-- **Given tray** (from ticket 07): a row above the Spread in a 3-column layout, a column to its left in a 3-row layout. Its cards are about 75% of Spread card size, and its size counts toward the fit.
+- **Candidates:** for every Drill with a Spread, lay the Spread out in exactly 3 rows or 3 columns, with portrait (100×140) or landscape (140×100) cards. Landscape cards place the symbols side by side, like a real Set card.
+- **Choice:** compute all four candidates for the play area's width and height and the card count, and pick the one with the biggest cards that all fit without scrolling. Ties go to 3 columns, then portrait. Then cap the card's long side at about 200px.
+- **Available size:** the play area left after the Instructions, the status line and the action buttons. Give the status line a fixed reserved height (two lines), so a long wrong-answer message (ticket 02) does not push cards off screen and does not trigger a re-layout.
+- **When to recompute:** on a new Puzzle and whenever the play area's size changes (a `ResizeObserver` on it, so a window resize, a rotation and collapsing the Instructions in ticket 10 are all covered). Not on selection, wrong picks or status text.
+- **Given tray** (from ticket 07): always 3 items (given cards plus "?" slots). A row above the Spread in a 3-column layout, a column to its left in a 3-row layout. Its cards are about 75% of Spread card size, and its size counts toward the fit.
+- **Complete the Card** has no Spread: its tray and Value grid keep today's layout, apart from the tray look from ticket 07. `chooseLayout` is not used there.
 - **Fill order:** cards fill the short side first. In a 3-column grid that is row by row; in a 3-row grid it is column by column. Each group of 3 cards is one line.
-- **Full Game growth:** the grid's direction is chosen when a game is dealt. Dealt cards (a correct No Set call) add one line at the end of the long side; existing cards keep their positions. Reflow only on resize.
-- Replace today's `--rows` and `max-width` CSS sizing.
+- **Full Game growth:** the grid's direction (3 rows or 3 columns) is chosen when a game is dealt and when the play area's size changes, never on growth. `callNoSet` already appends the 3 new cards to the end of `table`, and with the fill order above that is one new line at the end of the long side, so existing cards keep their positions without a logic change. On growth, keep the direction and re-choose orientation and size for the new count.
+- **Full Game shrinking** keeps today's `findSet` behaviour (the rest of the table closes up). Ticket 13 covers changing that.
+- Replace today's `--rows` and `max-width` CSS sizing (`setRows` in `page.js`, `.spread` and `.given` in `style.css`).
 
-**Open (confirm with Eric before building):** when a found Set is not refilled (more than 12 cards on the table, or the deck empty), the logic currently closes up the table, which moves cards. Proposed: move the cards of the last line into the gaps, so the grid loses one line and other cards stay put. This changes `findSet` in `logic.js` (table order) and its tests.
-
-- [ ] Pure `chooseLayout({ width, height, count, given })` in `logic.js` → `{ lines: "rows" | "columns", cols, rows, orientation, cardWidth }`, with Node tests, including the cap and the tray.
-- [ ] Landscape card drawing.
+- [ ] Pure `chooseLayout({ width, height, count, given, lines })` in `logic.js` → `{ lines: "rows" | "columns", cols, rows, orientation: "portrait" | "landscape", cardWidth, cardHeight }`. `given` is 0 or 3 (tray items). `lines`, when passed, fixes the direction (Full Game growth). Node tests: a tall narrow area picks 3 columns, a wide short area picks 3 rows, the 200px cap, the tray counted in both directions, a fixed `lines`, and that the result always fits inside `width × height`.
+- [ ] Landscape card drawing (a 140×100 viewBox, symbols in a row).
+- [ ] e2e: for each Drill and Level, and Full Game at 21 cards (seeded, after No Set calls), there is no page scroll at 375×740 and at 1280×720 (`scrollHeight <= innerHeight` and `scrollWidth <= innerWidth`).
+- [ ] e2e: in Full Game, after a correct No Set call, the first 12 cards' screen positions are unchanged.
 - [ ] Check by eye: each Drill and Level at about 375×740, 768×1024, 1280×800 and 1920×1080. Full Game at 12, 15, 18 and 21 cards, in both grid directions.
