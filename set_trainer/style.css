@@ -29,8 +29,10 @@ body {
 
 /* The page: the controls (.sidebar) and the play area (.play), together
    exactly the window's height, so the page never scrolls. On a phone the
-   controls are one compact row at the top; from 700px wide they are a left
-   sidebar and the play area gets the full window height. */
+   controls are one compact row at the top; from 700px wide and 520px tall
+   they are a left sidebar and the play area gets the full window height.
+   (A phone on its side is wide but too short for the sidebar's controls,
+   so it keeps the top row.) */
 .app {
   display: flex;
   flex-direction: column;
@@ -83,7 +85,7 @@ h1 {
   border-radius: 8px;
 }
 
-/* Sidebar Drill picker: vertical tabs, shown from 700px wide. */
+/* Sidebar Drill picker: vertical tabs, shown with the sidebar. */
 .drill-tabs {
   display: none;
 }
@@ -333,7 +335,7 @@ h1 {
   flex-direction: column;
 }
 
-@media (min-width: 700px) {
+@media (min-width: 700px) and (min-height: 520px) {
   .app {
     display: grid;
     grid-template-columns: 210px minmax(0, 1fr);

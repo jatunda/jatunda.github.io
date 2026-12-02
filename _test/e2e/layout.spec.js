@@ -147,3 +147,53 @@ test.describe("phone: one compact row", () => {
     }
   });
 });
+
+// Whether any element on the page scrolls, or is cut off by an ancestor
+// that would have to scroll to show it.
+const scrollers = (page) =>
+  page.evaluate(() =>
+    Array.from(document.querySelectorAll("body, body *"))
+      .filter((el) => el.offsetParent !== null || el === document.body)
+      .filter((el) => {
+        const s = getComputedStyle(el);
+        return /(auto|scroll)/.test(s.overflowY + s.overflowX) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1);
+      })
+      .map((el) => el.id || el.className)
+  );
+
+for (const viewport of [{ width: 740, height: 375 }, { width: 812, height: 375 }]) {
+  test.describe(`phone landscape ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("the compact top bar, with every control in view and nothing scrolling", async ({ page }) => {
+      await page.goto("/set_trainer.html?seed=l2");
+      await expect(page.getByRole("tablist", { name: "Drill" })).toBeHidden();
+      const controls = [
+        page.getByRole("combobox", { name: "Drill" }),
+        page.getByRole("group", { name: "Level" }),
+        page.getByRole("button", { name: "Settings" }),
+        page.getByRole("button", { name: "Hint" }),
+        page.getByRole("button", { name: /^Next/ }),
+      ];
+      for (const c of controls) {
+        await expect(c).toBeInViewport({ ratio: 1 });
+      }
+      for (const b of await spreadCards(page).all()) await expect(b).toBeInViewport({ ratio: 1 });
+      const m = await page.evaluate(() => [document.documentElement.scrollHeight, document.documentElement.scrollWidth]);
+      expect(m[0]).toBeLessThanOrEqual(viewport.height);
+      expect(m[1]).toBeLessThanOrEqual(viewport.width);
+      expect(await scrollers(page)).toEqual([]);
+    });
+  });
+}
+
+test.describe("the smallest window with a sidebar (700x520)", () => {
+  test.use({ viewport: { width: 700, height: 520 } });
+
+  test("the sidebar fits without scrolling, its icons in view", async ({ page }) => {
+    await page.goto("/set_trainer.html?seed=l2");
+    await expect(page.getByRole("tablist", { name: "Drill" })).toBeVisible();
+    for (const name of ["Stats", "Mute", "Settings"]) await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    expect(await scrollers(page)).toEqual([]);
+  });
+});
