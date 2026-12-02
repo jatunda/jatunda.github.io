@@ -512,3 +512,36 @@ test.describe("a short window keeps its scroll position", () => {
     if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h1-740x340-full-game-18.png` });
   });
 });
+
+// Full Game decides at the deal whether the page scrolls, planning for 18
+// cards, so the page does not start scrolling halfway through a game with
+// cards already too small to play (QA: 400x480 scrolled only at 18 cards,
+// with 53 x 37 cards). 360x560 has room for 18 cards of 44px under the
+// header, so it does not scroll; 21 cards there are smaller (the plan is
+// for 18).
+for (const [viewport, scrolling, min21] of [
+  [{ width: 400, height: 480 }, true, MIN_CARD_SIDE],
+  [{ width: 360, height: 560 }, false, 37],
+]) {
+  test.describe(`${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test(`Full Game decides on scrolling at the deal (${scrolling ? "it scrolls" : "it does not"}) and keeps it as the table grows to 21 cards`, async ({ page }) => {
+      await page.addInitScript(stackTheDeck, CAP_18);
+      await page.goto("/set_trainer.html?seed=c4");
+      await chooseDrill(page, "Full Game");
+      await expect(spreadCards(page)).toHaveCount(12);
+      const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
+      const atDeal = await scrolls();
+      expect(atDeal, "the page scrolls from the deal").toBe(scrolling);
+      await expectPlayableAfterScroll(page, "12 cards");
+      for (const count of [15, 18, 21]) {
+        await page.getByRole("button", { name: /^No Set/ }).click();
+        await expect(spreadCards(page)).toHaveCount(count);
+        expect(await scrolls(), `${count} cards: the page scrolls as at the deal`).toBe(atDeal);
+        await expectPlayableAfterScroll(page, `${count} cards`, count === 21 ? min21 : MIN_CARD_SIDE);
+      }
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h4-${viewport.width}x${viewport.height}-full-game-21-scrolled.png` });
+    });
+  });
+}

@@ -307,3 +307,44 @@ for (const [from, to] of [
     });
   });
 }
+
+// Full Game decides at the deal whether the page scrolls (planning for 18
+// cards, as for its direction and orientation), and keeps that for the
+// whole game: a short window that scrolls at the deal still scrolls when
+// the table shrinks. The deck is stacked: 12 cards, nothing left, with two
+// Sets (places 0, 1, 10 and 2, 3, 11), so taking one leaves 9 cards and
+// the game goes on.
+const TWO_SETS_12 = "2000 2112 1200 2210 1122 2012 1121 0222 2001 1100 2221 0220".split(" ");
+test.describe("320x480", () => {
+  test.use({ viewport: { width: 320, height: 480 } });
+
+  test("a Full Game that scrolls at the deal keeps scrolling when the table shrinks; the cards keep their places", async ({ page }) => {
+    await page.addInitScript(shortGame, TWO_SETS_12);
+    await page.addInitScript(recordCardsAtGameOver);
+    await page.goto("/set_trainer.html?seed=g3");
+    await chooseDrillAnyLayout(page);
+    await expect(spreadCards(page)).toHaveCount(12);
+    const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
+    expect(await scrolls(), "the page scrolls at the deal").toBe(true);
+    await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));
+    const y = await page.evaluate(() => scrollY);
+    const names = await cardNames(page);
+    const before = await page.evaluate(() => window.cardBoxesOnPage());
+    if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h3-320x480-12-before.png` });
+    for (const i of [0, 1, 10]) await spreadCards(page).nth(i).click();
+    await expect(spreadCards(page)).toHaveCount(9);
+    await afterLayout(page);
+    if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h3-320x480-9-after.png` });
+    expect(await scrolls(), "the page still scrolls").toBe(true);
+    expect(await page.evaluate(() => scrollY), "the scroll position").toBe(y);
+    const after = await page.evaluate(() => window.cardBoxesOnPage());
+    const now = await cardNames(page);
+    // Cards 9 and 11 (the rest of the last line) move into the gaps at 0
+    // and 1; every other card keeps its box.
+    expect([now[0], now[1]]).toEqual([names[9], names[11]]);
+    for (const i of [2, 3, 4, 5, 6, 7, 8]) {
+      expect(now[i]).toBe(names[i]);
+      expect(after[i], `card ${i}`).toEqual(before[i]);
+    }
+  });
+});

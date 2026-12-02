@@ -1170,6 +1170,37 @@ test("chooseLayoutOrScroll: cards 44px on their short side are big enough; 43px 
   assert.deepEqual([at(151).scroll, at(151).cardHeight], [true, 93]);
 });
 
+test("chooseLayoutOrScroll: a Full Game decides on scrolling for planCount cards, so the page does not start scrolling as the table grows", () => {
+  // 12 cards in 260 x 240 are 52 x 73, big enough; at 18 cards they
+  // would be 35 x 49 (6 columns of 100k plus 5 gaps <= 260). Planned for
+  // 18, the page scrolls from the deal. In the scrolled 260 x 400 board,
+  // 18 cards are best in 3 columns of landscape cards (3 * 140k + 20 <=
+  // 260, k = 0.571; 6 * 100k + 50 <= 400 allows more), and 12 cards there
+  // get the same width limit: 80 x 57.
+  const l = T.chooseLayoutOrScroll({ width: 260, height: 240, scrollArea: { width: 260, height: 400 }, count: 12, given: 0, planCount: 18 });
+  assert.equal(l.scroll, true);
+  assert.deepEqual([l.lines, l.orientation, l.cardWidth, l.cardHeight], ["columns", "landscape", 80, 57]);
+});
+
+test("chooseLayoutOrScroll: passing scroll keeps the page as it is within a Full Game", () => {
+  // A scrolling game down to 9 cards: in the 300 x 240 board under the
+  // header they would be big enough (3 rows of 140k plus 2 gaps <= 240,
+  // k = 0.785), but the page keeps scrolling, and the cards get the
+  // scrolled 300 x 400 board in the game's direction and orientation:
+  // 3 rows of 140k plus 2 gaps <= 400, k = 0.905 (3 * 100k + 20 <= 300
+  // allows 0.933): 90 x 126.
+  const l = T.chooseLayoutOrScroll({ width: 300, height: 240, scrollArea: { width: 300, height: 400 }, count: 9, given: 0, lines: "columns", orientation: "portrait", scroll: true });
+  assert.equal(l.scroll, true);
+  assert.deepEqual([l.cardWidth, l.cardHeight], [90, 126]);
+  // A game that did not scroll at its deal keeps the board under the
+  // header at 21 cards, though they are under 44px there: the 260 x 240
+  // board, 3 columns of landscape cards, 7 rows of 100k plus 6 gaps <=
+  // 240, k = 0.257 (36 x 25).
+  const grown = T.chooseLayoutOrScroll({ width: 260, height: 240, scrollArea: { width: 260, height: 400 }, count: 21, given: 0, lines: "columns", orientation: "landscape", scroll: false });
+  assert.equal(grown.scroll, false);
+  assert.deepEqual([grown.cardWidth, grown.cardHeight], [36, 25]);
+});
+
 test("placeCards: the cards sit centred in the board, rounded down", () => {
   const l = T.placeCards({ cardWidth: 100, usedWidth: 320, usedHeight: 450 }, { width: 401, height: 500 });
   assert.deepEqual([l.leadX, l.leadY], [40, 25]);

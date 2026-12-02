@@ -700,13 +700,16 @@
 
   // Chooses and applies the Spread's layout. change says why:
   // - "new": a new Puzzle or game, or the board's size changed: the best
-  //   layout for the board. A Full Game plans for growth: its direction
-  //   and orientation are the best for GAME_PLAN_COUNT cards, its card
-  //   size the best for the cards on the table.
-  // - "grow" (Full Game, a new line dealt): keep the direction, orientation
-  //   and card size, shrinking the cards only as much as the new line needs.
-  // - "shrink" (Full Game, cards taken without refill): keep the direction
-  //   and orientation; the cards grow back to the biggest that fits.
+  //   layout for the board. A Full Game plans for growth: its direction,
+  //   orientation and whether the page scrolls are the best for
+  //   GAME_PLAN_COUNT cards, its card size the best for the cards on the
+  //   table.
+  // - "grow" (Full Game, a new line dealt): keep the direction, orientation,
+  //   scrolling and card size, shrinking the cards only as much as the new
+  //   line needs.
+  // - "shrink" (Full Game, cards taken without refill): keep the direction,
+  //   orientation and scrolling; the cards grow back to the biggest that
+  //   fits, and where that is their size already, they stay where they were.
   // Complete the Card has no Spread and keeps its own layout.
   // On a window too short for cards of a usable size, the page scrolls
   // (T.chooseLayoutOrScroll).
@@ -723,7 +726,7 @@
     const areas = boardAreas();
     const fixed =
       before && change !== "new"
-        ? { lines: before.lines, orientation: before.orientation }
+        ? { lines: before.lines, orientation: before.orientation, scroll: before.scroll }
         : { planCount: T.drillById(settings.drill).game ? GAME_PLAN_COUNT : undefined };
     if (change === "grow") fixed.maxCardWidth = before.cardWidth;
     const count = state.puzzle.spread.length;
@@ -733,7 +736,7 @@
     const area = chosen.scroll ? areas.scroll : areas.fit;
     state.area = area;
     state.windowSize = windowSize();
-    const layout = T.placeCards(chosen, area, change === "grow" ? before : null);
+    const layout = T.placeCards(chosen, area, change === "new" ? null : before);
     state.layout = layout;
 
     boardEl.dataset.lines = layout.lines;

@@ -703,20 +703,27 @@
   // the header, Instructions and deck count), or, where that makes the
   // cards smaller than minCardSide on their short side, for scrollArea
   // ({ width, height }): the board when the page scrolls those off and only
-  // the status line and buttons share the window with the cards. Takes
-  // chooseLayout's options and returns its layout with scroll: true or false.
-  function chooseLayoutOrScroll({ scrollArea, ...options }) {
+  // the status line and buttons share the window with the cards. With
+  // planCount (a Full Game), the cards' size at planCount cards decides,
+  // so the page does not start scrolling as the table grows. Passing
+  // scroll (true or false) keeps the page as it is (a Full Game's growth).
+  // Takes chooseLayout's options and returns its layout with scroll: true
+  // or false.
+  function chooseLayoutOrScroll({ scrollArea, scroll, ...options }) {
     const fit = chooseLayout(options);
-    if (Math.min(fit.cardWidth, fit.cardHeight) >= LAYOUT.minCardSide) return { ...fit, scroll: false };
-    return { ...chooseLayout({ ...options, ...scrollArea }), scroll: true };
+    if (scroll === undefined) {
+      const planned = options.planCount ? chooseLayout({ ...options, count: options.planCount }) : fit;
+      scroll = Math.min(planned.cardWidth, planned.cardHeight) < LAYOUT.minCardSide;
+    }
+    return scroll ? { ...chooseLayout({ ...options, ...scrollArea }), scroll: true } : { ...fit, scroll: false };
   }
 
   // Where the cards (tray and Spread together) start in the board
   // (area: { width, height }): the layout with leadX and leadY, the free
   // room left of and above them. They sit centred, but when a Full Game
-  // grows at the same card size (grownFrom: the layout before the new
-  // line), they stay where they were, or, where the new line does not fit
-  // there, move back only until it does (never re-centred).
+  // grows or shrinks at the same card size (grownFrom: the layout before
+  // the change), they stay where they were, or, where a new line does not
+  // fit there, move back only until it does (never re-centred).
   function placeCards(layout, area, grownFrom = null) {
     const keep = grownFrom !== null && layout.cardWidth === grownFrom.cardWidth;
     const lead = (free, last) => (keep ? Math.min(last, free) : Math.floor(free / 2));
