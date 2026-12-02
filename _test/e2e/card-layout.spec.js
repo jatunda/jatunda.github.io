@@ -442,3 +442,73 @@ test.describe("a short window, then room again", () => {
     await expectNoScroll(page, "Complete the Card");
   });
 });
+
+// Scrolled down to the board on a short window, a new layout (a new
+// Puzzle, a new Drill, a Full Game's new line) keeps the scroll position:
+// the cards and buttons stay on screen.
+test.describe("a short window keeps its scroll position", () => {
+  test.use({ viewport: { width: 740, height: 340 } });
+  const toBottom = (page) => page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const scrollY = (page) => page.evaluate(() => scrollY);
+  // The button is on screen, top to bottom.
+  async function expectOnScreen(page, selector, where) {
+    const box = await page.locator(selector).evaluate((el) => el.getBoundingClientRect().toJSON());
+    const height = await page.evaluate(() => innerHeight);
+    expect(box.top >= 0 && box.bottom <= height, `${where}: ${selector} on screen (top ${box.top}, bottom ${box.bottom})`).toBe(true);
+  }
+
+  test("Next, auto-advance and a Drill change", async ({ page }) => {
+    // Instructions collapsed for both Drills, so the page above the board
+    // keeps its height across the Drill change.
+    await page.addInitScript(() =>
+      localStorage.setItem("setTrainer.instructions", JSON.stringify({ "find-a-set": { completed: 0, open: false }, "set-or-no-set": { completed: 0, open: false } }))
+    );
+    await page.goto("/set_trainer.html?seed=c1");
+    await chooseDrill(page, "Find a Set");
+    await toBottom(page);
+    const y = await scrollY(page);
+    expect(y, "the page scrolls").toBeGreaterThan(0);
+
+    // Next.
+    const names = await cardNames(page);
+    while ((await page.locator("#hint").textContent()) !== "Reveal answer") await page.locator("#hint").click();
+    await page.locator("#hint").click();
+    await page.locator("#next").click();
+    await expect.poll(() => cardNames(page)).not.toEqual(names);
+    expect(await scrollY(page), "after Next").toBe(y);
+    await expectOnScreen(page, "#next", "after Next");
+
+    // Auto-advance after a solve.
+    const now = await cardNames(page);
+    for (const i of findTrio(now.map(parse), true)) await spreadCards(page).nth(i).click();
+    await expect.poll(() => cardNames(page), { timeout: 5000 }).not.toEqual(now);
+    expect(await scrollY(page), "after auto-advance").toBe(y);
+    await expectOnScreen(page, "#next", "after auto-advance");
+
+    // A Drill change from the select, picked by the keyboard while
+    // scrolled down.
+    await page.locator("#drill-select").evaluate((s) => s.focus({ preventScroll: true }));
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator("#drill-select")).toHaveValue("set-or-no-set");
+    expect(await scrollY(page), "after a Drill change").toBe(y);
+    await expectOnScreen(page, "#next", "after a Drill change");
+    if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h1-740x340-after-drill-change.png` });
+  });
+
+  test("Full Game: a new line", async ({ page }) => {
+    await page.addInitScript(stackTheDeck, CAP_18);
+    await page.goto("/set_trainer.html?seed=c4");
+    await chooseDrill(page, "Full Game");
+    await expect(spreadCards(page)).toHaveCount(12);
+    await toBottom(page);
+    const y = await scrollY(page);
+    expect(y, "the page scrolls").toBeGreaterThan(0);
+    for (const count of [15, 18]) {
+      await page.getByRole("button", { name: /^No Set/ }).click();
+      await expect(spreadCards(page)).toHaveCount(count);
+      expect(await scrollY(page), `${count} cards`).toBe(y);
+      await expectOnScreen(page, "#no-set", `${count} cards`);
+    }
+    if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h1-740x340-full-game-18.png` });
+  });
+});

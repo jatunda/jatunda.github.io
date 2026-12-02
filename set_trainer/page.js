@@ -678,12 +678,22 @@
 
   // The board's size as the page stands, and when the page scrolls
   // (.app.scroll: the gameplay fills the window). Leaves the page
-  // scrolling: the caller sets the one it picks before anything is painted.
+  // scrolling: the caller sets the one it picks (setScroll) before
+  // anything is painted.
   function boardAreas() {
     appEl.classList.remove("scroll");
     const fit = boardArea();
     appEl.classList.add("scroll");
     return { fit, scroll: boardArea() };
+  }
+
+  // Sets whether the page scrolls, keeping the scroll position it had
+  // before boardAreas measured: measuring without .scroll makes the page
+  // short for a moment, and the browser pulls the scroll position back to
+  // fit (a new Puzzle would leave the buttons off screen).
+  function setScroll(on, y) {
+    appEl.classList.toggle("scroll", on);
+    if (on) scrollTo(scrollX, y);
   }
 
   // The table size a Full Game plans its layout for (Eric's decision): the
@@ -711,6 +721,7 @@
       boardEl.dataset.lines = "values";
       return;
     }
+    const y = scrollY;
     const areas = boardAreas();
     const fixed =
       before && change !== "new"
@@ -720,7 +731,7 @@
     const count = state.puzzle.spread.length;
     const given = state.puzzle.given.length ? T.SET_SIZE : 0;
     const chosen = T.chooseLayoutOrScroll({ ...areas.fit, scrollArea: areas.scroll, count, given, ...fixed });
-    appEl.classList.toggle("scroll", chosen.scroll);
+    setScroll(chosen.scroll, y);
     const area = chosen.scroll ? areas.scroll : areas.fit;
     state.area = area;
     const layout = T.placeCards(chosen, area, change === "grow" ? before : null);
