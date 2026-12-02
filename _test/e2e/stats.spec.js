@@ -30,7 +30,8 @@ test("a first-try solve, then a wrong-then-correct solve", async ({ page }) => {
   await expect(page.getByRole("status")).toHaveText("Set!");
   expect(await readStats(page)).toEqual({ Attempted: "1", "First try": "100%", Streak: "1", "Avg time": "2.0 s", "Median time": "2.0 s" });
 
-  await page.keyboard.press("n");
+  // Esc gave focus back to the Stats button, where Enter is the button's own.
+  await page.getByRole("button", { name: /^Next/ }).click();
   await page.clock.fastForward(4000);
   await pick(page, false);
   await page.clock.fastForward(1000); // red flash clears
@@ -46,7 +47,7 @@ test("Give up counts as attempted, resets the streak and isn't timed", async ({ 
   await page.goto("/set_trainer.html?seed=s1");
   await page.clock.fastForward(3000);
   await pick(page, true);
-  await page.keyboard.press("n");
+  await page.keyboard.press("Enter");
   await page.clock.fastForward(10000);
   await page.getByRole("button", { name: "Give up" }).click();
   expect(await readStats(page)).toEqual({ Attempted: "2", "First try": "50%", Streak: "0", "Avg time": "3.0 s", "Median time": "3.0 s" });
@@ -70,7 +71,7 @@ test("Median time differs from Avg time: the middle of three solves", async ({ p
     await page.clock.fastForward(seconds * 1000);
     await pick(page, true);
     await expect(page.getByRole("status")).toHaveText("Set!");
-    await page.keyboard.press("n");
+    await page.keyboard.press("Enter");
   }
   expect(await readStats(page)).toMatchObject({ Attempted: "3", "Avg time": "4.0 s", "Median time": "2.0 s" });
 });

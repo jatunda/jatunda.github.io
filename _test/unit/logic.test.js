@@ -1033,3 +1033,40 @@ test("chooseLayout: the result always fits inside width x height", () => {
     assert.equal(l.cardWidth < l.cardHeight, l.orientation === "portrait", where);
   }
 });
+
+// --- Card keys ---
+
+// The layout for n Spread cards in 3 columns or 3 rows.
+const grid = (lines, n) => {
+  const long = Math.ceil(n / 3);
+  return lines === "columns" ? { lines, cols: 3, rows: long } : { lines, cols: long, rows: 3 };
+};
+
+test("keysForLayout: a 3-column grid uses blocks of 3 keys, 4 keyboard rows deep", () => {
+  const keys = T.keysForLayout(grid("columns", 21));
+  // Table order is row by row: rows 1-4 on the left block, rows 5-7 one block right.
+  assert.deepEqual(keys.join(" "), "1 2 3 q w e a s d z x c 4 5 6 r t y f g h");
+});
+
+test("keysForLayout: a 3-row grid gives each grid row a keyboard row, filled column by column", () => {
+  const keys = T.keysForLayout(grid("rows", 21));
+  // Table order is column by column: 1 q a, 2 w s, ...
+  assert.deepEqual(keys.join(""), "1qa2ws3ed4rf5tg6yh7uj");
+});
+
+test("keysForLayout: keys are unique for every Spread size, and growth keeps the first keys", () => {
+  const sizes = new Set([12, 15, 18, 21]);
+  for (const d of T.DRILLS) for (const n of Object.values(d.spreadSizes || {})) sizes.add(n);
+  for (const lines of ["columns", "rows"]) {
+    for (const n of sizes) {
+      const keys = T.keysForLayout(grid(lines, n)).slice(0, n);
+      assert.equal(keys.length, n, `${lines} ${n}`);
+      assert.ok(keys.every((k) => typeof k === "string" && k.length === 1), `${lines} ${n}: ${keys}`);
+      assert.equal(new Set(keys).size, n, `${lines} ${n}: ${keys}`);
+    }
+    // Full Game growth: n to n + 3 leaves the first n keys where they were.
+    for (const n of [12, 15, 18]) {
+      assert.deepEqual(T.keysForLayout(grid(lines, n + 3)).slice(0, n), T.keysForLayout(grid(lines, n)).slice(0, n), `${lines} ${n}`);
+    }
+  }
+});

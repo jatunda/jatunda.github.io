@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, hasSet, cardKey, spreadCards, cardNames, readStats } = require("./helpers");
+const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats } = require("./helpers");
 
 const status = (page) => page.getByRole("status");
 const deckCount = async (page) => Number((await page.getByText(/^Cards left in the deck:/).innerText()).match(/\d+/)[0]);
@@ -24,8 +24,8 @@ async function readEnd(page) {
 async function move(page) {
   const names = await cardNames(page);
   const values = names.map(parse);
-  if (hasSet(values)) for (const i of findTrio(values, true)) await page.keyboard.press(cardKey(i));
-  else await page.keyboard.press("0");
+  if (hasSet(values)) for (const i of findTrio(values, true)) await pressCard(page, i);
+  else await page.keyboard.press("Space");
   await expect.poll(() => cardNames(page)).not.toEqual(names);
   return hasSet(values) ? "set" : "no set";
 }
@@ -54,7 +54,7 @@ test("a found Set is replaced in place from the deck", async ({ page }) => {
   const names = await cardNames(page);
   const values = names.map(parse);
   const trio = findTrio(values, true);
-  for (const i of trio) await page.keyboard.press(cardKey(i));
+  for (const i of trio) await pressCard(page, i);
   await expect(status(page)).toHaveText("Set! 1 found.");
   expect(await deckCount(page)).toBe(66);
   const after = await cardNames(page);
@@ -68,7 +68,7 @@ test("a wrong pick and a wrong No Set call buzz and change nothing", async ({ pa
   for (const i of findTrio(names.map(parse), false)) await spreadCards(page).nth(i).click();
   await expect(status(page)).toHaveText("Not a Set. Try again.");
   await expect(spreadCards(page).and(page.locator(".wrong"))).toHaveCount(0); // 0 waits for the flash
-  await page.keyboard.press("0");
+  await page.keyboard.press("Space");
   await expect(status(page)).toHaveText("There is a Set here. Keep looking.");
   await expect(page.getByRole("group", { name: "Spread" })).toHaveClass(/shake/);
   expect(await cardNames(page)).toEqual(names);
@@ -104,10 +104,10 @@ test("a played-out game ends with the deck empty; the end screen and New game wo
   await open(page, "f4");
   // One wrong pick and one wrong No Set call, then play it out.
   const values = (await cardNames(page)).map(parse);
-  for (const i of findTrio(values, false)) await page.keyboard.press(cardKey(i));
+  for (const i of findTrio(values, false)) await pressCard(page, i);
   await expect(status(page)).toHaveText("Not a Set. Try again.");
   await expect(spreadCards(page).and(page.locator(".wrong"))).toHaveCount(0);
-  await page.keyboard.press("0");
+  await page.keyboard.press("Space");
   await expect(status(page)).toHaveText("There is a Set here. Keep looking.");
 
   let sets = 0;

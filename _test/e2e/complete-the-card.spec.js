@@ -3,8 +3,8 @@ const AxeBuilder = require("@axe-core/playwright").default;
 const { WORDS, parse, givenCards, names, readStats } = require("./helpers");
 
 const ATTRIBUTES = ["number", "shape", "color", "shading"];
-// The key shown on the Value button for attribute row r, Value v.
-const valueKey = (r, v) => "123456789abc"[r * 3 + v];
+// The key for attribute row r, Value v: one keyboard row per attribute.
+const valueKey = (r, v) => ["123", "qwe", "asd", "zxc"][r][v];
 
 const valuesGroup = (page) => page.getByRole("group", { name: "Completing card" });
 const row = (page, attribute) => valuesGroup(page).getByRole("group", { name: attribute });
@@ -73,7 +73,8 @@ test("Values are on keys; Give up fills in the answer and counts in the stats", 
   await expect(page.getByRole("status")).toHaveText("Set!");
   expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "100%", Streak: "1" });
 
-  await page.keyboard.press("n");
+  // Esc gave focus back to the Stats button, where Enter is the button's own.
+  await page.getByRole("button", { name: /^Next/ }).click();
   await expect(valueButton(page, 0, 0)).toHaveAttribute("aria-pressed", "false");
   const next = await open(page, "c3"); // reload, fresh sitting
   await valueButton(page, 0, next.answer[0]).click();

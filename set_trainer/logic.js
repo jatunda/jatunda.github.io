@@ -557,6 +557,25 @@
     return { ...layout, ...usedSpace(layout, given) };
   }
 
+  // --- Card keys ---
+  //
+  // The keyboard rows card keys come from, top to bottom.
+  const KEY_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
+
+  // One key per Spread position of a layout ({ lines, cols, rows }), in
+  // table order (row by row in 3 columns, column by column in 3 rows), so
+  // the keys sit on the keyboard as the cards sit on the table. 3 columns:
+  // grid row i uses keyboard row i % 4, a block of 3 keys that moves 3
+  // keys right every 4 rows. 3 rows: grid row r uses keyboard row r, grid
+  // column j keyboard column j. New lines go at the end, so growth never
+  // moves a key.
+  function keysForLayout({ lines, cols, rows }) {
+    const keys = [];
+    if (lines === "rows") for (let j = 0; j < cols; j++) for (let r = 0; r < rows; r++) keys.push(KEY_ROWS[r][j]);
+    else for (let i = 0; i < rows; i++) for (let c = 0; c < cols; c++) keys.push(KEY_ROWS[i % 4][3 * Math.floor(i / 4) + c]);
+    return keys;
+  }
+
   function cardName(card) {
     const [n, s, c, h] = card;
     const count = VALUES.number[n];
@@ -570,7 +589,7 @@
     createRng, generatePuzzle, checkAnswer, revealAnswer,
     statsKey, computeStats,
     newGame, findSet, callNoSet, containsSet,
-    LAYOUT, chooseLayout,
+    LAYOUT, chooseLayout, keysForLayout,
     hardDecoyCount, pairUpFallback, // exported for their unit tests
   };
 });

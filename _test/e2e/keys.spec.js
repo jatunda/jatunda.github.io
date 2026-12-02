@@ -1,0 +1,214 @@
+const { test, expect } = require("@playwright/test");
+const { parse, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, chooseDrill } = require("./helpers");
+
+// The keyboard rows, top to bottom, as the spec lays card keys on them.
+const KEY_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
+const status = (page) => page.getByRole("status");
+const noSetButton = (page) => page.getByRole("button", { name: /^No Set/ });
+
+// Each Spread card's grid cell on screen: [column, row], counted from the
+// distinct left and top edges.
+const cells = (page) =>
+  spreadCards(page).evaluateAll((buttons) => {
+    const boxes = buttons.map((b) => b.getBoundingClientRect());
+    const rank = (values) => {
+      const distinct = [...new Set(values.map(Math.round))].sort((a, b) => a - b);
+      return (v) => distinct.indexOf(Math.round(v));
+    };
+    const col = rank(boxes.map((r) => r.left));
+    const row = rank(boxes.map((r) => r.top));
+    return boxes.map((r) => [col(r.left), row(r.top)]);
+  });
+
+// Opens a Drill and Level with the first seed (from `prefix`0 on) whose
+// Spread has (or hasn't) a Set, as the user can check from the card names.
+async function open(page, prefix, drill, level, size, wantSet) {
+  for (let n = 0; n < 30; n++) {
+    await page.goto(`/set_trainer.html?seed=${prefix}${n}`);
+    await chooseDrill(page, drill);
+    await levelButton(page, level).click();
+    await expect(spreadCards(page)).toHaveCount(size);
+    const names = await cardNames(page);
+    if (hasSet(names.map(parse)) === wantSet) return names;
+  }
+  throw new Error("no such seed");
+}
+
+// Each card's key is the one the spec gives its cell, and pressing it picks
+// that card (and pressing it again puts it back).
+async function expectKeysFollowCells(page, keyForCell) {
+  const where = await cells(page);
+  for (let i = 0; i < where.length; i++) {
+    const [c, r] = where[i];
+    const key = keyForCell(c, r);
+    expect(await cardKey(page, i), `card ${i} at column ${c}, row ${r}`).toBe(key);
+    await page.keyboard.press(key);
+    await expect(spreadCards(page).nth(i)).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press(key);
+    await expect(spreadCards(page).nth(i)).toHaveAttribute("aria-pressed", "false");
+  }
+}
+
+test.describe("a tall window: 3 columns", () => {
+  test.use({ viewport: { width: 375, height: 740 } });
+
+  test("a key picks the card it labels, rows 1-4 then one block right", async ({ page }) => {
+    await page.goto("/set_trainer.html?seed=k1");
+    await chooseDrill(page, "Set or No Set");
+    await levelButton(page, "Hard").click();
+    await expect(spreadCards(page)).toHaveCount(15);
+    await expect(page.locator("#board")).toHaveAttribute("data-lines", "columns");
+    await expectKeysFollowCells(page, (c, r) => KEY_ROWS[r % 4][3 * Math.floor(r / 4) + c]);
+  });
+});
+
+test.describe("a wide window: 3 rows", () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test("a key picks the card it labels, each grid row on its keyboard row", async ({ page }) => {
+    await page.goto("/set_trainer.html?seed=k1");
+    await chooseDrill(page, "Set or No Set");
+    await levelButton(page, "Hard").click();
+    await expect(spreadCards(page)).toHaveCount(15);
+    await expect(page.locator("#board")).toHaveAttribute("data-lines", "rows");
+    await expectKeysFollowCells(page, (c, r) => KEY_ROWS[r][c]);
+  });
+});
+
+test("when a resize turns the grid, the keys follow the new cells", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto("/set_trainer.html?seed=k1");
+  await chooseDrill(page, "Set or No Set");
+  await levelButton(page, "Hard").click();
+  await expect(page.locator("#board")).toHaveAttribute("data-lines", "columns");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator("#board")).toHaveAttribute("data-lines", "rows");
+  await expectKeysFollowCells(page, (c, r) => KEY_ROWS[r][c]);
+});
+
+test("Space makes the No Set call", async ({ page }) => {
+  await open(page, "ks-", "Set or No Set", "Medium", 12, false);
+  await page.keyboard.press("Space");
+  await expect(status(page)).toHaveText("Right: no Set.");
+});
+
+test("0 and n no longer call No Set or move on", async ({ page }) => {
+  const names = await open(page, "kz-", "Set or No Set", "Medium", 12, false);
+  await page.keyboard.press("0");
+  await expect(status(page)).toHaveText("");
+  await page.getByRole("button", { name: "Give up" }).click();
+  await page.keyboard.press("n");
+  expect(await cardNames(page)).toEqual(names);
+});
+
+test("Enter is Next", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=ke");
+  await expect(spreadCards(page)).toHaveCount(9);
+  const names = await cardNames(page);
+  await page.getByRole("button", { name: "Give up" }).click();
+  // Give up keeps focus; move it off the button, as after a click elsewhere.
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press("Enter");
+  await expect.poll(() => cardNames(page)).not.toEqual(names);
+});
+
+test("after a mouse click on a card, Space is the No Set call and does not toggle the card", async ({ page }) => {
+  await open(page, "km-", "Set or No Set", "Medium", 12, true);
+  const card = spreadCards(page).nth(0);
+  await card.click();
+  await expect(card).toBeFocused();
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Space");
+  await expect(status(page)).toHaveText("There is a Set here. Keep looking.");
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+});
+
+test("after a mouse click on a card, Enter is Next and does not toggle the card", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=kn");
+  await expect(spreadCards(page)).toHaveCount(9);
+  const names = await cardNames(page);
+  const card = spreadCards(page).nth(0);
+  await card.click();
+  await page.keyboard.press("Enter"); // not over yet: nothing happens
+  await expect(card).toHaveAttribute("aria-pressed", "true");
+  // Give up without taking focus from the card, then Enter moves on.
+  await page.getByRole("button", { name: "Give up" }).dispatchEvent("click");
+  await expect(card).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(() => cardNames(page)).not.toEqual(names);
+});
+
+test("a button focused by the keyboard keeps its own Space and Enter", async ({ page }) => {
+  await open(page, "kb-", "Set or No Set", "Medium", 12, true);
+  await page.getByRole("button", { name: "Give up" }).focus();
+  // Tab to the next control, then back: focus by the keyboard.
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Give up" })).toBeFocused();
+  await page.keyboard.press("Space");
+  // Space pressed Give up (not a No Set call).
+  await expect(status(page)).toContainText("Here is a Set");
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 375, height: 740 } });
+
+  test("keys typed into the Drill select do not pick a card or move on", async ({ page }) => {
+    await page.goto("/set_trainer.html?seed=kd");
+    await expect(spreadCards(page)).toHaveCount(9);
+    const names = await cardNames(page);
+    const select = page.getByRole("combobox", { name: "Drill" });
+    const first = await cardKey(page, 0);
+    await select.focus();
+    await page.keyboard.press(first);
+    await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "false");
+    await page.getByRole("button", { name: "Give up" }).dispatchEvent("click");
+    await select.focus();
+    await page.keyboard.press("Enter");
+    expect(await cardNames(page)).toEqual(names);
+  });
+});
+
+// Button names, the Instructions and the status line, as one list of texts.
+const texts = (page) =>
+  page.evaluate(() => [
+    ...Array.from(document.querySelectorAll("button"), (b) => b.getAttribute("aria-label") || b.textContent),
+    document.getElementById("hint").textContent,
+    document.getElementById("status").textContent,
+  ]);
+
+for (const [labels, want] of [["on", true], ["off", false]]) {
+  test(`Key labels ${labels}: the buttons, Instructions and status ${want ? "name" : "do not name"} Space and Enter`, async ({ page }) => {
+    await page.addInitScript((keyLabels) => localStorage.setItem("setTrainer.settings", JSON.stringify({ keyLabels })), labels);
+    await page.goto("/set_trainer.html?seed=g14");
+    const seen = [];
+    // Full Game, seed g14: play to a table with no Set; Give up says to call it.
+    await chooseDrill(page, "Full Game");
+    for (let n = 0; ; n++) {
+      const names = await cardNames(page);
+      const values = names.map(parse);
+      if (!hasSet(values)) break;
+      expect(n, "the seed should soon reach a table with no Set").toBeLessThan(10);
+      for (const i of findTrio(values, true)) await spreadCards(page).nth(i).click();
+      await expect.poll(() => cardNames(page)).not.toEqual(names);
+    }
+    await page.getByRole("button", { name: "Give up" }).click();
+    await expect(status(page)).toHaveText(`There is no Set here. Press No Set${want ? " (Space)" : ""}.`);
+    seen.push(...(await texts(page)));
+    await chooseDrill(page, "Set or No Set");
+    seen.push(...(await texts(page)));
+    await expect(noSetButton(page)).toHaveText(want ? "No Set (Space)" : "No Set");
+    await expect(page.getByRole("button", { name: /^Next/ })).toHaveText(want ? "Next (Enter)" : "Next");
+    await expect(page.locator("#new-game")).toHaveText(want ? "New game (Enter)" : "New game");
+    await expect(page.locator("#hint")).toHaveText(
+      want ? "Tap three cards that form a Set, or press No Set (Space) if there is none." : "Tap three cards that form a Set, or press No Set if there is none."
+    );
+    for (const drill of ["Complete the Card", "Pick the Completer", "Pair Up", "Find a Set"]) {
+      await chooseDrill(page, drill);
+      const hint = await page.locator("#hint").textContent();
+      expect(/press (its|their|the) key/.test(hint), hint).toBe(want);
+      seen.push(...(await texts(page)));
+    }
+    if (!want) for (const t of seen) expect(t).not.toMatch(/\((Space|Enter)\)/);
+  });
+}

@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 
-const { spreadCards, cardNames, levelButton } = require("./helpers");
+const { spreadCards, cardNames, levelButton, pressCard } = require("./helpers");
 
 test("six Drill tabs in order, all playable", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=d1");
@@ -36,13 +36,13 @@ test("Level switch clears a part-made selection", async ({ page }) => {
   await expect(spreadCards(page).and(page.locator('[aria-pressed="true"]'))).toHaveCount(0);
 });
 
-test("on Hard, cards 10-12 are on keys a-c", async ({ page }) => {
+test("on Hard, cards 10-12 are on their shown keys", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=d4");
   await levelButton(page, "Hard").click();
   await expect(spreadCards(page)).toHaveCount(12);
-  await page.keyboard.press("c");
+  await pressCard(page, 11);
   await expect(spreadCards(page).nth(11)).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("a");
+  await pressCard(page, 9);
   await expect(spreadCards(page).nth(9)).toHaveAttribute("aria-pressed", "true");
 });
 

@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const {
-  parse, isSet, wrongTrioText, findPairs, cardKey, givenCards, spreadCards, names, cardNames, levelButton, readStats,
+  parse, isSet, wrongTrioText, findPairs, pressCard, givenCards, spreadCards, names, cardNames, levelButton, readStats,
 } = require("./helpers");
 
 // Opens Pair Up and reads the Puzzle as the user sees it: the given card,
@@ -37,7 +37,7 @@ test("a valid pair is checked on the second card and solves the Puzzle", async (
   await expect(spreadCards(page).nth(j)).toHaveAttribute("aria-pressed", "true");
   await spreadCards(page).nth(i).click();
   await expect(page.getByRole("status")).toHaveText("Set!");
-  await page.keyboard.press("n");
+  await page.keyboard.press("Enter");
   await expect.poll(() => cardNames(page)).not.toEqual(names);
 });
 
@@ -60,8 +60,8 @@ test("keys select a pair; Give up names a valid pair; stats count it", async ({ 
   const { names: spreadNames, given, pairs } = await open(page, "u4", "Hard", 12);
   const [i] = pairs[0];
   // Select then deselect one card by key: nothing is checked.
-  await page.keyboard.press(cardKey(i));
-  await page.keyboard.press(cardKey(i));
+  await pressCard(page, i);
+  await pressCard(page, i);
   await expect(spreadCards(page).nth(i)).toHaveAttribute("aria-pressed", "false");
 
   await page.getByRole("button", { name: "Give up" }).click();
@@ -74,14 +74,15 @@ test("keys select a pair; Give up names a valid pair; stats count it", async ({ 
   expect(isSet(given, parse(x), parse(y))).toBe(true);
   expect((await readStats(page)).Attempted).toBe("1");
 
-  // The next Puzzle solved by keys counts as a first try.
-  await page.keyboard.press("n");
+  // The next Puzzle solved by keys counts as a first try. (Esc gave focus
+  // back to the Stats button, where Enter is the button's own.)
+  await page.getByRole("button", { name: /^Next/ }).click();
   await expect.poll(() => cardNames(page)).not.toEqual(spreadNames);
   const [g2] = (await names(givenCards(page))).map(parse);
   const v2 = (await cardNames(page)).map(parse);
   const [pair] = findPairs(g2, v2);
-  await page.keyboard.press(cardKey(pair[0]));
-  await page.keyboard.press(cardKey(pair[1]));
+  await pressCard(page, pair[0]);
+  await pressCard(page, pair[1]);
   await expect(page.getByRole("status")).toHaveText("Set!");
   const stats = await readStats(page);
   expect([stats.Attempted, stats.Streak]).toEqual(["2", "1"]);

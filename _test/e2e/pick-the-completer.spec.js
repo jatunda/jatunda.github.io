@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, wrongTrioText, givenCards, spreadCards, names, cardNames, levelButton, readStats } = require("./helpers");
+const { parse, isSet, wrongTrioText, givenCards, spreadCards, names, cardNames, levelButton, readStats, pressCard } = require("./helpers");
 
 // Opens Pick the Completer and reads the Puzzle as the user sees it.
 async function open(page, seed, level = "Medium", size = 6) {
@@ -29,7 +29,7 @@ test("one tap on the completing card solves the Puzzle", async ({ page }) => {
   await spreadCards(page).nth(right).click();
   await expect(page.getByRole("status")).toHaveText("Set!");
   await expect(page.getByRole("button", { name: /Next/ })).toBeEnabled();
-  await page.keyboard.press("n");
+  await page.keyboard.press("Enter");
   await expect.poll(() => cardNames(page)).not.toEqual(names);
 });
 
@@ -50,7 +50,7 @@ test("a wrong tap buzzes and explains which attribute broke the Set", async ({ p
 
 test("keys select cards; Give up names the completing card", async ({ page }) => {
   const { names: spreadNames, right, wrong } = await open(page, "p4");
-  await page.keyboard.press(String(wrong + 1));
+  await pressCard(page, wrong);
   await expect(page.getByRole("status")).toContainText("Not a Set");
   await expect(spreadCards(page).nth(wrong)).toHaveAttribute("aria-pressed", "false");
 
@@ -63,7 +63,7 @@ test("keys select cards; Give up names the completing card", async ({ page }) =>
 
 test("a key press on the completing card solves it and counts in this Drill's stats", async ({ page }) => {
   const { right } = await open(page, "p5");
-  await page.keyboard.press(String(right + 1));
+  await pressCard(page, right);
   await expect(page.getByRole("status")).toHaveText("Set!");
   const stats = await readStats(page);
   expect([stats.Attempted, stats.Streak]).toEqual(["1", "1"]);
@@ -74,9 +74,9 @@ test("a key press on the completing card solves it and counts in this Drill's st
   expect((await readStats(page)).Attempted).toBe("0");
 });
 
-test("Hard: the ninth card is on key 9", async ({ page }) => {
+test("Hard: the ninth card is on its shown key", async ({ page }) => {
   const { right } = await open(page, "p6", "Hard", 9);
-  await page.keyboard.press("9");
+  await pressCard(page, 8);
   // One-card picks are checked at once: the ninth card either solves or is
   // explained as not a Set.
   await expect(page.getByRole("status")).toContainText(right === 8 ? "Set!" : "Not a Set");

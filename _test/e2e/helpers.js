@@ -68,8 +68,14 @@ function findPairs(given, values) {
   return pairs;
 }
 
-// The key shown on the card at Spread position i.
-const cardKey = (i) => "123456789abcdefghijkl"[i];
+// The key shown beside the card at Spread position i (the hint is in the
+// page even while Key labels hide it).
+const cardKey = (page, i) => spreadCards(page).nth(i).locator("xpath=..").locator(".key").textContent();
+
+// Presses the key shown beside Spread card i.
+async function pressCard(page, i) {
+  await page.keyboard.press(await cardKey(page, i));
+}
 
 const givenCards = (page) => page.getByRole("group", { name: "Given cards" }).getByRole("img");
 const spreadCards = (page) => page.getByRole("group", { name: "Spread" }).getByRole("button");
@@ -104,4 +110,4 @@ async function readStats(page) {
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
-module.exports = { WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats };
+module.exports = { WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats };

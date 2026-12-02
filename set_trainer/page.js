@@ -9,23 +9,22 @@
   const COLORS = T.VALUES.color.map((name) => INK[name]);
   const AUTO_ADVANCE_MS = 1500;
   const WRONG_FLASH_MS = 900;
-  // Key hint for each Spread position: 21 keys, as a Full Game table can
-  // reach 21 cards (n is Next, so letters stop before it).
-  const CARD_KEYS = "123456789abcdefghijkl";
-  const NO_SET_KEY = "0"; // makes a No Set call
+  // Complete the Card's Value keys: one keyboard row per attribute row.
+  const VALUE_KEYS = T.keysForLayout({ lines: "columns", cols: 3, rows: T.ATTRIBUTES.length });
   const STORAGE_KEY = "setTrainer.settings";
-  // Each Drill's words: the hint under its title, and how Give up introduces
-  // the cards it reveals (default "Here is a Set").
+  // Each Drill's words: the Instructions (hint), given whether Key labels
+  // are on, and how Give up introduces the cards it reveals (default "Here
+  // is a Set"). With labels off the Instructions mention no keys.
   const TEXT = {
-    "complete-the-card": { hint: "Pick each Value of the card that makes a Set with the two given cards, or press its key." },
+    "complete-the-card": { hint: (keys) => `Pick each Value of the card that makes a Set with the two given cards${keys ? ", or press its key" : ""}.` },
     "pick-the-completer": {
-      hint: "Tap the card that makes a Set with the two given cards, or press its key.",
+      hint: (keys) => `Tap the card that makes a Set with the two given cards${keys ? ", or press its key" : ""}.`,
       revealed: "Here is the completing card",
     },
-    "pair-up": { hint: "Tap two cards that make a Set with the given card, or press their keys.", revealed: "Here is a pair" },
-    "find-a-set": { hint: "Tap three cards that form a Set, or press the key shown on each card." },
-    "set-or-no-set": { hint: "Tap three cards that form a Set, or press No Set (0) if there is none." },
-    "full-game": { hint: "Take Sets until the deck runs out. Tap three cards, or press No Set (0) if there is none." },
+    "pair-up": { hint: (keys) => `Tap two cards that make a Set with the given card${keys ? ", or press their keys" : ""}.`, revealed: "Here is a pair" },
+    "find-a-set": { hint: (keys) => `Tap three cards that form a Set${keys ? ", or press the key shown on each card" : ""}.` },
+    "set-or-no-set": { hint: () => `Tap three cards that form a Set, or press ${keyed("No Set", "Space")} if there is none.` },
+    "full-game": { hint: () => `Take Sets until the deck runs out. Tap three cards, or press ${keyed("No Set", "Space")} if there is none.` },
   };
 
   // Symbol shapes, centred on (0, 0), about 70 wide and 28 tall.
@@ -109,6 +108,19 @@
     resolved = T.resolveSettings(settings, { reducedMotion: reducedMotionQuery.matches, finePointer: finePointerQuery.matches });
     // CSS hides the key hints from the root element.
     document.documentElement.dataset.keyLabels = resolved.keyLabels ? "on" : "off";
+    renderKeyWords();
+  }
+
+  // A button's name with its key, as "No Set (Space)", when Key labels are on.
+  const keyed = (name, key) => (resolved.keyLabels ? `${name} (${key})` : name);
+
+  // The words that name keys: the buttons and the Instructions.
+  function renderKeyWords() {
+    noSetBtn.textContent = keyed("No Set", "Space");
+    nextBtn.textContent = keyed("Next", "Enter");
+    newGameBtn.textContent = keyed("New game", "Enter");
+    const { hint } = TEXT[settings.drill] || {};
+    hintEl.textContent = hint ? hint(resolved.keyLabels) : "";
   }
   for (const q of [reducedMotionQuery, finePointerQuery]) q.addEventListener("change", resolve);
 
@@ -415,6 +427,7 @@
   }
 
   function renderSpread() {
+    const keys = T.keysForLayout(state.layout);
     state.puzzle.spread.forEach((card, i) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -428,7 +441,7 @@
       const key = document.createElement("span");
       key.className = "key";
       key.setAttribute("aria-hidden", "true");
-      key.textContent = CARD_KEYS[i];
+      key.textContent = keys[i];
       const slot = document.createElement("div");
       slot.className = "slot";
       slot.append(btn, key);
@@ -498,7 +511,7 @@
         const key = document.createElement("span");
         key.className = "key";
         key.setAttribute("aria-hidden", "true");
-        key.textContent = CARD_KEYS[r * 3 + v];
+        key.textContent = VALUE_KEYS[r * 3 + v];
         const slot = document.createElement("div");
         slot.className = "slot";
         slot.append(btn, key);
@@ -616,6 +629,9 @@
     const px = { "--card-w": layout.cardWidth, "--card-h": layout.cardHeight, "--lead-x": layout.leadX, "--lead-y": layout.leadY };
     for (const k in px) boardEl.style.setProperty(k, px[k] + "px");
     if (before && before.orientation !== layout.orientation) redrawCards();
+    // A new direction moves the keys (no-op before the cards are drawn).
+    const keys = answerUi().keys();
+    spreadEl.querySelectorAll(".key").forEach((el, i) => (el.textContent = keys[i]));
   }
 
   // Draws every card on the board again (after a change of orientation).
@@ -846,7 +862,7 @@
     const names = picks.map((i) => T.cardName(state.puzzle.spread[i])).join(", ");
     const intro = (TEXT[settings.drill] || {}).revealed || "Here is a Set";
     const { afterSet, afterNoSet } = play();
-    statusEl.textContent = picks.length ? `${intro}: ${names}. ${afterSet}` : `There is no Set here. ${afterNoSet}`;
+    statusEl.textContent = picks.length ? `${intro}: ${names}. ${afterSet}` : `There is no Set here. ${afterNoSet()}`;
   }
 
   // Give up, "values" Drills: fill in every row's right Value and draw the card.
@@ -862,17 +878,23 @@
   }
 
   // The page side of each kind of answer (a Drill's answerBy): where it is
-  // shown, how it is drawn, what a key at position pos does, and how Give up
-  // shows the revealed answer.
+  // shown, how it is drawn, its keys (one per position), what a key at
+  // position pos does, and how Give up shows the revealed answer.
   const ANSWER_UI = {
-    cards: { el: spreadEl, render: renderSpread, key: toggle, giveUp: revealPicks },
-    values: { el: valuesEl, render: renderValues, key: (pos) => pickValue(Math.floor(pos / 3), pos % 3), giveUp: revealValues },
+    cards: { el: spreadEl, render: renderSpread, keys: () => T.keysForLayout(state.layout), key: toggle, giveUp: revealPicks },
+    values: {
+      el: valuesEl,
+      render: renderValues,
+      keys: () => VALUE_KEYS,
+      key: (pos) => pickValue(Math.floor(pos / 3), pos % 3),
+      giveUp: revealValues,
+    },
   };
   const answerUi = () => ANSWER_UI[T.drillById(settings.drill).answerBy];
 
   // How a Drill is played (by its game flag): one Puzzle after another, or
   // one whole game (Full Game). start returns the first Puzzle; afterSet and
-  // afterNoSet end Give up's message.
+  // afterNoSet() end Give up's message (afterNoSet can name a key).
   const PLAY = {
     puzzles: {
       start: () => T.generatePuzzle(settings.drill, settings.level, rng),
@@ -880,7 +902,7 @@
       noSet: callNoSetInPuzzle,
       giveUp: giveUpPuzzle,
       afterSet: "Press Next to go on.",
-      afterNoSet: "Press Next to go on.",
+      afterNoSet: () => "Press Next to go on.",
     },
     game: {
       start: startGame,
@@ -888,7 +910,7 @@
       noSet: callNoSetInGame,
       giveUp: giveUpInGame,
       afterSet: "Take it to go on.",
-      afterNoSet: "Make a No Set call (0).",
+      afterNoSet: () => `Press ${keyed("No Set", "Space")}.`,
     },
   };
   const play = () => PLAY[T.drillById(settings.drill).game ? "game" : "puzzles"];
@@ -1000,7 +1022,6 @@
     }
     panelEl.setAttribute("aria-labelledby", "tab-" + drill.id);
     selectEl.value = drill.id;
-    hintEl.textContent = (TEXT[drill.id] || {}).hint || "";
     levelsEl.hidden = drill.levels.length === 0;
     noSetBtn.hidden = !drill.noSetCall;
     nextBtn.hidden = drill.game;
@@ -1043,6 +1064,16 @@
   newGameBtn.addEventListener("click", next);
   giveUpBtn.addEventListener("click", giveUp);
   noSetBtn.addEventListener("click", callNoSet);
+  // Whether focus last arrived by the keyboard (Tab, say) rather than by a
+  // pointer click. (:focus-visible can't tell: Chromium makes the focused
+  // element match it on the very keydown being handled.) Programmatic focus
+  // counts as whichever input came last.
+  let lastInputByKeyboard = true;
+  let focusByKeyboard = false;
+  document.addEventListener("pointerdown", () => (lastInputByKeyboard = false), true);
+  document.addEventListener("keydown", () => (lastInputByKeyboard = true), true);
+  document.addEventListener("focusin", () => (focusByKeyboard = lastInputByKeyboard));
+
   document.addEventListener("keydown", (e) => {
     if (openPopover) {
       if (e.key === "Escape") openPopover.close();
@@ -1051,14 +1082,19 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     // Keys typed into the Drill select pick an option, not a card.
     if (e.target === selectEl) return;
-    const pos = CARD_KEYS.indexOf(e.key.toLowerCase());
-    if (e.key.length === 1 && pos >= 0) answerUi().key(pos);
-    else if (e.key === NO_SET_KEY) callNoSet();
-    else if (e.key === "n" || e.key === "N" || e.key === "Enter") {
-      // A focused button handles Enter itself.
-      if (e.key === "Enter" && document.activeElement && document.activeElement.tagName === "BUTTON") return;
-      next();
+    if (e.key === " " || e.key === "Enter") {
+      // A control focused by the keyboard keeps its own Space and Enter.
+      // Focus left by a mouse click (on a card, say) does not: the key is
+      // the game's, and the browser must not press that control too.
+      const focused = document.activeElement;
+      if (focused && focused !== document.body && focusByKeyboard) return;
+      e.preventDefault();
+      if (e.key === " ") callNoSet();
+      else next();
+      return;
     }
+    const pos = e.key.length === 1 ? answerUi().keys().indexOf(e.key.toLowerCase()) : -1;
+    if (pos >= 0) answerUi().key(pos);
   });
 
   buildPatterns();

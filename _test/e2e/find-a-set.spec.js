@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio } = require("./helpers");
+const { parse, isSet, findTrio, pressCard } = require("./helpers");
 
 async function readSpread(page) {
   const cards = page.getByRole("group", { name: "Spread" }).getByRole("button");
@@ -39,7 +39,7 @@ test("a wrong pick flashes red and the Puzzle stays up", async ({ page }) => {
   expect((await readSpread(page)).names).toEqual(names);
 });
 
-test("keys 1-9 toggle cards and N moves on", async ({ page }) => {
+test("keys toggle cards and Enter moves on", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=e2e-1");
   const { cards, names, values } = await readSpread(page);
   await page.keyboard.press("1");
@@ -48,9 +48,9 @@ test("keys 1-9 toggle cards and N moves on", async ({ page }) => {
   await expect(cards.nth(0)).toHaveAttribute("aria-pressed", "false");
 
   const trio = findTrio(values, true);
-  for (const i of trio) await page.keyboard.press(String(i + 1));
+  for (const i of trio) await pressCard(page, i);
   await expect(page.getByRole("status")).toContainText("Set!");
-  await page.keyboard.press("n");
+  await page.keyboard.press("Enter");
   expect((await readSpread(page)).names).not.toEqual(names);
 });
 

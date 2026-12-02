@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, spreadCards, cardNames, chooseDrill } = require("./helpers");
+const { parse, findTrio, spreadCards, cardNames, chooseDrill, pressCard } = require("./helpers");
 
 const settingsButton = (page) => page.getByRole("button", { name: "Settings" });
 const popover = (page) => page.getByRole("dialog", { name: "Settings" });
@@ -126,7 +126,7 @@ test("Key labels Off hides the key hints on cards and Values; the keys still wor
   await choice(page, "Key labels", "Off").check();
   await page.keyboard.press("Escape");
   for (const hint of await hints.all()) await expect(hint).toBeHidden();
-  await page.keyboard.press("2");
+  await pressCard(page, 1);
   await expect(spreadCards(page).nth(1)).toHaveAttribute("aria-pressed", "true");
 
   await chooseDrill(page, "Complete the Card");

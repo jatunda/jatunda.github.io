@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio, hasSet, cardKey, givenCards, names, spreadCards, cardNames, chooseDrill } = require("./helpers");
+const { parse, findTrio, hasSet, pressCard, givenCards, names, spreadCards, cardNames, chooseDrill } = require("./helpers");
 
 const popover = (page) => page.getByRole("dialog", { name: "Settings" });
 const confetti = (page) => page.locator(".confetti");
@@ -146,8 +146,8 @@ test("Complete the Card: a solve chimes and throws confetti", async ({ page }) =
   await page.getByRole("tab", { name: "Complete the Card" }).click();
   await expect(givenCards(page)).toHaveCount(2);
   const [a, b] = (await names(givenCards(page))).map(parse);
-  // Values are on keys 1-9, a-c: three per attribute row.
-  for (let r = 0; r < 4; r++) await page.keyboard.press(cardKey(r * 3 + ((6 - a[r] - b[r]) % 3)));
+  // Values are on keys 1 2 3 / q w e / a s d / z x c: a row per attribute.
+  for (let r = 0; r < 4; r++) await page.keyboard.press(["123", "qwe", "asd", "zxc"][r][(6 - a[r] - b[r]) % 3]);
   await expect(page.getByRole("status")).toHaveText("Set!");
   await expect(confetti(page)).toHaveCount(1);
   expect(await sounds(page)).toBeGreaterThan(0);
@@ -166,8 +166,8 @@ test("Full Game: game over chimes and throws a bigger, longer burst that then cl
     soundsBefore = await sounds(page);
     const before = await cardNames(page);
     const values = before.map(parse);
-    if (hasSet(values)) for (const i of findTrio(values, true)) await page.keyboard.press(cardKey(i));
-    else await page.keyboard.press("0");
+    if (hasSet(values)) for (const i of findTrio(values, true)) await pressCard(page, i);
+    else await page.keyboard.press("Space");
     await expect.poll(() => cardNames(page)).not.toEqual(before);
   }
   // The last move ended the game: it chimed.
