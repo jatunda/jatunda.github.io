@@ -28,7 +28,7 @@ The Set Trainer works, but it is clumsy to use day to day:
 - **Key labels** are a setting (On / Off / Device default). Keys work whether or not labels are shown. With labels hidden, the Instructions do not mention keys.
 
 ### Full Game growth
-- When cards are dealt (a correct No Set call), they are added as one new row or column at the end of the grid's long side, so existing cards and their keys stay put. Existing cards move as little as possible: the grid's direction and card orientation are chosen at deal time and recomputed only on resize, and cards shrink only as much as the new line needs.
+- When cards are dealt (a correct No Set call), they are added as one new row or column at the end of the grid's long side, so existing cards and their keys stay put. Existing cards move as little as possible: the grid's direction and card orientation are chosen at deal time to give the biggest cards at 18 cards (so a phone does not end up with tiny cards) and recomputed only on resize, and cards shrink only as much as the new line needs.
 
 ### Hint and Reveal answer
 - The Give up button becomes **Hint**. (Set or No Set, and Pick the Completer on Easy, have no Hints: the button is Reveal answer from the start.) Each Hint reveals more of the answer. When the next step would give the full answer, the button becomes **Reveal answer**. The button is neutral, not red, in both states.
