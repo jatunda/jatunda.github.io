@@ -261,11 +261,37 @@ h1 {
   accent-color: var(--select);
 }
 
-.hint {
+/* The Instructions with their toggle running on at the end of the text,
+   so it takes no line of its own; collapsed, only the small "How to play"
+   toggle is left. */
+.instructions-row {
   flex: none;
   max-width: 65ch;
   margin: 0 0 10px;
+}
+.instructions {
+  display: inline;
+  margin: 0 10px 0 0;
   color: var(--muted);
+}
+.instructions[hidden] {
+  display: none;
+}
+.instructions-toggle {
+  display: inline;
+  /* Inline padding widens the tap target without growing the line. */
+  padding: 4px 0;
+  border: none;
+  background: none;
+  color: var(--select);
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.instructions-toggle:focus-visible {
+  outline: 3px solid var(--select);
+  outline-offset: 2px;
 }
 
 /* The play area: the Instructions, the board (whatever room is left) and
@@ -702,7 +728,7 @@ h1 {
   outline: none;
 }
 
-/* Full Game: cards left in the deck, under the hint. */
+/* Full Game: cards left in the deck, under the Instructions. */
 .deck {
   flex: none;
   margin: -4px 0 8px;

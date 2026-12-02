@@ -101,7 +101,13 @@ test("Give up shows a Set and the game goes on", async ({ page }) => {
 
 test("a played-out game ends with the deck empty; the end screen and New game work", async ({ page }) => {
   test.setTimeout(90_000);
+  // Two Full Games finished before: this third one (Give up used) collapses
+  // the Instructions from the next visit on.
+  await page.addInitScript(() => {
+    if (localStorage.getItem("setTrainer.instructions") === null) localStorage.setItem("setTrainer.instructions", JSON.stringify({ "full-game": { completed: 2 } }));
+  });
   await open(page, "f4");
+  await expect(page.locator("#instructions")).toBeVisible();
   // One wrong pick and one wrong No Set call, then play it out.
   const values = (await cardNames(page)).map(parse);
   for (const i of findTrio(values, false)) await pressCard(page, i);
@@ -109,6 +115,8 @@ test("a played-out game ends with the deck empty; the end screen and New game wo
   await expect(spreadCards(page).and(page.locator(".wrong"))).toHaveCount(0);
   await page.keyboard.press("Space");
   await expect(status(page)).toHaveText("There is a Set here. Keep looking.");
+  // Give up shows a Set; the game, once played out, still counts as finished.
+  await page.getByRole("button", { name: "Give up" }).click();
 
   let sets = 0;
   while (await endScreen(page).isHidden()) {
@@ -134,4 +142,9 @@ test("a played-out game ends with the deck empty; the end screen and New game wo
   await expect(spreadCards(page)).toHaveCount(12);
   expect(await deckCount(page)).toBe(69);
   expect(await cardNames(page)).not.toEqual(names);
+
+  await page.reload();
+  await expect(spreadCards(page)).toHaveCount(12);
+  await expect(page.locator("#instructions")).toBeHidden();
+  await expect(page.getByRole("button", { name: "How to play" })).toHaveAttribute("aria-expanded", "false");
 });

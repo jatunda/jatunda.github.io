@@ -120,6 +120,39 @@
     };
   }
 
+  // Whether a Drill's Instructions start open: the way you last left them
+  // (saved, a boolean) if you ever toggled them, else open until you have
+  // completed the Drill COLLAPSE_AFTER times.
+  const COLLAPSE_AFTER = 3;
+  function instructionsOpen({ saved, completed }) {
+    if (typeof saved === "boolean") return saved;
+    return completed < COLLAPSE_AFTER;
+  }
+
+  // Reads the stored Instructions state (a JSON string, or null):
+  // { [drillId]: { completed, open? } }, completed being how many times you
+  // completed the Drill and open how you last left its Instructions, if you
+  // ever toggled them.
+  function parseInstructions(raw) {
+    let saved = null;
+    try {
+      saved = JSON.parse(raw);
+    } catch (e) {
+      // garbage in storage: nothing saved
+    }
+    // (A number or string saved here has no Drill entries either.)
+    if (!saved) saved = {};
+    const out = {};
+    for (const d of DRILLS) {
+      const entry = saved[d.id];
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+      const n = entry.completed;
+      out[d.id] = { completed: Number.isInteger(n) && n >= 0 ? n : 0 };
+      if (typeof entry.open === "boolean") out[d.id].open = entry.open;
+    }
+    return out;
+  }
+
   const ATTRIBUTES = ["number", "shape", "color", "shading"];
   const VALUES = {
     number: [1, 2, 3],
@@ -595,7 +628,7 @@
 
   return {
     ALL_CARDS, SET_SIZE, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, wrongTrioMessage, wrongValueMessage, cardName,
-    LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings, resolveSettings,
+    LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings, resolveSettings, instructionsOpen, parseInstructions,
     createRng, generatePuzzle, checkAnswer, revealAnswer,
     statsKey, computeStats,
     newGame, findSet, callNoSet, containsSet,

@@ -46,7 +46,7 @@ test("the Settings button opens a popover; Esc closes it and focus returns to th
 test("a click outside closes the Settings popover; the button toggles it", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=s1");
   await openSettings(page);
-  await page.locator("#hint").click();
+  await page.locator("#instructions").click();
   await expect(popover(page)).toBeHidden();
   await expect(settingsButton(page)).toHaveAttribute("aria-expanded", "false");
   await expect(settingsButton(page)).toBeFocused();

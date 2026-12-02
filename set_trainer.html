@@ -56,7 +56,12 @@
 
       <main class="play">
         <section id="drill-panel" role="tabpanel">
-          <p class="hint" id="hint"></p>
+          <!-- The Instructions and their one toggle: "Hide" beside the text
+               while open, "How to play" alone while collapsed. -->
+          <div class="instructions-row">
+            <p class="instructions" id="instructions"></p>
+            <button type="button" id="instructions-toggle" class="instructions-toggle" aria-expanded="true" aria-controls="instructions">Hide</button>
+          </div>
 
           <p id="deck" class="deck" hidden></p>
 

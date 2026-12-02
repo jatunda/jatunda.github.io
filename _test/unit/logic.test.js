@@ -235,6 +235,44 @@ test("resolveSettings: each setting resolves on its own", () => {
   );
 });
 
+// --- Instructions: open or collapsed ---
+
+test("instructionsOpen: open until the Drill is completed 3 times, then collapsed", () => {
+  assert.equal(T.instructionsOpen({ completed: 0 }), true);
+  assert.equal(T.instructionsOpen({ completed: 2 }), true);
+  assert.equal(T.instructionsOpen({ completed: 3 }), false);
+  assert.equal(T.instructionsOpen({ completed: 4 }), false);
+});
+
+test("instructionsOpen: a saved toggle wins over the count, both ways", () => {
+  assert.equal(T.instructionsOpen({ saved: false, completed: 0 }), false);
+  assert.equal(T.instructionsOpen({ saved: true, completed: 4 }), true);
+});
+
+test("parseInstructions: keeps a valid saved Drill entry", () => {
+  const saved = { "find-a-set": { completed: 4, open: true }, "pair-up": { completed: 1 } };
+  assert.deepEqual(T.parseInstructions(JSON.stringify(saved)), saved);
+});
+
+test("parseInstructions: nothing saved when storage is empty or garbage", () => {
+  for (const raw of [null, "", "{not json", "42", "null", "[1]", '"text"']) assert.deepEqual(T.parseInstructions(raw), {}, String(raw));
+});
+
+test("parseInstructions: a missing or unknown Drill has no entry", () => {
+  const parsed = T.parseInstructions(JSON.stringify({ "find-a-set": { completed: 2 }, bogus: { completed: 5, open: false } }));
+  assert.deepEqual(parsed, { "find-a-set": { completed: 2 } });
+});
+
+test("parseInstructions: wrong types fall back field by field", () => {
+  const bad = (entry) => T.parseInstructions(JSON.stringify({ "pair-up": entry }))["pair-up"];
+  // completed must be a whole number 0 or more; else 0.
+  for (const completed of [-1, 1.5, "3", null, true, undefined]) assert.deepEqual(bad({ completed, open: false }), { completed: 0, open: false }, String(completed));
+  // open must be a boolean; else not saved (never toggled).
+  for (const open of ["true", 1, null, {}]) assert.deepEqual(bad({ completed: 3, open }), { completed: 3 }, String(open));
+  // An entry that is not an object is no entry.
+  for (const entry of [5, "x", true, [3]]) assert.equal(bad(entry), undefined, JSON.stringify(entry));
+});
+
 test("revealAnswer (Find a Set): returns a pick that checkAnswer accepts (many seeds)", () => {
   for (const level of T.LEVELS) {
     for (let s = 0; s < 100; s++) {

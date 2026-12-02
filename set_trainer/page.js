@@ -12,19 +12,22 @@
   // Complete the Card's Value keys: one keyboard row per attribute row.
   const VALUE_KEYS = T.keysForLayout({ lines: "columns", cols: 3, rows: T.ATTRIBUTES.length });
   const STORAGE_KEY = "setTrainer.settings";
-  // Each Drill's words: the Instructions (hint), given whether Key labels
+  const INSTRUCTIONS_KEY = "setTrainer.instructions";
+  // Each Drill's words: the Instructions, given whether Key labels
   // are on, and how Give up introduces the cards it reveals (default "Here
   // is a Set"). With labels off the Instructions mention no keys.
   const TEXT = {
-    "complete-the-card": { hint: (keys) => `Pick each Value of the card that makes a Set with the two given cards${keys ? ", or press its key" : ""}.` },
+    "complete-the-card": { instructions: (keys) => `Pick each Value of the card that makes a Set with the two given cards${keys ? ", or press its key" : ""}.` },
     "pick-the-completer": {
-      hint: (keys) => `Tap the card that makes a Set with the two given cards${keys ? ", or press its key" : ""}.`,
+      instructions: (keys) => `Tap the card that makes a Set with the two given cards${keys ? ", or press its key" : ""}.`,
       revealed: "Here is the completing card",
     },
-    "pair-up": { hint: (keys) => `Tap two cards that make a Set with the given card${keys ? ", or press their keys" : ""}.`, revealed: "Here is a pair" },
-    "find-a-set": { hint: (keys) => `Tap three cards that form a Set${keys ? ", or press the key shown on each card" : ""}.` },
-    "set-or-no-set": { hint: () => `Tap three cards that form a Set, or press ${keyed("No Set", "Space")} if there is none.` },
-    "full-game": { hint: () => `Take Sets until the deck runs out. Tap three cards, or press ${keyed("No Set", "Space")} if there is none.` },
+    "pair-up": { instructions: (keys) => `Tap two cards that make a Set with the given card${keys ? ", or press their keys" : ""}.`, revealed: "Here is a pair" },
+    "find-a-set": { instructions: (keys) => `Tap three cards that form a Set${keys ? ", or press the key shown on each card" : ""}.` },
+    "set-or-no-set": {
+      instructions: () => `There is a 50% chance that the Spread has a Set. Tap three cards that form a Set, or press ${keyed("No Set", "Space")} if there is none.`,
+    },
+    "full-game": { instructions: () => `Take Sets until the deck runs out. Tap three cards, or press ${keyed("No Set", "Space")} if there is none.` },
   };
 
   // Symbol shapes, centred on (0, 0), about 70 wide and 28 tall.
@@ -53,7 +56,8 @@
   const statsEl = document.getElementById("stats");
   const statsScopeEl = document.getElementById("stats-scope");
   const selectEl = document.getElementById("drill-select");
-  const hintEl = document.getElementById("hint");
+  const instructionsEl = document.getElementById("instructions");
+  const instructionsBtn = document.getElementById("instructions-toggle");
   const boardEl = document.getElementById("board");
   const givenEl = document.getElementById("given");
   const spreadEl = document.getElementById("spread");
@@ -97,6 +101,55 @@
 
   const settings = loadSettings();
 
+  // Each Drill's Instructions state: how many times you completed it and,
+  // once you toggled its Instructions, how you left them. Saved like the
+  // settings; with storage blocked every visit is a first one.
+  function loadInstructions() {
+    try {
+      return T.parseInstructions(localStorage.getItem(INSTRUCTIONS_KEY));
+    } catch (e) {
+      return {};
+    }
+  }
+  function saveInstructions() {
+    try {
+      localStorage.setItem(INSTRUCTIONS_KEY, JSON.stringify(instructionsState));
+    } catch (e) {
+      // not saved; nothing else to do
+    }
+  }
+  const instructionsState = loadInstructions();
+  const instructionsEntry = (drill) => (instructionsState[drill] ||= { completed: 0 });
+
+  // Shows the Instructions open or collapsed.
+  function showInstructions(open) {
+    instructionsEl.hidden = !open;
+    instructionsBtn.setAttribute("aria-expanded", String(open));
+    if (open) instructionsBtn.textContent = "Hide";
+    else instructionsBtn.innerHTML = '<span aria-hidden="true">ⓘ</span> How to play';
+  }
+
+  // The current Drill's Instructions as they start: on load and on
+  // switching Drill.
+  function startInstructions() {
+    const { open, completed } = instructionsEntry(settings.drill);
+    showInstructions(T.instructionsOpen({ saved: open, completed }));
+  }
+
+  instructionsBtn.addEventListener("click", () => {
+    const open = instructionsEl.hidden;
+    instructionsEntry(settings.drill).open = open;
+    saveInstructions();
+    showInstructions(open);
+  });
+
+  // A completed Drill: a solved Puzzle or a finished Full Game. It counts
+  // towards collapsing the Instructions next time.
+  function countCompletion() {
+    instructionsEntry(settings.drill).completed++;
+    saveInstructions();
+  }
+
   // What the device asks for. A setting on Device default follows these,
   // also when they change while the page is open.
   const reducedMotionQuery = matchMedia("(prefers-reduced-motion: reduce)");
@@ -119,8 +172,8 @@
     noSetBtn.textContent = keyed("No Set", "Space");
     nextBtn.textContent = keyed("Next", "Enter");
     newGameBtn.textContent = keyed("New game", "Enter");
-    const { hint } = TEXT[settings.drill] || {};
-    hintEl.textContent = hint ? hint(resolved.keyLabels) : "";
+    const { instructions } = TEXT[settings.drill] || {};
+    instructionsEl.textContent = instructions ? instructions(resolved.keyLabels) : "";
   }
   for (const q of [reducedMotionQuery, finePointerQuery]) q.addEventListener("change", resolve);
 
@@ -690,6 +743,8 @@
     noSetBtn.disabled = true;
     currentLog().push({ ms: performance.now() - state.startedAt, wrongPicks: state.wrongPicks, gaveUp });
     renderStats();
+    // A Full Game counts once finished, Give up or not.
+    if (!gaveUp || T.drillById(settings.drill).game) countCompletion();
   }
 
   // Drop the current selection and any red flash.
@@ -1021,7 +1076,7 @@
     selectEl.addEventListener("change", () => applySettings({ drill: selectEl.value }));
   }
 
-  // Draws the settings: Drill tabs and select, hint, Level buttons and mute.
+  // Draws the settings: Drill tabs and select, Instructions, Level buttons and mute.
   function renderSettings() {
     const drill = T.drillById(settings.drill);
     for (const tab of tabsEl.querySelectorAll('[role="tab"]')) {
@@ -1051,6 +1106,7 @@
     Object.assign(settings, change);
     saveSettings();
     renderSettings();
+    if (changed.includes("drill")) startInstructions();
     if (changed.includes("drill") || changed.includes("level")) {
       renderStats();
       newPuzzle();
@@ -1110,6 +1166,7 @@
   setLayoutConstants();
   buildDrillPickers();
   renderSettings();
+  startInstructions();
   renderStats();
   newPuzzle();
 })();

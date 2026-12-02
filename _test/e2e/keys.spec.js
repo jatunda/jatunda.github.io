@@ -173,7 +173,7 @@ test.describe("on a phone", () => {
 const texts = (page) =>
   page.evaluate(() => [
     ...Array.from(document.querySelectorAll("button"), (b) => b.getAttribute("aria-label") || b.textContent),
-    document.getElementById("hint").textContent,
+    document.getElementById("instructions").textContent,
     document.getElementById("status").textContent,
   ]);
 
@@ -200,13 +200,13 @@ for (const [labels, want] of [["on", true], ["off", false]]) {
     await expect(noSetButton(page)).toHaveText(want ? "No Set (Space)" : "No Set");
     await expect(page.getByRole("button", { name: /^Next/ })).toHaveText(want ? "Next (Enter)" : "Next");
     await expect(page.locator("#new-game")).toHaveText(want ? "New game (Enter)" : "New game");
-    await expect(page.locator("#hint")).toHaveText(
-      want ? "Tap three cards that form a Set, or press No Set (Space) if there is none." : "Tap three cards that form a Set, or press No Set if there is none."
+    await expect(page.locator("#instructions")).toHaveText(
+      `There is a 50% chance that the Spread has a Set. Tap three cards that form a Set, or press No Set${want ? " (Space)" : ""} if there is none.`
     );
     for (const drill of ["Complete the Card", "Pick the Completer", "Pair Up", "Find a Set"]) {
       await chooseDrill(page, drill);
-      const hint = await page.locator("#hint").textContent();
-      expect(/press (its|their|the) key/.test(hint), hint).toBe(want);
+      const text = await page.locator("#instructions").textContent();
+      expect(/press (its|their|the) key/.test(text), text).toBe(want);
       seen.push(...(await texts(page)));
     }
     if (!want) for (const t of seen) expect(t).not.toMatch(/\((Space|Enter)\)/);
