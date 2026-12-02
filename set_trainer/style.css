@@ -10,6 +10,9 @@
   --wrong: #b91c1c;
   --wrong-bg: #fee2e2;
   --dealt-bg: #dbeafe;
+  --tray: #e6e2d8;
+  --slot-border: #8a867c;
+  --raised: 0 3px 0 var(--card-border);
 }
 
 * {
@@ -325,18 +328,25 @@ h1 {
   margin: 0 auto;
 }
 
-/* Given cards sit above the Spread, at the same card size. */
+/* Given cards sit above the Spread, at the same card size, in a flat
+   shaded tray with no label. They are drawn flat (no border, no shadow) so
+   they read as "not clickable" next to the raised card buttons. */
 .given {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   max-width: max(240px, calc(3 * (100vh - var(--chrome)) / (1.4 * var(--rows, 3))));
   margin: 0 auto 14px;
+  padding: 10px;
+  background: var(--tray);
+  border-radius: 14px;
 }
 .given[hidden] {
   display: none;
 }
 .card.given-card {
+  border-color: transparent;
+  box-shadow: none;
   cursor: default;
 }
 .card.blank {
@@ -344,6 +354,8 @@ h1 {
   align-items: center;
   justify-content: center;
   border-style: dashed;
+  border-color: var(--slot-border);
+  box-shadow: none;
   background: transparent;
   color: var(--muted);
   font-size: 2rem;
@@ -359,6 +371,7 @@ h1 {
   background: var(--card);
   border: 2px solid var(--card-border);
   border-radius: 10px;
+  box-shadow: var(--raised);
   cursor: pointer;
   transition: transform 0.1s, border-color 0.1s, background-color 0.15s;
   -webkit-tap-highlight-color: transparent;
@@ -434,6 +447,7 @@ h1 {
   background: var(--card);
   border: 2px solid var(--card-border);
   border-radius: 8px;
+  box-shadow: var(--raised);
   cursor: pointer;
   transition: border-color 0.1s, background-color 0.15s, box-shadow 0.1s;
 }
