@@ -1119,16 +1119,16 @@
     };
     // (While it is open, a click on the button is a click outside, below.)
     button.addEventListener("click", () => pop.open());
-    // Focus leaving the popover (Tab, Shift+Tab) closes it, and stays
-    // where it went; on its anchor (its button) the popover stays open, for
-    // the button to close.
-    panel.addEventListener("focusout", (e) => {
-      const to = e.relatedTarget;
-      if (openPopover !== pop || !to || panel.contains(to) || to === pop.anchor) return;
-      pop.close({ refocus: false });
-    });
     return pop;
   }
+
+  // Focus moving anywhere outside the open popover closes it, and stays
+  // where it went: Tab, Shift+Tab, and Tab back into the page after it
+  // left past the end (the popovers come last in the page). On its anchor
+  // (its button) the popover stays open, for the button to close.
+  document.addEventListener("focusin", (e) => {
+    if (openPopover && !openPopover.panel.contains(e.target) && e.target !== openPopover.anchor) openPopover.close({ refocus: false });
+  });
 
   // Beside its button where there is room (the sidebar), else below it,
   // kept inside the window.
@@ -1149,7 +1149,7 @@
   // focus, so focus goes back to the anchor. (A click on the anchor itself
   // closes it the same way.) Both listeners run in the capture phase,
   // before the clicked control. Another popover's button is the exception:
-  // it takes focus on mousedown, which closes this popover (focusout
+  // it takes focus on mousedown, which closes this popover (focusin
   // above), and then opens its own.
   document.addEventListener(
     "mousedown",

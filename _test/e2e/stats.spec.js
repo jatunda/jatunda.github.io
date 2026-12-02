@@ -211,3 +211,29 @@ test("axe: no serious or critical violations with the Stats popover open", async
   const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
   expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
 });
+
+// The popovers come last in the page, so Tab from their last control
+// leaves the page; the next Tab comes back in at the top.
+for (const name of ["Stats", "Settings"]) {
+  test.describe("1280x800", () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+
+    test(`Tabbing forward out of the ${name} popover closes it, also past the end of the page`, async ({ page }) => {
+      await page.goto("/set_trainer.html?seed=11");
+      await expect(spreadCards(page)).toHaveCount(9);
+      const dialog = page.getByRole("dialog", { name });
+      await page.getByRole("button", { name, exact: true }).click();
+      await expect(dialog).toBeVisible();
+      const inPage = () => page.evaluate(() => {
+        const a = document.activeElement;
+        return a !== document.body && !a.closest(".popover");
+      });
+      for (let n = 0; !(await inPage()); n++) {
+        expect(n, "Tab should come back into the page").toBeLessThan(8);
+        await page.keyboard.press("Tab");
+      }
+      await expect(dialog).toBeHidden();
+      await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-expanded", "false");
+    });
+  });
+}
