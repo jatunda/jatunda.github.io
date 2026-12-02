@@ -81,8 +81,11 @@
 
   const drillById = (id) => DRILLS.find((d) => d.id === id);
 
-  // Saved settings: last Drill and Level, and mute.
-  const DEFAULT_SETTINGS = { drill: "find-a-set", level: "medium", muted: false };
+  // Saved settings: last Drill and Level, mute, and the three settings that
+  // can follow the device (Confetti, Shake, Key labels): "on", "off" or
+  // "device" (Device default).
+  const CHOICES = ["on", "off", "device"];
+  const DEFAULT_SETTINGS = { drill: "find-a-set", level: "medium", muted: false, confetti: "device", shake: "device", keyLabels: "device" };
 
   // Reads stored settings (a JSON string, or null), keeping each valid field
   // and falling back to the default for anything missing or invalid.
@@ -99,6 +102,21 @@
       drill: d && d.ready ? d.id : DEFAULT_SETTINGS.drill,
       level: LEVELS.includes(saved.level) ? saved.level : DEFAULT_SETTINGS.level,
       muted: typeof saved.muted === "boolean" ? saved.muted : DEFAULT_SETTINGS.muted,
+      confetti: CHOICES.includes(saved.confetti) ? saved.confetti : DEFAULT_SETTINGS.confetti,
+      shake: CHOICES.includes(saved.shake) ? saved.shake : DEFAULT_SETTINGS.shake,
+      keyLabels: CHOICES.includes(saved.keyLabels) ? saved.keyLabels : DEFAULT_SETTINGS.keyLabels,
+    };
+  }
+
+  // The on/off answer for Confetti, Shake and Key labels, given what the
+  // device asks for: { reducedMotion, finePointer } (a fine pointer that
+  // can hover, such as a mouse or trackpad).
+  function resolveSettings(settings, device) {
+    const resolve = (choice, deviceAnswer) => (choice === "device" ? deviceAnswer : choice === "on");
+    return {
+      confetti: resolve(settings.confetti, !device.reducedMotion),
+      shake: resolve(settings.shake, !device.reducedMotion),
+      keyLabels: resolve(settings.keyLabels, device.finePointer),
     };
   }
 
@@ -461,7 +479,7 @@
 
   return {
     ALL_CARDS, SET_SIZE, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, wrongTrioMessage, wrongValueMessage, cardName,
-    LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings,
+    LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings, resolveSettings,
     createRng, generatePuzzle, checkAnswer, revealAnswer,
     statsKey, computeStats,
     newGame, findSet, callNoSet, containsSet,

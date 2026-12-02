@@ -145,7 +145,7 @@ h1 {
   display: none;
 }
 
-/* Icon buttons: mute (later, stats and settings). */
+/* Icon buttons: mute and settings (later, stats). */
 .icons {
   display: flex;
   gap: 6px;
@@ -186,6 +186,68 @@ h1 {
 }
 #mute[aria-pressed="true"] .sound-off {
   display: inline;
+}
+.icon[aria-expanded="true"] {
+  border-color: var(--select);
+}
+.icon:focus-visible {
+  outline: 3px solid var(--select);
+  outline-offset: 2px;
+}
+
+/* A popover (Settings) floats over the page next to its button; page.js
+   places it. */
+.popover {
+  position: fixed;
+  z-index: 10;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  color: var(--text);
+  background: var(--card);
+  border: 2px solid var(--card-border);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+.popover[hidden] {
+  display: none;
+}
+.popover h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+.popover fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: none;
+}
+.popover fieldset:last-child {
+  margin-bottom: 0;
+}
+.popover legend {
+  width: 100%;
+  margin-bottom: 2px;
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.popover label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  cursor: pointer;
+}
+.popover input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--select);
 }
 
 .hint {
@@ -433,7 +495,14 @@ h1 {
   background: var(--card);
 }
 
-/* Wrong pick: only the answer area shakes. */
+/* With Key labels off, the hints are hidden (the keys still work). */
+:root[data-key-labels="off"] .key {
+  display: none;
+}
+
+/* Wrong pick: only the answer area shakes (page.js adds .shake only when
+   the Shake setting resolves to on, so On shakes even under reduced
+   motion). */
 .values.shake,
 .spread.shake {
   animation: shake 0.4s ease-in-out;
@@ -442,12 +511,6 @@ h1 {
   0%, 100% { transform: translateX(0); }
   20%, 60% { transform: translateX(-8px); }
   40%, 80% { transform: translateX(8px); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .values.shake,
-  .spread.shake {
-    animation-duration: 0.01s;
-  }
 }
 
 .controls {

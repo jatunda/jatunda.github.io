@@ -40,6 +40,12 @@
               <path class="sound-off" d="M16 9 L22 15 M22 9 L16 15" />
             </svg>
           </button>
+          <button type="button" id="settings-button" class="icon" aria-label="Settings" aria-expanded="false" aria-controls="settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M19.0 9.1 L19.4 10.4 L21.9 10.6 L21.9 13.4 L19.4 13.6 L19.0 14.9 L18.4 16.1 L20.0 18.0 L18.0 20.0 L16.1 18.4 L14.9 19.0 L13.6 19.4 L13.4 21.9 L10.6 21.9 L10.4 19.4 L9.1 19.0 L7.9 18.4 L6.0 20.0 L4.0 18.0 L5.6 16.1 L5.0 14.9 L4.6 13.6 L2.1 13.4 L2.1 10.6 L4.6 10.4 L5.0 9.1 L5.6 7.9 L4.0 6.0 L6.0 4.0 L7.9 5.6 L9.1 5.0 L10.4 4.6 L10.6 2.1 L13.4 2.1 L13.6 4.6 L14.9 5.0 L16.1 5.6 L18.0 4.0 L20.0 6.0 L18.4 7.9 Z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -84,6 +90,36 @@
           </section>
         </section>
       </main>
+    </div>
+
+    <!-- The Settings popover, opened by the Settings button. Each setting is
+         a group of radio buttons; page.js keeps them in step with the
+         saved settings. -->
+    <div id="settings" class="popover" role="dialog" aria-labelledby="settings-title" hidden>
+      <h2 id="settings-title">Settings</h2>
+      <fieldset data-setting="muted">
+        <legend>Sound</legend>
+        <label><input type="radio" name="muted" value="false" /> On</label>
+        <label><input type="radio" name="muted" value="true" /> Off</label>
+      </fieldset>
+      <fieldset data-setting="confetti">
+        <legend>Confetti</legend>
+        <label><input type="radio" name="confetti" value="on" /> On</label>
+        <label><input type="radio" name="confetti" value="off" /> Off</label>
+        <label><input type="radio" name="confetti" value="device" /> Device default</label>
+      </fieldset>
+      <fieldset data-setting="shake">
+        <legend>Shake</legend>
+        <label><input type="radio" name="shake" value="on" /> On</label>
+        <label><input type="radio" name="shake" value="off" /> Off</label>
+        <label><input type="radio" name="shake" value="device" /> Device default</label>
+      </fieldset>
+      <fieldset data-setting="keyLabels">
+        <legend>Key labels</legend>
+        <label><input type="radio" name="keyLabels" value="on" /> On</label>
+        <label><input type="radio" name="keyLabels" value="off" /> Off</label>
+        <label><input type="radio" name="keyLabels" value="device" /> Device default</label>
+      </fieldset>
     </div>
 
     <!-- Shared striped-shading patterns, referenced by every card. -->

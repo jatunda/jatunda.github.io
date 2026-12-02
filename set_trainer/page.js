@@ -47,6 +47,8 @@
   const panelEl = document.getElementById("drill-panel");
   const levelsEl = document.getElementById("levels");
   const muteBtn = document.getElementById("mute");
+  const settingsBtn = document.getElementById("settings-button");
+  const settingsEl = document.getElementById("settings");
   const selectEl = document.getElementById("drill-select");
   const hintEl = document.getElementById("hint");
   const givenEl = document.getElementById("given");
@@ -89,6 +91,20 @@
   }
 
   const settings = loadSettings();
+
+  // What the device asks for. A setting on Device default follows these,
+  // also when they change while the page is open.
+  const reducedMotionQuery = matchMedia("(prefers-reduced-motion: reduce)");
+  const finePointerQuery = matchMedia("(hover: hover) and (pointer: fine)");
+  // Confetti, Shake and Key labels as on/off (booleans), from the settings
+  // and the device.
+  let resolved = {};
+  function resolve() {
+    resolved = T.resolveSettings(settings, { reducedMotion: reducedMotionQuery.matches, finePointer: finePointerQuery.matches });
+    // CSS hides the key hints from the root element.
+    document.documentElement.dataset.keyLabels = resolved.keyLabels ? "on" : "off";
+  }
+  for (const q of [reducedMotionQuery, finePointerQuery]) q.addEventListener("change", resolve);
 
   // The current Puzzle and what the player has done with it. In Full Game
   // the whole game is one Puzzle: state.game holds it, and the Puzzle's
@@ -149,8 +165,10 @@
     }
   }
 
-  // Restart the shake on the answer area only (the Spread or the Value rows).
+  // Restart the shake on the answer area only (the Spread or the Value
+  // rows), when Shake is on.
   function shake(el) {
+    if (!resolved.shake) return;
     el.classList.remove("shake");
     void el.offsetWidth; // reflow so the animation replays
     el.classList.add("shake");
@@ -644,7 +662,63 @@
     if (state.over) newPuzzle();
   }
 
-  // --- Drill tabs and select, Level buttons, mute ---
+  // --- Popovers ---
+
+  // A popover: a panel that its button opens and closes. Esc or a click
+  // outside also closes it, and focus goes back to the button. One is open
+  // at a time; while one is open, game keys do nothing.
+  let openPopover = null;
+  function makePopover(button, panel) {
+    const pop = {
+      button,
+      panel,
+      open() {
+        if (openPopover) openPopover.close({ refocus: false });
+        openPopover = pop;
+        panel.hidden = false;
+        button.setAttribute("aria-expanded", "true");
+        placePopover(pop);
+        (panel.querySelector("input:checked, button, input") || panel).focus();
+      },
+      // refocus: put focus back on the button (not when focus has already
+      // moved to something else the player clicked).
+      close({ refocus = true } = {}) {
+        if (openPopover !== pop) return;
+        openPopover = null;
+        panel.hidden = true;
+        button.setAttribute("aria-expanded", "false");
+        if (refocus) button.focus();
+      },
+    };
+    button.addEventListener("click", () => (openPopover === pop ? pop.close() : pop.open()));
+    return pop;
+  }
+
+  // Beside its button where there is room (the sidebar), else below it,
+  // kept inside the window.
+  function placePopover({ button, panel }) {
+    const b = button.getBoundingClientRect();
+    const w = panel.offsetWidth;
+    const h = panel.offsetHeight;
+    const gap = 8;
+    const beside = b.right + gap + w <= innerWidth - gap;
+    const left = beside ? b.right + gap : b.right - w;
+    const top = beside ? b.bottom - h : b.bottom + gap;
+    panel.style.left = Math.max(gap, Math.min(left, innerWidth - w - gap)) + "px";
+    panel.style.top = Math.max(gap, Math.min(top, innerHeight - h - gap)) + "px";
+  }
+
+  // A click outside the open popover (and its button) closes it. Runs on
+  // click, after the click has moved focus, so focus only goes back to the
+  // button when nothing else took it.
+  document.addEventListener("click", (e) => {
+    if (!openPopover || openPopover.panel.contains(e.target) || openPopover.button.contains(e.target)) return;
+    const active = document.activeElement;
+    openPopover.close({ refocus: !active || active === document.body || openPopover.panel.contains(active) });
+  });
+  window.addEventListener("resize", () => openPopover && placePopover(openPopover));
+
+  // --- Drill tabs and select, Level buttons, mute, Settings ---
 
   // Two Drill pickers, one per layout: vertical tabs in the sidebar and a
   // select in the phone bar. CSS shows one of them.
@@ -700,6 +774,8 @@
       btn.setAttribute("aria-pressed", String(btn.dataset.level === settings.level));
     }
     muteBtn.setAttribute("aria-pressed", String(settings.muted));
+    for (const input of settingsEl.querySelectorAll("input")) input.checked = input.value === String(settings[input.name]);
+    resolve();
   }
 
   // Applies a settings change: save it, redraw, and start a fresh Puzzle if
@@ -720,12 +796,22 @@
     btn.addEventListener("click", () => applySettings({ level: btn.dataset.level }));
   }
   muteBtn.addEventListener("click", () => applySettings({ muted: !settings.muted }));
+  makePopover(settingsBtn, settingsEl);
+  // Each radio's name is its setting; Sound is the muted boolean.
+  settingsEl.addEventListener("change", (e) => {
+    const { name, value } = e.target;
+    applySettings({ [name]: name === "muted" ? value === "true" : value });
+  });
 
   nextBtn.addEventListener("click", next);
   newGameBtn.addEventListener("click", next);
   giveUpBtn.addEventListener("click", giveUp);
   noSetBtn.addEventListener("click", callNoSet);
   document.addEventListener("keydown", (e) => {
+    if (openPopover) {
+      if (e.key === "Escape") openPopover.close();
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     // Keys typed into the Drill select pick an option, not a card.
     if (e.target === selectEl) return;

@@ -164,20 +164,21 @@ test("pick size: a Find a Set pick is three cards", () => {
   assert.equal(T.drillById("nope"), undefined);
 });
 
+const DEFAULTS = { drill: "find-a-set", level: "medium", muted: false, confetti: "device", shake: "device", keyLabels: "device" };
+
 test("parseSettings: defaults when storage is empty or garbage", () => {
-  const def = { drill: "find-a-set", level: "medium", muted: false };
-  assert.deepEqual(T.DEFAULT_SETTINGS, def);
-  assert.deepEqual(T.parseSettings(null), def);
-  assert.deepEqual(T.parseSettings(""), def);
-  assert.deepEqual(T.parseSettings("{not json"), def);
-  assert.deepEqual(T.parseSettings("42"), def);
-  assert.deepEqual(T.parseSettings("null"), def);
+  assert.deepEqual(T.DEFAULT_SETTINGS, DEFAULTS);
+  assert.deepEqual(T.parseSettings(null), DEFAULTS);
+  assert.deepEqual(T.parseSettings(""), DEFAULTS);
+  assert.deepEqual(T.parseSettings("{not json"), DEFAULTS);
+  assert.deepEqual(T.parseSettings("42"), DEFAULTS);
+  assert.deepEqual(T.parseSettings("null"), DEFAULTS);
 });
 
 test("parseSettings: keeps valid saved values, replaces invalid ones field by field", () => {
   assert.deepEqual(
     T.parseSettings(JSON.stringify({ drill: "find-a-set", level: "hard", muted: true })),
-    { drill: "find-a-set", level: "hard", muted: true }
+    { ...DEFAULTS, level: "hard", muted: true }
   );
   assert.deepEqual(
     T.parseSettings(JSON.stringify({ drill: "bogus", level: "extreme", muted: "yes" })),
@@ -187,7 +188,50 @@ test("parseSettings: keeps valid saved values, replaces invalid ones field by fi
   // Full Game keeps the saved Level, though it has none of its own.
   assert.deepEqual(
     T.parseSettings(JSON.stringify({ drill: "full-game", level: "easy", muted: true })),
-    { drill: "full-game", level: "easy", muted: true }
+    { ...DEFAULTS, drill: "full-game", level: "easy", muted: true }
+  );
+});
+
+test("parseSettings: Confetti, Shake and Key labels keep on, off or device", () => {
+  for (const v of ["on", "off", "device"]) {
+    const s = T.parseSettings(JSON.stringify({ confetti: v, shake: v, keyLabels: v }));
+    assert.deepEqual([s.confetti, s.shake, s.keyLabels], [v, v, v]);
+  }
+  // Each field on its own: the others stay at their defaults.
+  assert.deepEqual(T.parseSettings(JSON.stringify({ shake: "on" })), { ...DEFAULTS, shake: "on" });
+  assert.deepEqual(T.parseSettings(JSON.stringify({ keyLabels: "off", confetti: "on" })), { ...DEFAULTS, keyLabels: "off", confetti: "on" });
+});
+
+test("parseSettings: an invalid Confetti, Shake or Key labels value falls back to device", () => {
+  for (const bad of [true, false, "yes", "ON", "", 1, null, {}]) {
+    const s = T.parseSettings(JSON.stringify({ confetti: bad, shake: bad, keyLabels: bad, level: "hard" }));
+    assert.deepEqual(s, { ...DEFAULTS, level: "hard" }, JSON.stringify(bad));
+  }
+});
+
+// Every choice, under both answers from the device.
+test("resolveSettings: on and off ignore the device; device follows it", () => {
+  const resolve = (choice, device) => T.resolveSettings({ confetti: choice, shake: choice, keyLabels: choice }, device);
+  for (const reducedMotion of [false, true]) {
+    for (const finePointer of [false, true]) {
+      const device = { reducedMotion, finePointer };
+      assert.deepEqual(resolve("on", device), { confetti: true, shake: true, keyLabels: true });
+      assert.deepEqual(resolve("off", device), { confetti: false, shake: false, keyLabels: false });
+      // Confetti and Shake are off under reduced motion; Key labels show
+      // with a fine pointer that can hover.
+      assert.deepEqual(resolve("device", device), { confetti: !reducedMotion, shake: !reducedMotion, keyLabels: finePointer });
+    }
+  }
+});
+
+test("resolveSettings: each setting resolves on its own", () => {
+  assert.deepEqual(
+    T.resolveSettings({ confetti: "on", shake: "device", keyLabels: "off" }, { reducedMotion: true, finePointer: true }),
+    { confetti: true, shake: false, keyLabels: false }
+  );
+  assert.deepEqual(
+    T.resolveSettings({ confetti: "device", shake: "off", keyLabels: "device" }, { reducedMotion: false, finePointer: true }),
+    { confetti: true, shake: false, keyLabels: true }
   );
 });
 
