@@ -883,26 +883,46 @@ test("Full Game: a found Set at 12 cards is replaced in place from the deck", ()
   assert.deepEqual(g.table.length, 12, "the old game value is unchanged");
 });
 
-test("Full Game: a found Set above 12 cards is not replaced", () => {
+// A table of n cards with the Set 0000/1111/2222 at the given indices and
+// other cards everywhere else.
+const SET_CARDS = [[0, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2]];
+function tableWithSetAt(n, picks) {
+  const others = T.ALL_CARDS.filter((c) => !SET_CARDS.some((x) => key(x) === key(c)));
+  let o = 0;
+  return Array.from({ length: n }, (_, i) => (picks.includes(i) ? SET_CARDS[picks.indexOf(i)] : others[o++]));
+}
+
+// When the found Set is not refilled, the last line (last 3 cards) fills
+// the gaps: kept is the old index of each card in the new table, worked
+// out by hand.
+for (const { name, n, deck, picks, kept } of [
+  { name: "15 cards, Set outside the last line", n: 15, deck: 30, picks: [1, 5, 9], kept: [0, 12, 2, 3, 4, 13, 6, 7, 8, 14, 10, 11] },
+  { name: "15 cards, one Set card in the last line", n: 15, deck: 30, picks: [13, 2, 7], kept: [0, 1, 12, 3, 4, 5, 6, 14, 8, 9, 10, 11] },
+  { name: "15 cards, two Set cards in the last line", n: 15, deck: 30, picks: [12, 4, 14], kept: [0, 1, 2, 3, 13, 5, 6, 7, 8, 9, 10, 11] },
+  { name: "15 cards, Set is the last line", n: 15, deck: 30, picks: [14, 12, 13], kept: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  { name: "12 cards, deck empty", n: 12, deck: 0, picks: [10, 0, 3], kept: [9, 1, 2, 11, 4, 5, 6, 7, 8] },
+  { name: "18 cards", n: 18, deck: 30, picks: [0, 1, 2], kept: [15, 16, 17, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] },
+  { name: "21 cards", n: 21, deck: 30, picks: [5, 20, 10], kept: [0, 1, 2, 3, 4, 18, 6, 7, 8, 9, 19, 11, 12, 13, 14, 15, 16, 17] },
+]) {
+  test(`Full Game: a found Set not refilled is filled from the last line (${name})`, () => {
+    const table = tableWithSetAt(n, picks);
+    const rest = T.ALL_CARDS.filter((c) => !table.some((t) => key(t) === key(c))).slice(0, deck);
+    const { correct, game } = T.findSet(gameOf(table, rest), picks);
+    assert.equal(correct, true);
+    assert.deepEqual(game.table.map(key), kept.map((i) => key(table[i])));
+    assert.deepEqual(game.deck, rest);
+    // Every card not in the Set and not in the last line keeps its index.
+    table.forEach((c, i) => picks.includes(i) || i >= n - 3 || assert.equal(key(game.table[i]), key(c)));
+  });
+}
+
+test("Full Game: a found Set above 12 cards after a No Set call is not replaced", () => {
   const { table, deck } = setFreeTable(12);
-  const extra = deck.slice(0, 3);
   const g0 = T.callNoSet(gameOf(table, deck)).game; // now 15 cards
-  assert.equal(g0.table.length, 15);
   const picks = firstSet(g0.table);
-  const { correct, game } = T.findSet(g0, picks);
-  assert.equal(correct, true);
+  const { game } = T.findSet(g0, picks);
   assert.equal(game.table.length, 12);
   assert.equal(game.deck.length, g0.deck.length);
-  assert.deepEqual(game.table, g0.table.filter((_, i) => !picks.includes(i)));
-  assert.ok(extra.every((c) => g0.table.some((t) => key(t) === key(c))));
-});
-
-test("Full Game: with the deck empty, a found Set just leaves the table", () => {
-  const table = deal(12);
-  const picks = firstSet(table);
-  const { game } = T.findSet(gameOf(table, []), picks);
-  assert.equal(game.table.length, 9);
-  assert.deepEqual(game.deck, []);
 });
 
 test("Full Game: a wrong pick counts and changes nothing else", () => {

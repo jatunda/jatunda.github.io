@@ -259,3 +259,44 @@ for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 
     });
   });
 }
+
+// A found Set at 15 cards is not refilled: the last line fills the gaps.
+// The deck is stacked so that after a No Set call the table holds the Set
+// at places 1, 5 and 12 (one card in the last line, two outside it).
+const completer = (a, b) => [...a].map((v, i) => String((6 - Number(v) - Number(b[i])) % 3)).join("");
+const CAP_12_THEN_SET = [...CAP_18.slice(0, 12), completer(CAP_18[1], CAP_18[5])];
+const EVIDENCE = process.env.EVIDENCE_DIR;
+
+for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 }]) {
+  test.describe(`${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("Full Game: a Set found at 15 cards is filled from the last line; the other cards keep their places and keys", async ({ page }) => {
+      await page.addInitScript(stackTheDeck, CAP_12_THEN_SET);
+      await page.goto("/set_trainer.html?seed=c4");
+      await chooseDrill(page, "Full Game");
+      await page.getByRole("button", { name: /^No Set/ }).click();
+      await expect(spreadCards(page)).toHaveCount(15);
+      const shape15 = await shape(page);
+      const names = await cardNames(page);
+      const before = await places(page);
+      const trio = [1, 5, 12];
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/${viewport.width}-15-before.png` });
+      for (const i of trio) await spreadCards(page).nth(i).click();
+      await expect(spreadCards(page)).toHaveCount(12);
+      await expect(spreadCards(page).and(page.locator(".dealt"))).toHaveCount(0); // no new cards
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/${viewport.width}-15-after.png` });
+      const after = await places(page);
+      const now = await cardNames(page);
+      const cellAndKey = (p) => ({ cell: p.cell, key: p.key });
+      // Cards 13 and 14 (the rest of the last line) move into the gaps.
+      expect([now[1], now[5]]).toEqual([names[13], names[14]]);
+      for (let i = 0; i < 12; i++) {
+        expect(cellAndKey(after[i]), `place ${i}`).toEqual(cellAndKey(before[i]));
+        if (!trio.includes(i)) expect(now[i]).toBe(names[i]);
+      }
+      expect(await shape(page)).toEqual(shape15);
+      await expectNoScroll(page, "12 cards after 15");
+    });
+  });
+}

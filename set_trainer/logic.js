@@ -541,7 +541,9 @@
 
   // picks: three table indices. A found Set leaves the table; while the
   // table is then under 12 and the deck has cards, new cards fill its places.
-  // Otherwise the rest of the table closes up.
+  // Otherwise the table loses its last line, as players do it: the cards
+  // left in the last line (last 3 cards) move into the gaps before it, in
+  // order, so every other card keeps its place.
   function findSet(game, picks) {
     refuseIfOver(game);
     const cards = pickedCards(game.table, picks, SET_SIZE);
@@ -550,8 +552,14 @@
     const deck = game.deck.slice();
     const table = refill
       ? game.table.map((c, i) => (picks.includes(i) ? deck.shift() : c))
-      : game.table.filter((c, i) => !picks.includes(i));
+      : fillFromLastLine(game.table, picks);
     return { correct: true, game: withOver({ ...game, deck, table, setsFound: game.setsFound + 1 }) };
+  }
+
+  function fillFromLastLine(table, picks) {
+    const lastLine = table.length - SET_SIZE;
+    const movers = table.filter((c, i) => i >= lastLine && !picks.includes(i));
+    return table.slice(0, lastLine).map((c, i) => (picks.includes(i) ? movers.shift() : c));
   }
 
   // A right No Set call deals 3 more cards (the deck always has them: with
