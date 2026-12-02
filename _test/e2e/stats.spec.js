@@ -237,3 +237,56 @@ for (const name of ["Stats", "Settings"]) {
     });
   });
 }
+
+test("a click on a disabled control outside closes the popover, and the next click acts", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await expect(spreadCards(page)).toHaveCount(9);
+  const next = page.getByRole("button", { name: /^Next/ });
+  await expect(next).toBeDisabled();
+  await statsButton(page).click();
+  await expect(popover(page)).toBeVisible();
+  await next.click({ force: true });
+  await expect(popover(page)).toBeHidden();
+  await expect(statsButton(page)).toBeFocused();
+  // The press that closed it is spent: Enter on the next button (Mute)
+  // presses it, and the next click picks a card.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Mute" })).toHaveAttribute("aria-pressed", "true");
+  await spreadCards(page).nth(0).click();
+  await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("crossing between the sidebar and the phone bar closes an open popover; focus goes to a button in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/set_trainer.html?seed=s1");
+  await statsButton(page).click();
+  await expect(popover(page)).toBeVisible();
+  // To the phone bar, where the Stats icon is hidden.
+  await page.setViewportSize({ width: 375, height: 740 });
+  await expect(popover(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Settings" })).toBeFocused();
+  await expect(page.locator("#stats-button")).toHaveAttribute("aria-expanded", "false"); // hidden here
+
+  // Stats from the Settings popover, then back to the sidebar.
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Stats" }).click();
+  await expect(popover(page)).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(popover(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "Settings" })).toBeFocused();
+});
+
+test("on a phone, the Settings icon reads expanded while Stats, opened from it, is open", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 740 });
+  await page.goto("/set_trainer.html?seed=s1");
+  const settingsButton = page.getByRole("button", { name: "Settings" });
+  await settingsButton.click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Stats" }).click();
+  await expect(popover(page)).toBeVisible();
+  await expect(settingsButton).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Escape");
+  await expect(popover(page)).toBeHidden();
+  await expect(settingsButton).toHaveAttribute("aria-expanded", "false");
+  await expect(settingsButton).toBeFocused();
+});

@@ -205,16 +205,20 @@ async function expectPlaced(page) {
 }
 
 test("the popover opens beside its button on a wide window, below it on a phone, and follows a resize", async ({ page }) => {
+  // (A resize across the two layouts closes it: see stats.spec.js.)
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/set_trainer.html?seed=s1");
   await openSettings(page);
   await expectPlaced(page);
-  await page.setViewportSize({ width: 375, height: 700 });
+  await page.setViewportSize({ width: 900, height: 600 });
   // The popover moves on the resize event, a moment after the resize.
   await expect(() => expectPlaced(page)).toPass({ timeout: 2000 });
   await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 375, height: 700 });
   await openSettings(page);
   await expectPlaced(page);
+  await page.setViewportSize({ width: 420, height: 640 });
+  await expect(() => expectPlaced(page)).toPass({ timeout: 2000 });
 });
 
 test("axe: no serious or critical violations with the Settings popover open", async ({ page }) => {

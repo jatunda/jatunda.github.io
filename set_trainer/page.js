@@ -1103,7 +1103,8 @@
         openPopover = pop;
         pop.anchor = anchor;
         panel.hidden = false;
-        button.setAttribute("aria-expanded", "true");
+        // The anchor too: Settings opened it, on a phone.
+        for (const b of [button, anchor]) b.setAttribute("aria-expanded", "true");
         placePopover(pop);
         (panel.querySelector("input:checked") || panel).focus();
       },
@@ -1113,7 +1114,7 @@
         if (openPopover !== pop) return;
         openPopover = null;
         panel.hidden = true;
-        button.setAttribute("aria-expanded", "false");
+        for (const b of [button, pop.anchor]) b.setAttribute("aria-expanded", "false");
         if (refocus) pop.anchor.focus();
       },
     };
@@ -1144,31 +1145,51 @@
     panel.style.top = Math.max(gap, Math.min(top, innerHeight - h - gap)) + "px";
   }
 
-  // A click outside the open popover closes it, and does nothing else: the
+  // A press outside the open popover closes it, and does nothing else: the
   // card, button, link or select under it does not act, and takes no
-  // focus, so focus goes back to the anchor. (A click on the anchor itself
-  // closes it the same way.) Both listeners run in the capture phase,
-  // before the clicked control. Another popover's button is the exception:
-  // it takes focus on mousedown, which closes this popover (focusin
-  // above), and then opens its own.
+  // focus, so focus goes back to the anchor. It closes on pointerdown, which
+  // a disabled control gets too (it gets no click); cancelling it keeps the
+  // mousedown, and so the focus, from the control, and the click that
+  // follows is swallowed. A click on the anchor itself closes the popover
+  // on the click. The listeners run in the capture phase, before the
+  // pressed control. Another popover's button is the exception: it takes
+  // focus on mousedown, which closes this popover (focusin above), and
+  // then opens its own.
+  // The last press closed a popover, so its click does nothing (until the
+  // next press or key).
+  let spentPress = false;
+  document.addEventListener("keydown", () => (spentPress = false), true);
   document.addEventListener(
-    "mousedown",
+    "pointerdown",
     (e) => {
-      if (openPopover && !openPopover.panel.contains(e.target) && !popoverButtons.some((b) => b.contains(e.target))) e.preventDefault();
+      spentPress = false;
+      if (!openPopover || openPopover.panel.contains(e.target) || popoverButtons.some((b) => b.contains(e.target))) return;
+      e.preventDefault();
+      spentPress = true;
+      openPopover.close();
     },
     true
   );
   document.addEventListener(
     "click",
     (e) => {
-      if (!openPopover || openPopover.panel.contains(e.target)) return;
+      if (!spentPress && (!openPopover || openPopover.panel.contains(e.target))) return;
       e.preventDefault();
       e.stopPropagation();
-      openPopover.close();
+      if (openPopover) openPopover.close();
     },
     true
   );
   window.addEventListener("resize", () => openPopover && placePopover(openPopover));
+  // The sidebar and the phone bar (style.css's breakpoint) show different
+  // buttons, so crossing between them closes an open popover, whose anchor
+  // may now be hidden. Focus goes to the anchor if it shows, else Settings.
+  matchMedia("(min-width: 700px) and (min-height: 520px)").addEventListener("change", () => {
+    if (!openPopover) return;
+    const { anchor } = openPopover;
+    openPopover.close({ refocus: false });
+    (anchor.getClientRects().length ? anchor : settingsBtn).focus();
+  });
 
   // --- Drill tabs and select, Level buttons, mute, Stats, Settings ---
 
