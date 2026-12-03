@@ -241,6 +241,54 @@ for (const viewport of [{ width: 640, height: 360 }, { width: 740, height: 375 }
   });
 }
 
+// A resize mid-game, before the last No Set call, is laid out then; at
+// Game over the window has not changed since, so the panel keeps the cards
+// where they were.
+for (const [from, to] of [
+  [{ width: 1280, height: 800 }, { width: 1024, height: 700 }],
+  [{ width: 812, height: 375 }, { width: 740, height: 375 }],
+]) {
+  test.describe(`${from.width}x${from.height}, then ${to.width}x${to.height} mid-game`, () => {
+    test.use({ viewport: from });
+
+    test("the Game over panel keeps the cards as they were", async ({ page }) => {
+      await page.addInitScript(stackTheDeck, NO_SET_15);
+      await page.addInitScript(recordCardsAtGameOver);
+      await page.goto("/set_trainer.html?seed=g3");
+      await chooseDrill(page, "Full Game");
+      await expect(spreadCards(page)).toHaveCount(12);
+      await page.setViewportSize(to);
+      await afterLayout(page);
+      await page.getByRole("button", { name: /^No Set/ }).click();
+      await expect(endScreen(page)).toBeVisible();
+      await afterLayout(page);
+      expect(await page.evaluate(() => window.cardBoxesOnPage()), "the cards keep their size and places").toEqual(await page.evaluate(() => window.cardsAtGameOver));
+    });
+  });
+}
+
+// A resize during Game over lays the table out again (hiding the panel to
+// measure) and keeps the scroll position: the page does not jump back up.
+// (1024x519 does not scroll for the cards, only for the panel.)
+test.describe("1024x519 to 1000x519 during Game over, scrolled down", () => {
+  test.use({ viewport: { width: 1024, height: 519 } });
+
+  test("the page keeps its scroll position", async ({ page }) => {
+    await page.addInitScript(stackTheDeck, NO_SET_15);
+    await page.goto("/set_trainer.html?seed=g3");
+    await chooseDrill(page, "Full Game");
+    await expect(spreadCards(page)).toHaveCount(12);
+    await page.getByRole("button", { name: /^No Set/ }).click();
+    await expect(endScreen(page)).toBeVisible();
+    await page.evaluate(() => scrollTo(0, 100));
+    expect(await page.evaluate(() => scrollY)).toBe(100);
+    await page.setViewportSize({ width: 1000, height: 519 });
+    await afterLayout(page);
+    await expect(endScreen(page)).toBeVisible();
+    expect(await page.evaluate(() => scrollY), "scroll position").toBe(100);
+  });
+});
+
 // A real change of the window's size during Game over (a rotation, say)
 // lays the table out again for the new window: the cards stay inside the
 // board, and the page does not scroll sideways.
