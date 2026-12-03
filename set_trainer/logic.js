@@ -746,10 +746,10 @@
   // short window, scrolled): the cards are as big as fit width x height,
   // but at least minCardSide on their short side where the width allows,
   // and of the layouts that keep them that big, the one with the shortest
-  // board wins. usedHeight says how tall the board must be. (No
-  // maxCardWidth: grown cards are at their minimum, never bigger than
-  // before a Full Game's new line.)
-  function growLayout({ width, height, count, given = 0, lines, orientation }) {
+  // board wins. usedHeight says how tall the board must be. maxCardWidth
+  // works as in chooseLayout: a Full Game's new line never makes the cards
+  // bigger, even where they were under minCardSide.
+  function growLayout({ width, height, count, given = 0, lines, orientation, maxCardWidth }) {
     const area = { width, height, count, given };
     const minScale = LAYOUT.minCardSide / Math.min(...SHAPES_BY_ORIENTATION.portrait);
     const candidates = [];
@@ -757,7 +757,7 @@
       for (const o of orientation ? [orientation] : ["portrait", "landscape"]) {
         const widthScale = fitScale({ ...area, height: Infinity }, l, o).scale;
         const fits = fitScale(area, l, o);
-        const layout = sized({ ...fits, scale: Math.max(fits.scale, Math.min(minScale, widthScale)) });
+        const layout = sized({ ...fits, scale: Math.max(fits.scale, Math.min(minScale, widthScale)) }, maxCardWidth);
         candidates.push({ ...layout, ...usedSpace(layout, given) });
       }
     // The first shortest: candidates are in tie-break order. Where the

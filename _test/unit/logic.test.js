@@ -1266,6 +1266,18 @@ test("chooseLayoutOrScroll: a Full Game's grown board is grown at the deal for p
   assert.equal(T.chooseLayoutOrScroll({ width: 900, height: 700, scrollArea: { width: 900, height: 800 }, count: 12, given: 0 }).boardHeight, 700);
 });
 
+test("chooseLayoutOrScroll: a Full Game's new line on a grown board never makes the cards bigger", () => {
+  // 3 rows of portrait cards in the 380 x 60 board grow to 44 x 61 at 21
+  // cards (see above). Cards 40px wide before the new line (as the 21-card
+  // exception leaves them, 7 columns too wide for 44px) stay 40 wide,
+  // 57 tall (the biggest card drawn 40 wide, as in chooseLayout), and the
+  // board 3 * 57 + 20 = 191px.
+  const kept = { width: 380, height: 20, scrollArea: { width: 380, height: 60 }, given: 0, lines: "rows", orientation: "portrait", scroll: true };
+  assert.equal(T.chooseLayoutOrScroll({ ...kept, count: 21 }).cardWidth, 44);
+  const l = T.chooseLayoutOrScroll({ ...kept, count: 21, maxCardWidth: 40 });
+  assert.deepEqual([l.cardWidth, l.cardHeight, l.usedHeight], [40, 57, 191]);
+});
+
 // The Value grid's minimum width as the page measures it at the default
 // font size: a 72px label (4.5em) and 3 Value buttons of 44px, 8px apart.
 const VALUES_MIN_WIDTH = 228;
