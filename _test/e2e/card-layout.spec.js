@@ -389,10 +389,10 @@ for (const viewport of [SIZES.landscapeSmall, SIZES.phoneSmall, SIZES.landscapeS
       for (const count of [15, 18, 21]) {
         await page.getByRole("button", { name: /^No Set/ }).click();
         await expect(spreadCards(page)).toHaveCount(count);
-        // 21 cards in 320px are 7 rows of landscape cards in what the
-        // window's height leaves after three stacked buttons: the biggest
-        // that fit are just under the minimum.
-        await expectPlayableAfterScroll(page, `${count} cards`, count === 21 && viewport === SIZES.phoneSmall ? 40 : MIN_CARD_SIDE);
+        // 21 cards in 320px are 7 rows of landscape cards: where the
+        // window's height leaves too little room for them at 44px, the
+        // board grows.
+        await expectPlayableAfterScroll(page, `${count} cards`);
       }
       if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/short-${viewport.width}x${viewport.height}-full-game-21-scrolled.png` });
     });

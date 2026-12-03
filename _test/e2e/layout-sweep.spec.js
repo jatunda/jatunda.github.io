@@ -21,7 +21,7 @@ const { SIZES, BOUNDARIES, LAYOUT_SWEEP, VERY_SHORT, label } = require("./sizes"
 // Value and button can be scrolled to, whole and uncovered.
 const MIN_SIDE = 44;
 const FULL_GAME_21_MIN_SIDE = 37;
-const FULL_GAME_21_UNDER_44 = [SIZES.phoneSmall, SIZES.phoneNarrow, SIZES.phoneShort, SIZES.smallWindow, BOUNDARIES.fullGameFitsAtDeal, SIZES.veryShort];
+const FULL_GAME_21_UNDER_44 = [SIZES.phoneNarrow, SIZES.phoneShort, SIZES.smallWindow, BOUNDARIES.fullGameFitsAtDeal, SIZES.veryShort];
 
 const LEVELLED = ["Find a Set", "Pair Up", "Pick the Completer", "Set or No Set"];
 

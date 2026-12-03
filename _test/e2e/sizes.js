@@ -16,7 +16,7 @@ const size = (width, height, why) => Object.defineProperty({ width, height }, "w
 
 const SIZES = {
   // Phones held upright: the compact top bar, cards in 3 columns.
-  phoneSmall: size(320, 480, "the smallest phone (iPhone SE 1st gen): every Drill scrolls; Full Game's 21 cards are under 44px (spec exception; QA: a shrinking table left scroll mode)"),
+  phoneSmall: size(320, 480, "the smallest phone (iPhone SE 1st gen): every Drill scrolls; Full Game's board grows at 21 cards so they keep 44px, and the page follows No Set (QA: a shrinking table left scroll mode)"),
   phoneNarrow: size(360, 740, "the common Android width, the narrowest common phone: no sideways scroll, tap targets of 44px"),
   phoneShort: size(375, 667, "iPhone SE 2nd/3rd gen, the shortest common phone: Complete the Card fits without scrolling (QA: its board scrolled inside)"),
   phone: size(375, 740, "the everyday phone: 3 columns, the compact top bar, Full Game planned for 18 cards"),
