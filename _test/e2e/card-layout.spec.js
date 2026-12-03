@@ -425,7 +425,7 @@ for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }
 test.describe("a short window, then room again", () => {
   test.use({ viewport: { width: 568, height: 320 } });
 
-  test("the page stops scrolling on a taller window, and on Complete the Card", async ({ page }) => {
+  test("the page stops scrolling on a taller window", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=c1");
     await chooseDrill(page, "Set or No Set");
     await levelButton(page, "Hard").click();
@@ -437,9 +437,6 @@ test.describe("a short window, then room again", () => {
     await expectCentred(page, "taller window");
     await page.setViewportSize({ width: 568, height: 320 });
     await expect.poll(scrolls).toBe(true);
-    await chooseDrill(page, "Complete the Card");
-    await expect(page.getByRole("group", { name: "Completing card" })).toBeVisible();
-    await expectNoScroll(page, "Complete the Card");
   });
 });
 

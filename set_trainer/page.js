@@ -710,20 +710,26 @@
   // - "shrink" (Full Game, cards taken without refill): keep the direction,
   //   orientation and scrolling; the cards grow back to the biggest that
   //   fits, and where that is their size already, they stay where they were.
-  // Complete the Card has no Spread and keeps its own layout.
+  // Complete the Card has no Spread: its tray goes above or left of the
+  // Value grid (T.chooseValuesLayout).
   // On a window too short for cards of a usable size, the page scrolls
   // (T.chooseLayoutOrScroll).
   function layOut(change) {
     const before = state.layout;
-    if (T.drillById(settings.drill).answerBy !== "cards") {
-      appEl.classList.remove("scroll");
-      state.area = boardArea();
-      state.layout = null;
-      boardEl.dataset.lines = "values";
-      return;
-    }
     const y = scrollY;
     const areas = boardAreas();
+    if (T.drillById(settings.drill).answerBy !== "cards") {
+      const chosen = T.chooseValuesLayout({ ...areas.fit, scrollArea: areas.scroll });
+      setScroll(chosen.scroll, y);
+      state.area = chosen.scroll ? areas.scroll : areas.fit;
+      state.windowSize = windowSize();
+      state.layout = null;
+      boardEl.dataset.lines = "values";
+      boardEl.dataset.tray = chosen.tray;
+      boardEl.style.setProperty("--card-w", chosen.cardWidth + "px");
+      boardEl.style.setProperty("--card-h", chosen.cardHeight + "px");
+      return;
+    }
     const fixed =
       before && change !== "new"
         ? { lines: before.lines, orientation: before.orientation, scroll: before.scroll }
@@ -740,6 +746,7 @@
     state.layout = layout;
 
     boardEl.dataset.lines = layout.lines;
+    delete boardEl.dataset.tray;
     boardEl.dataset.orientation = layout.orientation;
     const px = { "--card-w": layout.cardWidth, "--card-h": layout.cardHeight, "--lead-x": layout.leadX, "--lead-y": layout.leadY };
     for (const k in px) boardEl.style.setProperty(k, px[k] + "px");
@@ -782,10 +789,15 @@
     layOut("new");
   }).observe(boardEl);
 
-  // The gaps, tray padding and tray scale come from the logic module, so
-  // the page draws the sizes chooseLayout worked with.
+  // The gaps, tray padding, tray scale and Value grid sizes come from the
+  // logic module, so the page draws the sizes chooseLayout and
+  // chooseValuesLayout worked with.
   function setLayoutConstants() {
-    const { gap, trayPadding, trayGap, trayScale } = T.LAYOUT;
+    const { gap, trayPadding, trayGap, trayScale, valueSide, valueGap, valuesTop, valuesMinWidth } = T.LAYOUT;
+    boardEl.style.setProperty("--value-side", valueSide + "px");
+    boardEl.style.setProperty("--value-gap", valueGap + "px");
+    boardEl.style.setProperty("--values-top", valuesTop + "px");
+    boardEl.style.setProperty("--values-min-w", valuesMinWidth + "px");
     boardEl.style.setProperty("--gap", gap + "px");
     boardEl.style.setProperty("--tray-pad", trayPadding + "px");
     boardEl.style.setProperty("--tray-gap", trayGap + "px");

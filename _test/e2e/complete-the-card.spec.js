@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { WORDS, parse, givenCards, names, readStats, hintButton, revealButton } = require("./helpers");
+const { WORDS, parse, givenCards, names, readStats, hintButton, revealButton, chooseDrill } = require("./helpers");
 
 const ATTRIBUTES = ["number", "shape", "color", "shading"];
 // The key for attribute row r, Value v: one keyboard row per attribute.
@@ -13,7 +13,7 @@ const valueButton = (page, r, v) => row(page, ATTRIBUTES[r]).getByRole("button",
 // Opens Complete the Card and works out the answer from the given cards' names.
 async function open(page, seed) {
   await page.goto(`/set_trainer.html?seed=${seed}`);
-  await page.getByRole("tab", { name: "Complete the Card" }).click();
+  await chooseDrill(page, "Complete the Card");
   await expect(givenCards(page)).toHaveCount(2);
   const [a, b] = (await names(givenCards(page))).map(parse);
   const answer = a.map((v, i) => (6 - v - b[i]) % 3);
@@ -140,3 +140,61 @@ test("axe: no serious or critical violations, including after a wrong Value", as
   await valueButton(page, 0, answer[0]).click();
   await scan();
 });
+
+// The board shows the tray and the Value grid whole: no scroll box inside
+// it. On a window too short for that (Value buttons under 44px, Eric's
+// rule for every Drill), the page scrolls, and scrolled down to the board
+// the given cards, the Values, the status line and the buttons all fit.
+const EVIDENCE = process.env.EVIDENCE_DIR;
+async function expectAllOnScreen(page, where) {
+  const m = await page.evaluate(() => {
+    const box = (el) => el.getBoundingClientRect().toJSON();
+    const shown = (el) => el.getClientRects().length > 0;
+    const board = document.getElementById("board");
+    return {
+      inner: board.scrollHeight - board.clientHeight,
+      items: [...document.querySelectorAll("#given .card, #values .value, #status"), ...document.querySelectorAll(".actions button")].filter(shown).map(box),
+      values: [...document.querySelectorAll("#values .value")].map(box),
+      given: [...document.querySelectorAll("#given .card")].map(box),
+      innerWidth,
+      innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+    };
+  });
+  expect(m.inner, `${where}: no scroll box in the board`).toBeLessThanOrEqual(0);
+  expect(m.scrollWidth, `${where}: no sideways scroll`).toBeLessThanOrEqual(m.innerWidth);
+  expect(m.values).toHaveLength(12);
+  for (const v of m.values) expect(Math.min(v.width, v.height), `${where}: Value button size`).toBeGreaterThanOrEqual(44);
+  // The tray's 3 cards sit side by side, 10px apart.
+  for (let i = 1; i < m.given.length; i++) expect(m.given[i].left - m.given[i - 1].right, `${where}: tray gap ${i}`).toBeCloseTo(10, 0);
+  for (const [i, c] of m.items.entries())
+    expect(c.left >= -1 && c.top >= -1 && c.right <= m.innerWidth + 1 && c.bottom <= m.innerHeight + 1, `${where}: item ${i} on screen`).toBe(true);
+}
+const pageScrolls = (page) => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
+
+for (const viewport of [{ width: 568, height: 320 }, { width: 640, height: 360 }, { width: 740, height: 375 }]) {
+  test.describe(`a short window, ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("scrolled to the board, the given cards, the Values and the buttons all fit the window", async ({ page }) => {
+      await open(page, "c1");
+      expect(await pageScrolls(page), "the page scrolls").toBe(true);
+      await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h5-${viewport.width}x${viewport.height}-complete-the-card-scrolled.png` });
+      await expectAllOnScreen(page, `${viewport.width}x${viewport.height}`);
+    });
+  });
+}
+
+for (const viewport of [{ width: 375, height: 667 }, { width: 375, height: 740 }, { width: 1024, height: 519 }, { width: 1280, height: 720 }]) {
+  test.describe(`${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("the page does not scroll, and the tray and Values all show", async ({ page }) => {
+      await open(page, "c1");
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h5-${viewport.width}x${viewport.height}-complete-the-card.png` });
+      expect(await pageScrolls(page), "the page scrolls").toBe(false);
+      await expectAllOnScreen(page, `${viewport.width}x${viewport.height}`);
+    });
+  });
+}

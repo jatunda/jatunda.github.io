@@ -1201,6 +1201,46 @@ test("chooseLayoutOrScroll: passing scroll keeps the page as it is within a Full
   assert.deepEqual([grown.cardWidth, grown.cardHeight], [36, 25]);
 });
 
+test("chooseValuesLayout: Complete the Card on a phone held upright: the tray above the Value grid, as wide as the tray allows", () => {
+  // The Value grid is 4 rows of 44px with 12px gaps under 6px of room:
+  // 218px. In 343 x 380, the tray above may be 380 - 218 - 14 = 148px
+  // tall (cards of 140k plus 20 padding: k = 0.914), but it is at most
+  // 300px wide (3 cards of 100k, 2 gaps and the padding: k = 0.867).
+  const l = T.chooseValuesLayout({ width: 343, height: 380, scrollArea: { width: 343, height: 540 } });
+  assert.deepEqual([l.tray, l.cardWidth, l.cardHeight, l.scroll], ["above", 86, 121, false]);
+});
+
+test("chooseValuesLayout: on a wide, short board the tray goes left of the Value grid, where its cards are bigger", () => {
+  // 992 x 305 (a laptop at 1024 x 519): above the 218px grid, the tray's
+  // cards would be 37 x 53 ((305 - 218 - 14 - 20) / 140). Left of it, the
+  // tray may be 305px tall and leaves the grid its 228px (a 72px label and
+  // 3 buttons of 44px with 8px gaps): the 300px cap decides, 86 x 121.
+  const l = T.chooseValuesLayout({ width: 992, height: 305, scrollArea: { width: 992, height: 445 } });
+  assert.deepEqual([l.tray, l.cardWidth, l.cardHeight, l.scroll], ["left", 86, 121, false]);
+});
+
+test("chooseValuesLayout: where the Value grid does not fit the board, the page scrolls and the grid and tray get the scrolled board", () => {
+  // A phone on its side (740 x 375): the 160px board under the header has
+  // no room for the 218px Value grid. Scrolled, the board is 708 x 300:
+  // the tray left of the grid, 86 x 121 (the 300px cap).
+  const l = T.chooseValuesLayout({ width: 708, height: 160, scrollArea: { width: 708, height: 300 } });
+  assert.deepEqual([l.tray, l.cardWidth, l.cardHeight, l.scroll], ["left", 86, 121, true]);
+});
+
+test("chooseValuesLayout: where the tray's cards would be under 3/4 of 44px, the page scrolls", () => {
+  // 288 x 260: the grid fits, but above it the tray's cards are 5px wide
+  // ((260 - 218 - 14 - 20) / 140) and left of it there is no room. In the
+  // scrolled 288 x 400 board, above: (288 - 40) / 300 = 0.827, 82 x 115.
+  const l = T.chooseValuesLayout({ width: 288, height: 260, scrollArea: { width: 288, height: 400 } });
+  assert.deepEqual([l.tray, l.cardWidth, l.cardHeight, l.scroll], ["above", 82, 115, true]);
+  // 33px cards (3/4 of 44, as a Spread's tray) are big enough, 32px are
+  // not: 300 x 299 leaves the tray 47px across (33 x 47), 300 x 298 46px
+  // (32 x 46).
+  const at = (height) => T.chooseValuesLayout({ width: 300, height, scrollArea: { width: 300, height: 400 } });
+  assert.deepEqual([at(299).cardWidth, at(299).scroll], [33, false]);
+  assert.deepEqual([at(298).scroll, at(298).cardWidth], [true, 86]);
+});
+
 test("placeCards: the cards sit centred in the board, rounded down", () => {
   const l = T.placeCards({ cardWidth: 100, usedWidth: 320, usedHeight: 450 }, { width: 401, height: 500 });
   assert.deepEqual([l.leadX, l.leadY], [40, 25]);

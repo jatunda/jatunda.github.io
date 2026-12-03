@@ -620,7 +620,13 @@
   // card size) sits above the Spread in a 3-column grid and left of it in a
   // 3-row grid. Cards under minCardSide on their short side are too small
   // to play (see chooseLayoutOrScroll). All sizes are in CSS pixels.
-  const LAYOUT = { gap: 10, trayPadding: 10, trayGap: 14, trayScale: 0.75, maxLongSide: 200, minCardSide: 44 };
+  const LAYOUT = {
+    gap: 10, trayPadding: 10, trayGap: 14, trayScale: 0.75, maxLongSide: 200, minCardSide: 44,
+    // Complete the Card's Value grid and tray (see chooseValuesLayout).
+    // valuesMinWidth: the 4.5em (72px) label and 3 Value buttons of 44px
+    // with 8px gaps (style.css .value-row).
+    valueSide: 44, valueGap: 12, valuesTop: 6, valuesMinWidth: 228, trayMaxWidth: 300,
+  };
   const SHAPES_BY_ORIENTATION = { portrait: [100, 140], landscape: [140, 100] };
 
   // The biggest card scale (1 = 100 x 140) at which `count` cards and the
@@ -718,6 +724,34 @@
     return scroll ? { ...chooseLayout({ ...options, ...scrollArea }), scroll: true } : { ...fit, scroll: false };
   }
 
+  // Complete the Card: the given tray (3 cards in a row) and the Value grid
+  // (4 rows of 3 Value buttons, valueSide tall, under valuesTop of room for
+  // the key chips; at least valuesMinWidth wide). The tray sits above the
+  // grid or left of it, whichever gives bigger cards (ties: above), at most
+  // trayMaxWidth wide, and its cards are as big as fit width x height.
+  // Where the grid does not fit, or the tray's cards would be under 3/4 of
+  // minCardSide, the page scrolls, as for a Spread (see
+  // chooseLayoutOrScroll), and the layout is for scrollArea.
+  // Returns { tray: "above" | "left", cardWidth, cardHeight, scroll }.
+  function chooseValuesLayout({ width, height, scrollArea, scroll = false }) {
+    const { gap, trayPadding, trayGap, valueSide, valueGap, valuesTop, valuesMinWidth, trayMaxWidth } = LAYOUT;
+    const [w, h] = SHAPES_BY_ORIENTATION.portrait;
+    const valuesHeight = valuesTop + 4 * valueSide + 3 * valueGap;
+    if (!scroll && valuesHeight > height) return chooseValuesLayout({ ...scrollArea, scroll: true });
+    // The tray's 3 cards along it, and 1 across it.
+    const along = (room) => (Math.min(room, trayMaxWidth) - 2 * gap - 2 * trayPadding) / (3 * w);
+    const across = (room) => (room - 2 * trayPadding) / h;
+    const scales = {
+      above: Math.min(along(width), across(height - valuesHeight - trayGap)),
+      left: Math.min(along(width - trayGap - valuesMinWidth), across(height)),
+    };
+    const tray = scales.left > scales.above ? "left" : "above";
+    const px = (v) => Math.floor(v * scales[tray] + 1e-6);
+    // The tray's cards are not tapped: 3/4 of a Spread card's minimum will do.
+    if (!scroll && px(w) < LAYOUT.minCardSide * LAYOUT.trayScale) return chooseValuesLayout({ ...scrollArea, scroll: true });
+    return { tray, cardWidth: px(w), cardHeight: px(h), scroll };
+  }
+
   // Where the cards (tray and Spread together) start in the board
   // (area: { width, height }): the layout with leadX and leadY, the free
   // room left of and above them. They sit centred, but when a Full Game
@@ -766,7 +800,7 @@
     createRng, generatePuzzle, checkAnswer, revealAnswer, nextHint,
     statsKey, computeStats,
     newGame, findSet, callNoSet, containsSet,
-    LAYOUT, chooseLayout, chooseLayoutOrScroll, placeCards, keysForLayout,
+    LAYOUT, chooseLayout, chooseLayoutOrScroll, chooseValuesLayout, placeCards, keysForLayout,
     hardDecoyCount, pairUpFallback, // exported for their unit tests
   };
 });
