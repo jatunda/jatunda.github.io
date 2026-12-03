@@ -690,10 +690,12 @@
   // Sets whether the page scrolls, keeping the scroll position it had
   // before boardAreas measured: measuring without .scroll makes the page
   // short for a moment, and the browser pulls the scroll position back to
-  // fit (a new Puzzle would leave the buttons off screen).
+  // fit (a new Puzzle would leave the buttons off screen). Where the
+  // position is still y, it does not scroll: a scroll stops a phone's
+  // momentum scroll.
   function setScroll(on, y) {
     appEl.classList.toggle("scroll", on);
-    if (on) scrollTo(scrollX, y);
+    if (on && scrollY !== y) scrollTo(scrollX, y);
   }
 
   // The table size a Full Game plans its layout for (Eric's decision): the

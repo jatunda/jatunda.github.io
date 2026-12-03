@@ -482,6 +482,35 @@ test.describe("a short window keeps its scroll position", () => {
     }
     if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h1-740x340-full-game-18.png` });
   });
+
+  // A scroll the page makes stops a phone's momentum scroll, so a new
+  // layout that leaves the scroll position where it was makes none.
+  test("a new layout at the top of the page does not scroll it", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.scrollCalls = 0;
+      const scrollTo = window.scrollTo.bind(window);
+      window.scrollTo = (...args) => {
+        window.scrollCalls++;
+        scrollTo(...args);
+      };
+    });
+    await page.goto("/set_trainer.html?seed=c1");
+    await chooseDrill(page, "Find a Set");
+    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), "the page scrolls").toBe(true);
+    expect(await scrollY(page)).toBe(0);
+    await page.evaluate(() => (window.scrollCalls = 0));
+    const names = await cardNames(page);
+    // Clicked from script: Playwright's click would scroll to the button.
+    await page.evaluate(() => {
+      const hint = document.getElementById("hint");
+      while (hint.textContent !== "Reveal answer") hint.click();
+      hint.click();
+      document.getElementById("next").click();
+    });
+    await expect.poll(() => cardNames(page)).not.toEqual(names);
+    expect(await page.evaluate(() => window.scrollCalls), "scrolls the page made").toBe(0);
+    expect(await scrollY(page)).toBe(0);
+  });
 });
 
 // Full Game decides at the deal whether the page scrolls, planning for 18
