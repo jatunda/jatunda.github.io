@@ -172,6 +172,8 @@ test("a long wrong-answer message and a selection do not move the cards", async 
   expect(await status.evaluate((e) => e.scrollHeight <= e.clientHeight)).toBe(true);
   expect(await status.boundingBox()).toEqual(statusBox);
   await expect(spreadCards(page).and(page.locator(".wrong"))).toHaveCount(0); // the flash ends
+  // and the picked card has slid back down (its lift is a short transition).
+  await expect.poll(() => spreadCards(page).evaluateAll((bs) => bs.some((b) => b.getAnimations().length))).toBe(false);
   expect(await places(page)).toEqual(before);
 });
 

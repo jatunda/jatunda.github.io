@@ -37,6 +37,9 @@ test("the fill runs to the end and the next Puzzle appears on its own", async ({
   await page.clock.install();
   await page.goto("/set_trainer.html?seed=aa1");
   await expect(spreadCards(page)).toHaveCount(9);
+  // The page's clock stands still from here (a slow solve takes no time),
+  // so only runFor moves the wait on.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   const before = await cardNames(page);
   await solveSpread(page);
   await page.clock.runFor(1400);

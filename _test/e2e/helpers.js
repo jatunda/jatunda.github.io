@@ -122,6 +122,11 @@ function stackTheDeck({ top, only = false }) {
   });
 }
 
+// Resolves once the page has had the chance to lay out again: a
+// ResizeObserver callback runs before the frame it observed is painted,
+// so two frames on, any re-layout the last change caused has happened.
+const afterLayout = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
 // Whether the page scrolls (it is taller than the window).
 const pageScrolls = (page) => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
 
@@ -158,4 +163,4 @@ async function readStats(page) {
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
-module.exports = { CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls };
+module.exports = { CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout };

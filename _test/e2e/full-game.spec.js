@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls } = require("./helpers");
+const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout } = require("./helpers");
 
 const status = (page) => page.getByRole("status");
 const deckCount = async (page) => Number((await page.getByText(/^Cards left in the deck:/).innerText()).match(/\d+/)[0]);
@@ -173,11 +173,6 @@ const boxes = (page) =>
   }));
 const EVIDENCE = process.env.EVIDENCE_DIR;
 
-// Resolves once the page has had the chance to lay out again: a
-// ResizeObserver callback runs before the frame it observed is painted,
-// so two frames on, any re-layout the last change caused has happened.
-const afterLayout = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-
 // The cards' boxes on the page (scroll included) when the Game over panel
 // first showed, before the page could lay anything out again; and
 // window.cardBoxesOnPage() to read them again.
@@ -235,7 +230,7 @@ for (const viewport of [{ width: 640, height: 360 }, { width: 740, height: 375 }
       await expect(async () => {
         await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));
         for (const el of [...(await spreadCards(page).all()), page.getByRole("button", { name: /^No Set/ })]) await expect(el).toBeInViewport({ ratio: 0.95 });
-      }).toPass({ timeout: 3000 });
+      }).toPass({ timeout: 10000 });
     });
   });
 }

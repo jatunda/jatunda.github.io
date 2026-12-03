@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { WORDS, parse, givenCards, names, readStats, hintButton, revealButton, chooseDrill, pageScrolls } = require("./helpers");
+const { WORDS, parse, givenCards, names, readStats, hintButton, revealButton, chooseDrill, pageScrolls, afterLayout } = require("./helpers");
 
 const ATTRIBUTES = ["number", "shape", "color", "shading"];
 // The key for attribute row r, Value v: one keyboard row per attribute.
@@ -265,7 +265,7 @@ for (const viewport of [{ width: 480, height: 260 }, { width: 568, height: 240 }
         const before = await solve();
         if (how === "Next") await page.locator("#next").click();
         await expect.poll(async () => (await names(givenCards(page)))[0], `${how}: a new Puzzle`).not.toBe(before);
-        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        await afterLayout(page);
         expect(await page.evaluate(() => scrollY), `${how}: scroll position`).toBe(y);
         if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/l1-${viewport.width}x${viewport.height}-after-${how === "Next" ? "next" : "advance"}.png` });
         expect(await nextOnScreen(), `${how}: Next on screen`).toBe(true);
@@ -281,12 +281,11 @@ for (const viewport of [{ width: 480, height: 260 }, { width: 568, height: 240 }
 for (const viewport of [{ width: 480, height: 260 }, { width: 280, height: 400 }]) {
   test.describe(`a very short window, ${viewport.width}x${viewport.height}, Hint turns into Reveal answer`, () => {
     test.use({ viewport });
-    const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     // Clicked in place: Playwright's click would scroll Hint into view.
     const hintToReveal = async (page) => {
       for (let i = 0; i < 3; i++) await page.locator("#hint").evaluate((el) => el.click());
       await expect(revealButton(page)).toBeVisible();
-      await settle(page);
+      await afterLayout(page);
     };
 
     test("scrolled to the bottom: Next stays wholly on screen", async ({ page }) => {
@@ -311,7 +310,7 @@ for (const viewport of [{ width: 480, height: 260 }, { width: 280, height: 400 }
       await expect(page.locator("#next")).toBeEnabled();
       await page.locator("#next").evaluate((el) => el.click());
       await expect(hintButton(page)).toBeVisible();
-      await settle(page);
+      await afterLayout(page);
       expect(await page.evaluate(() => scrollY)).toBe(0);
     });
 

@@ -1034,9 +1034,9 @@
   const nextHint = () => T.nextHint(state.puzzle, state.hints, state.rowsRight);
 
   // The button reads Hint, or Reveal answer once the next step would give
-  // the whole answer. On a very short window the longer label can wrap the buttons row,
-  // and the new layout (a frame later, see the ResizeObserver) grows the
-  // gameplay: where Next was wholly on screen, the page follows it.
+  // the whole answer. On a very short window the longer label can wrap the
+  // buttons row, and the new layout (a frame later, see the ResizeObserver)
+  // grows the gameplay: where Next was wholly on screen, the page follows it.
   function renderHintButton() {
     const label = nextHint().kind === "reveal" ? "Reveal answer" : "Hint";
     if (hintBtn.textContent === label) return;
@@ -1044,10 +1044,11 @@
     hintBtn.textContent = label;
   }
 
-  // Next wholly inside the window.
+  // Next shown and wholly inside the window (a hidden Next, as in Full
+  // Game, has an empty box at the top and is never on screen).
   function nextOnScreen() {
     const r = nextBtn.getBoundingClientRect();
-    return r.top >= 0 && r.bottom <= innerHeight;
+    return !nextBtn.hidden && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
   }
 
   // Until the frame after next (after the ResizeObserver's new layout),
