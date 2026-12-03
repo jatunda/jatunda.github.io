@@ -578,6 +578,45 @@ for (const viewport of [SIZES.veryShortSmall, SIZES.veryShort, SIZES.veryShortWi
   });
 }
 
+// A Full Game on a window where 18 cards of 44px need a grown board: the
+// board grows at the deal for 18 cards, so scrolled to the bottom, new
+// lines keep the status line and No Set on screen (QA: at 280x400 the
+// board grew at 18 cards and pushed them below the window); where 21
+// cards grow it further, the page follows No Set.
+for (const viewport of [SIZES.phoneSmall, SIZES.tiny, SIZES.veryShort]) {
+  test.describe(`${viewport.width}x${viewport.height}, Full Game on a grown board`, () => {
+    test.use({ viewport });
+    const onScreen = (page, selector) =>
+      page.locator(selector).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight;
+      });
+
+    test("scrolled to the bottom, No Set calls up to 21 cards keep the status line and No Set on screen", async ({ page }) => {
+      await page.addInitScript(stackTheDeck, { top: CAP_18 });
+      await page.goto("/set_trainer.html?seed=c4");
+      await chooseDrill(page, "Full Game");
+      await expect(spreadCards(page)).toHaveCount(12);
+      await afterLayout(page);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      expect(await page.evaluate(() => scrollY), "the page is scrolled").toBeGreaterThan(0);
+      const statusTop = () => page.locator("#status").evaluate((el) => el.getBoundingClientRect().top);
+      const atDeal = await statusTop();
+      for (const count of [15, 18, 21]) {
+        // Clicked from script: Playwright's click would scroll to it.
+        await page.locator("#no-set").evaluate((el) => el.click());
+        await expect(spreadCards(page)).toHaveCount(count);
+        await afterLayout(page);
+        // Up to 18 cards the board neither grows nor shrinks.
+        if (count <= 18) expect(await statusTop(), `${count} cards: the status line where it was at the deal`).toBe(atDeal);
+        expect(await onScreen(page, "#status"), `${count} cards: the status line on screen`).toBe(true);
+        expect(await onScreen(page, "#no-set"), `${count} cards: No Set on screen`).toBe(true);
+        if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/p1-${viewport.width}x${viewport.height}-full-game-${count}-bottom.png` });
+      }
+    });
+  });
+}
+
 // Full Game decides at the deal whether the page scrolls, planning for 18
 // cards, so the page does not start scrolling halfway through a game with
 // cards already too small to play (QA: 400x480 scrolled only at 18 cards,

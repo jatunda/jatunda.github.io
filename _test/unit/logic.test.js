@@ -1239,6 +1239,33 @@ test("chooseLayoutOrScroll: a grown board keeps a Full Game's direction and orie
   assert.deepEqual([kept.cardWidth, kept.cardHeight, kept.usedHeight], [48, 34, 122]);
 });
 
+test("chooseLayoutOrScroll: a Full Game's grown board is grown at the deal for planCount cards, so new lines up to planCount do not grow it", () => {
+  // A 260 x 150 scrolled board. 18 cards of 44px need 3 columns of
+  // landscape cards, 6 rows of 61 x 44: 6 * 44 + 50 = 314px. The deal's
+  // board is that tall, and its 12 cards are the biggest that fit there:
+  // 3 * 140k + 20 <= 260, k = 0.571 (80 x 57), 4 rows 258px tall.
+  const area = { width: 260, height: 20, given: 0 };
+  const deal = T.chooseLayoutOrScroll({ ...area, scrollArea: { width: 260, height: 150 }, count: 12, planCount: 18 });
+  assert.deepEqual([deal.scroll, deal.lines, deal.orientation, deal.cardWidth, deal.cardHeight, deal.boardHeight], [true, "columns", "landscape", 80, 57, 314]);
+  // New lines on the board as it stands (the page passes it as
+  // scrollArea): up to 18 cards it keeps its height; 21 cards keep 44px
+  // and grow it to 7 * 44 + 60 = 368px.
+  const kept = { ...area, scrollArea: { width: 260, height: deal.boardHeight }, lines: deal.lines, orientation: deal.orientation, scroll: true };
+  const at = (count, maxCardWidth) => T.chooseLayoutOrScroll({ ...kept, count, maxCardWidth });
+  assert.deepEqual([at(15, 80).cardWidth, at(15, 80).boardHeight], [76, 314]);
+  assert.deepEqual([at(18, 76).cardHeight, at(18, 76).boardHeight], [44, 314]);
+  assert.deepEqual([at(21, 61).cardHeight, at(21, 61).boardHeight], [44, 368]);
+  // The deal keeps the plan's direction and orientation on the grown board.
+  // 210 wide: 18 cards of 44px are 3 columns of landscape cards, 314px
+  // tall; there, 12 cards are 63 x 45 (3 * 140k + 20 <= 210, k = 0.452).
+  // (For 12 cards alone, 3 rows of portrait cards make a shorter board.)
+  const narrow = T.chooseLayoutOrScroll({ width: 210, height: 20, given: 0, scrollArea: { width: 210, height: 100 }, count: 12, planCount: 18 });
+  assert.deepEqual([narrow.lines, narrow.orientation, narrow.cardWidth, narrow.cardHeight, narrow.boardHeight], ["columns", "landscape", 63, 45, 314]);
+  // A board that needs no growth is the board as it stands.
+  assert.equal(T.chooseLayoutOrScroll({ ...area, scrollArea: { width: 260, height: 400 }, count: 12, planCount: 18 }).boardHeight, 400);
+  assert.equal(T.chooseLayoutOrScroll({ width: 900, height: 700, scrollArea: { width: 900, height: 800 }, count: 12, given: 0 }).boardHeight, 700);
+});
+
 // The Value grid's minimum width as the page measures it at the default
 // font size: a 72px label (4.5em) and 3 Value buttons of 44px, 8px apart.
 const VALUES_MIN_WIDTH = 228;

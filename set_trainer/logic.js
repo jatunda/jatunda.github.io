@@ -712,20 +712,32 @@
   // so the page does not start scrolling as the table grows. Passing
   // scroll (true or false) keeps the page as it is (a Full Game's growth).
   // Where even scrollArea makes the cards too small (a very short window),
-  // the board grows (see growLayout): usedHeight is then taller than
-  // scrollArea, and the page makes the board that tall.
+  // the board grows (see growLayout), and the page makes it boardHeight
+  // tall. With planCount, it grows at the deal for planCount cards, so
+  // a Full Game's new lines up to planCount do not grow it again (they
+  // would push the status line and buttons below the window): the page
+  // then passes the board as it stands as scrollArea.
   // Takes chooseLayout's options and returns its layout with scroll: true
-  // or false.
+  // or false, and boardHeight: the height of the board it is for (height,
+  // scrollArea's height, or taller where the board grows).
   function chooseLayoutOrScroll({ scrollArea, scroll, ...options }) {
     const fit = chooseLayout(options);
     if (scroll === undefined) {
       const planned = options.planCount ? chooseLayout({ ...options, count: options.planCount }) : fit;
       scroll = tooSmall(planned);
     }
-    if (!scroll) return { ...fit, scroll: false };
+    if (!scroll) return { ...fit, scroll: false, boardHeight: options.height };
     const scrolled = { ...options, ...scrollArea };
     const planned = chooseLayout(options.planCount ? { ...scrolled, count: options.planCount } : scrolled);
-    return { ...(tooSmall(planned) ? growLayout(scrolled) : chooseLayout(scrolled)), scroll: true };
+    if (!tooSmall(planned)) return { ...chooseLayout(scrolled), scroll: true, boardHeight: scrolled.height };
+    let board = scrolled;
+    if (options.planCount) {
+      const plan = growLayout({ ...scrolled, count: options.planCount });
+      const height = Math.max(scrolled.height, plan.usedHeight);
+      board = { ...scrolled, height, lines: plan.lines, orientation: plan.orientation, planCount: undefined };
+    }
+    const layout = growLayout(board);
+    return { ...layout, scroll: true, boardHeight: Math.max(board.height, layout.usedHeight) };
   }
 
   const tooSmall = (layout) => Math.min(layout.cardWidth, layout.cardHeight) < LAYOUT.minCardSide;
@@ -734,14 +746,10 @@
   // short window, scrolled): the cards are as big as fit width x height,
   // but at least minCardSide on their short side where the width allows,
   // and of the layouts that keep them that big, the one with the shortest
-  // board wins. usedHeight says how tall the board must be. planCount
-  // works as in chooseLayout. (No maxCardWidth: grown cards are at their
-  // minimum, never bigger than before a Full Game's new line.)
-  function growLayout({ width, height, count, given = 0, lines, orientation, planCount }) {
-    if (planCount) {
-      const plan = growLayout({ width, height, count: planCount, given });
-      return growLayout({ width, height, count, given, lines: plan.lines, orientation: plan.orientation });
-    }
+  // board wins. usedHeight says how tall the board must be. (No
+  // maxCardWidth: grown cards are at their minimum, never bigger than
+  // before a Full Game's new line.)
+  function growLayout({ width, height, count, given = 0, lines, orientation }) {
     const area = { width, height, count, given };
     const minScale = LAYOUT.minCardSide / Math.min(...SHAPES_BY_ORIENTATION.portrait);
     const candidates = [];

@@ -757,14 +757,17 @@
         ? { lines: before.lines, orientation: before.orientation, scroll: before.scroll }
         : { planCount: T.drillById(settings.drill).game ? GAME_PLAN_COUNT : undefined };
     if (change === "grow") fixed.maxCardWidth = before.cardWidth;
+    // A Full Game's board, grown at the deal for GAME_PLAN_COUNT cards,
+    // keeps its height as the table changes: the board as it stands.
+    const scrollArea = before && change !== "new" ? { ...areas.scroll, height: Math.max(areas.scroll.height, state.area.height) } : areas.scroll;
     const count = state.puzzle.spread.length;
     const given = state.puzzle.given.length ? T.SET_SIZE : 0;
-    const chosen = T.chooseLayoutOrScroll({ ...areas.fit, scrollArea: areas.scroll, count, given, ...fixed });
+    const chosen = T.chooseLayoutOrScroll({ ...areas.fit, scrollArea, count, given, ...fixed });
     appEl.classList.toggle("scroll", chosen.scroll);
     const scrolledOrFit = chosen.scroll ? areas.scroll : areas.fit;
     // Too short even scrolled: the gameplay grows to hold the cards at
     // their minimum size, so the status line and buttons cover nothing.
-    const grow = Math.max(0, chosen.usedHeight - scrolledOrFit.height);
+    const grow = Math.max(0, chosen.boardHeight - scrolledOrFit.height);
     if (grow) growGameplay(grow);
     const area = { width: scrolledOrFit.width, height: scrolledOrFit.height + grow };
     state.area = area;
@@ -949,7 +952,11 @@
     renderHintButton();
     clearSelection();
     spreadEl.replaceChildren();
+    // A new line can grow the board on a very short window (21 cards):
+    // where No Set was wholly on screen, the page follows it.
+    const followNoSet = grew > 0 && wholeOnScreen(noSetBtn);
     if (grew) layOut(grew > 0 ? "grow" : "shrink");
+    if (followNoSet) scrollOnScreen(noSetBtn);
     renderSpread();
     cardButtons().forEach((b, i) => before.has(String(game.table[i])) || b.classList.add("dealt"));
     renderDeck();
@@ -1046,15 +1053,22 @@
   function renderHintButton() {
     const label = nextHint().kind === "reveal" ? "Reveal answer" : "Hint";
     if (hintBtn.textContent === label) return;
-    if (nextOnScreen()) followNext();
+    if (wholeOnScreen(nextBtn)) followNext();
     hintBtn.textContent = label;
   }
 
-  // Next shown and wholly inside the window (a hidden Next, as in Full
-  // Game, has an empty box at the top and is never on screen).
-  function nextOnScreen() {
-    const r = nextBtn.getBoundingClientRect();
-    return !nextBtn.hidden && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+  // A button shown and wholly inside the window (a hidden one, as Next in
+  // Full Game, has an empty box at the top and is never on screen).
+  function wholeOnScreen(button) {
+    const r = button.getBoundingClientRect();
+    return !button.hidden && r.height > 0 && r.top >= 0 && r.bottom <= innerHeight;
+  }
+
+  // Scrolls the page down just far enough to bring el back on screen,
+  // where it went below the window.
+  function scrollOnScreen(el) {
+    const below = el.getBoundingClientRect().bottom - innerHeight;
+    if (below > 0) scrollBy(0, Math.ceil(below));
   }
 
   // Until the frame after next (after the ResizeObserver's new layout),
@@ -1065,9 +1079,7 @@
     requestAnimationFrame(() => requestAnimationFrame(() => (followingNext = false)));
   }
   function keepNextOnScreen() {
-    if (!followingNext) return;
-    const below = nextBtn.getBoundingClientRect().bottom - innerHeight;
-    if (below > 0) scrollBy(0, Math.ceil(below));
+    if (followingNext) scrollOnScreen(nextBtn);
   }
 
   function hintOrReveal() {
