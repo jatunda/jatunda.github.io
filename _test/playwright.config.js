@@ -12,8 +12,8 @@ module.exports = defineConfig({
   globalSetup: "./global-setup.js",
   use: { baseURL },
   webServer: {
-    // Serve the repo root, as GitHub Pages would.
-    command: `npx http-server .. -p ${port} -s -c-1`,
+    // Serves the repo root, as GitHub Pages would (see start-server.js).
+    command: `node start-server.js ${port}`,
     url: `${baseURL}/index.html`,
     reuseExistingServer: true,
   },

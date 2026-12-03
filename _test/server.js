@@ -6,31 +6,42 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const FIRST_PORT = 8200;
-const PORT_COUNT = 800;
+// Ports below the usual ephemeral range (Linux starts at 32768), so a test
+// server does not fight outgoing connections. A wide range keeps two
+// checkouts from landing on one port (about 0.2% for 10 checkouts).
+const FIRST_PORT = 10000;
+const PORT_COUNT = 22768;
 
 // A stable port per checkout, so each worktree reuses only its own server
 // and two worktrees can run the tests at the same time. PORT overrides it.
 function portFor(checkout, env = {}) {
-  if (env.PORT) return Number(env.PORT);
-  let hash = 0;
-  for (const ch of checkout) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return FIRST_PORT + (hash % PORT_COUNT);
+  if (env.PORT !== undefined && env.PORT !== "") {
+    const port = Number(env.PORT);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new Error(`PORT=${env.PORT} is not a port: use a whole number from 1 to 65535.`);
+    }
+    return port;
+  }
+  const hash = crypto.createHash("sha256").update(checkout).digest();
+  return FIRST_PORT + (hash.readUInt32BE(0) % PORT_COUNT);
 }
 
 // Proves the server at baseURL serves this checkout: writes a one-off token
 // file into this checkout's _test folder and reads it back over HTTP. A
 // server for the same checkout is never stale (http-server runs with
-// -c-1), so this is the only thing reuse needs. Each run uses its own file,
-// so two runs in one checkout do not trip each other.
-async function checkServer(baseURL, checkout) {
+// -c-1), so this is the only thing reuse needs. Each run uses its own token
+// file, so two checks in one checkout never read each other's token.
+// fromEnv: the port came from PORT, which the message then mentions.
+async function checkServer(baseURL, checkout, { timeoutMs = 5000, fromEnv = false } = {}) {
   const token = crypto.randomBytes(16).toString("hex");
   const name = `.server-token-${token}`;
   const file = path.join(checkout, "_test", name);
   fs.writeFileSync(file, token);
   let body = null;
   try {
-    const res = await fetch(`${baseURL}/_test/${name}`);
+    const res = await fetch(`${baseURL}/_test/${name}`, {
+      signal: AbortSignal.timeout(timeoutMs),
+    });
     body = await res.text();
   } catch {
     body = null;
@@ -42,7 +53,8 @@ async function checkServer(baseURL, checkout) {
     throw new Error(
       `The server on port ${port} is not serving ${checkout}: it belongs to ` +
       `another checkout or is not a test server. Stop it, or run with ` +
-      `PORT=<free port> to use a different one.`
+      `PORT=<free port> to use a different one.` +
+      (fromEnv ? " (PORT is set in your environment, which chose this port.)" : "")
     );
   }
 }

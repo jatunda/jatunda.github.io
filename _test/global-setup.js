@@ -5,6 +5,8 @@ const { checkServer } = require("./server.js");
 
 module.exports = async (config) => {
   const { baseURL } = config.projects[0].use;
-  await checkServer(baseURL, path.resolve(__dirname, ".."));
+  await checkServer(baseURL, path.resolve(__dirname, ".."), {
+    fromEnv: Boolean(process.env.PORT),
+  });
   console.log(`e2e server: ${baseURL}`);
 };
