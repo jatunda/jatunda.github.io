@@ -682,7 +682,7 @@
   // The board's size as the page stands, and when the page scrolls
   // (.app.scroll: the gameplay fills the window). Leaves the page
   // scrolling: the caller sets the one it picks before
-  // anything is painted. Undoes any growth of the gameplay (growGameplay)
+  // anything is painted. Undoes any growth of the gameplay (setBoard)
   // first.
   function boardAreas() {
     gameplayEl.style.minHeight = "";
@@ -736,13 +736,7 @@
 
   function layOutValues(areas) {
     const chosen = T.chooseValuesLayout({ ...areas.fit, scrollArea: areas.scroll, valuesMinWidth: parseFloat(getComputedStyle(valuesEl).minWidth) });
-    appEl.classList.toggle("scroll", chosen.scroll);
-    const area = chosen.scroll ? areas.scroll : areas.fit;
-    // Too short even scrolled: the gameplay grows to hold the tray and
-    // the Value grid, so the status line and buttons cover nothing.
-    const grow = Math.max(0, chosen.usedHeight - area.height);
-    if (grow) growGameplay(grow);
-    state.area = { width: area.width, height: area.height + grow };
+    setBoard(chosen.scroll, chosen.usedHeight, areas);
     state.layout = null;
     boardEl.dataset.lines = "values";
     boardEl.dataset.tray = chosen.tray;
@@ -763,14 +757,7 @@
     const count = state.puzzle.spread.length;
     const given = state.puzzle.given.length ? T.SET_SIZE : 0;
     const chosen = T.chooseLayoutOrScroll({ ...areas.fit, scrollArea, count, given, ...fixed });
-    appEl.classList.toggle("scroll", chosen.scroll);
-    const scrolledOrFit = chosen.scroll ? areas.scroll : areas.fit;
-    // Too short even scrolled: the gameplay grows to hold the cards at
-    // their minimum size, so the status line and buttons cover nothing.
-    const grow = Math.max(0, chosen.boardHeight - scrolledOrFit.height);
-    if (grow) growGameplay(grow);
-    const area = { width: scrolledOrFit.width, height: scrolledOrFit.height + grow };
-    state.area = area;
+    const area = setBoard(chosen.scroll, chosen.boardHeight, areas);
     const layout = T.placeCards(chosen, area, change === "new" ? null : before);
     state.layout = layout;
 
@@ -785,9 +772,17 @@
     spreadEl.querySelectorAll(".key").forEach((el, i) => (el.textContent = keys[i]));
   }
 
-  // Makes the gameplay (and so the board) px taller than it stands.
-  function growGameplay(px) {
-    gameplayEl.style.minHeight = gameplayEl.getBoundingClientRect().height + px + "px";
+  // Makes the page scroll or not, and gives the board its height: where
+  // it must be taller than the room it gets (too short even scrolled), the
+  // gameplay grows, so the status line and buttons cover nothing. Returns
+  // the board's area ({ width, height }), kept as state.area.
+  function setBoard(scroll, height, areas) {
+    appEl.classList.toggle("scroll", scroll);
+    const area = scroll ? areas.scroll : areas.fit;
+    const grow = Math.max(0, height - area.height);
+    if (grow) gameplayEl.style.minHeight = gameplayEl.getBoundingClientRect().height + grow + "px";
+    state.area = { width: area.width, height: area.height + grow };
+    return state.area;
   }
 
   // Draws every card on the board again (after a change of orientation).
