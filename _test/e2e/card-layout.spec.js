@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio, hasSet, spreadCards, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck, pageScrolls } = require("./helpers");
+const { parse, findTrio, hasSet, spreadCards, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout } = require("./helpers");
 const { SIZES, BOUNDARIES } = require("./sizes");
 
 // The page fits the window: no scroll either way.
@@ -514,6 +514,69 @@ test.describe("a short window keeps its scroll position", () => {
     expect(await scrollY(page)).toBe(0);
   });
 });
+
+// On a very short window the board grows so the cards keep 44px (Eric's
+// decision; the layout sweep checks every Drill's sizes). The same
+// scroll-keeping rules hold: scrolled to the bottom, Hint turning into
+// Reveal answer keeps Next on screen, and Next and auto-advance keep the
+// scroll position, with Next on screen.
+for (const viewport of [SIZES.veryShortSmall, SIZES.veryShort, SIZES.veryShortWide, SIZES.tiny]) {
+  test.describe(`a very short window, ${viewport.width}x${viewport.height}, the board grown`, () => {
+    test.use({ viewport });
+    const scrollY = (page) => page.evaluate(() => scrollY);
+    const nextOnScreen = (page) =>
+      page.locator("#next").evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+    // Clicked from script: Playwright's click would scroll to the element.
+    const clickInPlace = (page, selector) => page.locator(selector).evaluate((el) => el.click());
+
+    for (const drill of ["Find a Set", "Set or No Set"]) {
+      test(`${drill}: scrolled to the bottom, Next and auto-advance keep the scroll position and Next on screen`, async ({ page }) => {
+        await page.goto("/set_trainer.html?seed=c1");
+        await chooseDrill(page, drill);
+        await afterLayout(page);
+        expect(Math.min(...(await spreadCards(page).evaluateAll((bs) => bs.map((b) => Math.min(b.offsetWidth, b.offsetHeight))))), "cards' short side").toBeGreaterThanOrEqual(MIN_CARD_SIDE);
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        expect(await scrollY(page), "the page is scrolled").toBeGreaterThan(0);
+        expect(await nextOnScreen(page), "Next on screen at the bottom").toBe(true);
+
+        // Find a Set: Hint turns into Reveal answer, which may wrap the
+        // buttons: Next stays on screen.
+        if (drill === "Find a Set") {
+          while ((await page.locator("#hint").textContent()) !== "Reveal answer") await clickInPlace(page, "#hint");
+          await afterLayout(page);
+          expect(await nextOnScreen(page), "Next on screen after Hint turns into Reveal answer").toBe(true);
+        }
+        await clickInPlace(page, "#hint");
+        await expect(page.locator("#next")).toBeEnabled();
+        let y = await scrollY(page);
+        let names = await cardNames(page);
+        await clickInPlace(page, "#next");
+        await expect.poll(() => cardNames(page)).not.toEqual(names);
+        await afterLayout(page);
+        // Where Reveal answer had wrapped the buttons, Hint unwraps them
+        // and the page is a little shorter: scrolled to its new bottom.
+        const bottom = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+        expect(await scrollY(page), "after Next").toBe(Math.min(y, bottom));
+        expect(await nextOnScreen(page), "Next on screen after Next").toBe(true);
+        if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/n1-${viewport.width}x${viewport.height}-${drill.replace(/ /g, "-").toLowerCase()}-after-next.png` });
+
+        // Auto-advance after a right answer.
+        y = await scrollY(page);
+        names = await cardNames(page);
+        const values = names.map(parse);
+        if (hasSet(values)) for (const i of findTrio(values, true)) await spreadCards(page).nth(i).evaluate((el) => el.click());
+        else await clickInPlace(page, "#no-set");
+        await expect.poll(() => cardNames(page), { timeout: 5000 }).not.toEqual(names);
+        await afterLayout(page);
+        expect(await scrollY(page), "after auto-advance").toBe(y);
+        expect(await nextOnScreen(page), "Next on screen after auto-advance").toBe(true);
+      });
+    }
+  });
+}
 
 // Full Game decides at the deal whether the page scrolls, planning for 18
 // cards, so the page does not start scrolling halfway through a game with

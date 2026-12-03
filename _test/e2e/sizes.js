@@ -6,8 +6,9 @@
 //
 // The page's own boundaries: the sidebar needs a window at least 700px
 // wide and 520px tall (below that, the compact top bar); cards under 44px
-// on their short side make the page scroll; Complete the Card under about
-// 300px tall grows its board (spec "Card layout").
+// on their short side make the page scroll; where even that leaves too
+// little room (Complete the Card under about 300px tall, a Spread on the
+// very short windows below), the board grows (spec "Card layout").
 
 // A size, with its reason as `why` (not enumerable, so the object passes
 // as a Playwright viewport as it is).
@@ -28,8 +29,9 @@ const SIZES = {
   landscapeNotch: size(812, 375, "iPhone X to 11 Pro on its side: the compact bar with every control in view (QA: the sidebar showed)"),
   landscapeWide: size(844, 390, "iPhone 12 to 15 on its side: the rotation to phoneTall during Game over (QA: cards ran off the board)"),
   // Very short windows: Complete the Card under about 300px tall cannot
-  // show the Values, status line and buttons at once with 44px Values; its
-  // board grows so each Value and Next can be scrolled to (spec exception).
+  // show the Values, status line and buttons at once with 44px Values, nor
+  // can most of these show 3 lines of 44px cards with them; the board
+  // grows so each Value, card and Next can be scrolled to (spec exception).
   veryShortSmall: size(400, 240, "a very short, narrow window: Complete the Card grows its board (QA: Hint and Next covered the last Values)"),
   veryShort: size(480, 260, "a very short window: Complete the Card grows its board (QA: Values covered); Reveal answer wraps the buttons and the page follows Next (QA)"),
   veryShortWide: size(568, 240, "a very short, wide window: Complete the Card grows its board, the tray left of the Values (QA: Values covered)"),

@@ -723,7 +723,8 @@
   // Complete the Card has no Spread: its tray goes above or left of the
   // Value grid (T.chooseValuesLayout).
   // On a window too short for cards of a usable size, the page scrolls
-  // (T.chooseLayoutOrScroll).
+  // (T.chooseLayoutOrScroll), and where even that is too short, the board
+  // grows so the cards keep their minimum size.
   function layOut(change) {
     keepingScroll(() => {
       const areas = boardAreas();
@@ -760,7 +761,12 @@
     const given = state.puzzle.given.length ? T.SET_SIZE : 0;
     const chosen = T.chooseLayoutOrScroll({ ...areas.fit, scrollArea: areas.scroll, count, given, ...fixed });
     appEl.classList.toggle("scroll", chosen.scroll);
-    const area = chosen.scroll ? areas.scroll : areas.fit;
+    const scrolledOrFit = chosen.scroll ? areas.scroll : areas.fit;
+    // Too short even scrolled: the gameplay grows to hold the cards at
+    // their minimum size, so the status line and buttons cover nothing.
+    const grow = Math.max(0, chosen.usedHeight - scrolledOrFit.height);
+    if (grow) growGameplay(grow);
+    const area = { width: scrolledOrFit.width, height: scrolledOrFit.height + grow };
     state.area = area;
     const layout = T.placeCards(chosen, area, change === "new" ? null : before);
     state.layout = layout;

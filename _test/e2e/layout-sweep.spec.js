@@ -13,34 +13,15 @@ const { SIZES, BOUNDARIES, LAYOUT_SWEEP, VERY_SHORT, label } = require("./sizes"
 // - Spread cards are at least 44px on their short side, the tray's cards
 //   3/4 of that, and Complete the Card's Values at least 44px.
 // The spec's recorded exceptions: Full Game's 21 cards may be about 37 to
-// 42px on 360 to 390px wide phones or a 500x400 window; Complete the Card
-// on a very short window grows its board, so each Value and Next can be
-// scrolled to, whole and uncovered, but they do not all show at once.
+// 42px on 360 to 390px wide phones, a 500x400 window, or a very short
+// window whose board grows for 18 cards (480x260: 3 rows, too narrow for 7
+// columns of 44px cards). On a very short window, where the cards (or
+// Complete the Card's Values), the status line and the buttons cannot all
+// show at once at their minimum size, the board grows, so each card,
+// Value and button can be scrolled to, whole and uncovered.
 const MIN_SIDE = 44;
 const FULL_GAME_21_MIN_SIDE = 37;
-const FULL_GAME_21_UNDER_44 = [SIZES.phoneSmall, SIZES.phoneNarrow, SIZES.phoneShort, SIZES.smallWindow, BOUNDARIES.fullGameFitsAtDeal];
-
-// Found by the sweep, not yet fixed: Spread cards under 44px where the
-// spec records no exception (every one on a window too short or narrow for
-// 3 lines of 44px cards plus the status line and buttons; at 400x240 Set
-// or No Set's three buttons wrap onto two rows and leave the cards 16px).
-// The sweep's other rules still run at these sizes; the card sizes run as
-// test.fixme below. Measured short sides in the comments.
-const UNDER_44 = [
-  {
-    size: SIZES.veryShortSmall,
-    // Find a Set Medium/Hard, Pair Up, Pick the Completer Medium/Hard and
-    // Full Game: 31px (the tray 23px); Set or No Set: 16px.
-    cases: ["Find a Set, Medium", "Find a Set, Hard", "Pair Up, Easy", "Pair Up, Medium", "Pair Up, Hard", "Pick the Completer, Medium", "Pick the Completer, Hard", "Set or No Set, Easy", "Set or No Set, Medium", "Set or No Set, Hard", "Full Game, 12 cards", "Full Game, 15 cards", "Full Game, 18 cards", "Full Game, 21 cards"],
-  },
-  // Set or No Set and Full Game: 38px.
-  { size: SIZES.veryShort, cases: ["Set or No Set, Easy", "Set or No Set, Medium", "Set or No Set, Hard", "Full Game, 12 cards", "Full Game, 15 cards", "Full Game, 18 cards", "Full Game, 21 cards"] },
-  // Set or No Set: 31px.
-  { size: SIZES.veryShortWide, cases: ["Set or No Set, Easy", "Set or No Set, Medium", "Set or No Set, Hard"] },
-  // Set or No Set Medium 38px, Hard 35px; Full Game 18 cards 37px, 21 cards 30px.
-  { size: SIZES.tiny, cases: ["Set or No Set, Medium", "Set or No Set, Hard", "Full Game, 18 cards", "Full Game, 21 cards"] },
-];
-const knownUnder44 = (size, where) => UNDER_44.some((k) => k.size === size && k.cases.includes(where));
+const FULL_GAME_21_UNDER_44 = [SIZES.phoneSmall, SIZES.phoneNarrow, SIZES.phoneShort, SIZES.smallWindow, BOUNDARIES.fullGameFitsAtDeal, SIZES.veryShort];
 
 const LEVELLED = ["Find a Set", "Pair Up", "Pick the Completer", "Set or No Set"];
 
@@ -65,6 +46,7 @@ const measure = (page) =>
       tray: all("#given .card").map(box),
       values: all("#values .value").map(box),
       controls: [...all("#status"), ...all(".actions button")].map(box),
+      board: box(document.getElementById("board")),
       nextHit,
     };
   });
@@ -83,8 +65,7 @@ function expectSizes(m, size, where) {
 
 // Checks the Drill (and Level, and card count) on screen against the
 // layout rules; sizes: whether to check the card sizes too.
-async function expectLaidOut(page, size, where, sizes = true) {
-  const growsValues = where === "Complete the Card" && VERY_SHORT.includes(size);
+async function expectLaidOut(page, size, where) {
   const top = await measure(page);
   expect.soft(top.scrollWidth, `${where}: no sideways scroll`).toBeLessThanOrEqual(top.innerWidth);
   let m = top;
@@ -93,23 +74,30 @@ async function expectLaidOut(page, size, where, sizes = true) {
     await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));
     m = await measure(page);
   }
-  if (growsValues) {
-    // Each Value, and Next, scrolled to: whole and uncovered.
+  // The cards and Values stay inside the board: the room the Instructions,
+  // status line and buttons leave, so nothing sits under them.
+  const inBoard = (r) => r.left >= m.board.left - 1 && r.top >= m.board.top - 1 && r.right <= m.board.right + 1 && r.bottom <= m.board.bottom + 1;
+  for (const [i, r] of [...m.spread, ...m.tray, ...m.values].entries()) expect.soft(inBoard(r), `${where}: card or Value ${i} inside the board (${JSON.stringify(r)})`).toBe(true);
+  const items = [...m.spread, ...m.tray, ...m.values, ...m.controls];
+  if (VERY_SHORT.includes(size) && !items.every((r) => onScreen(r, m))) {
+    // A grown board: each card, Value, the status line and each button,
+    // scrolled to, whole and uncovered.
     const seen = await page.evaluate(() =>
-      [...document.querySelectorAll("#values .value"), document.getElementById("next")].map((el) => {
-        el.scrollIntoView({ block: "nearest" });
-        const r = el.getBoundingClientRect();
-        const hit = [r.top + r.height / 2, r.bottom - 3].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
-        return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && hit;
-      })
+      [...document.querySelectorAll("#spread .card, #given .card, #values .value, #status, .actions button")]
+        .filter((el) => el.getClientRects().length > 0)
+        .map((el) => {
+          el.scrollIntoView({ block: "nearest" });
+          const r = el.getBoundingClientRect();
+          const hit = [r.top + r.height / 2, r.bottom - 3].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+          return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1 && hit;
+        })
     );
-    expect.soft(seen, `${where}: each Value and Next can be scrolled to, whole and uncovered`).toEqual(seen.map(() => true));
+    expect.soft(seen, `${where}: each card, Value and button can be scrolled to, whole and uncovered`).toEqual(seen.map(() => true));
   } else {
-    const items = [...m.spread, ...m.tray, ...m.values, ...m.controls];
     for (const [i, r] of items.entries()) expect.soft(onScreen(r, m), `${where}: item ${i} on screen${top.scrolls ? " scrolled to the board" : ""} (${JSON.stringify(r)})`).toBe(true);
     if (m.nextHit !== null) expect.soft(m.nextHit, `${where}: Next not covered`).toBe(true);
   }
-  if (sizes) expectSizes(m, size, where);
+  expectSizes(m, size, where);
   await page.evaluate(() => scrollTo(0, 0));
 }
 
@@ -146,14 +134,6 @@ async function playEverything(page, size, check) {
 
 for (const size of LAYOUT_SWEEP) {
   test(`layout sweep at ${label(size)}: every Drill and Level keeps the layout rules`, async ({ page }) => {
-    await playEverything(page, size, (where) => expectLaidOut(page, size, where, !knownUnder44(size, where)));
-  });
-}
-
-for (const { size, cases } of UNDER_44) {
-  test.fixme(`layout sweep at ${label(size)}: Spread cards of at least 44px in ${cases.join("; ")}`, async ({ page }) => {
-    await playEverything(page, size, async (where) => {
-      if (cases.includes(where)) expectSizes(await measure(page), size, where);
-    });
+    await playEverything(page, size, (where) => expectLaidOut(page, size, where));
   });
 }

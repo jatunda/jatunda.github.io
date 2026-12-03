@@ -1201,6 +1201,44 @@ test("chooseLayoutOrScroll: passing scroll keeps the page as it is within a Full
   assert.deepEqual([grown.cardWidth, grown.cardHeight], [36, 25]);
 });
 
+test("chooseLayoutOrScroll: where even the scrolled board makes the cards too small, the board grows and the cards keep 44px", () => {
+  // Set or No Set on a 400 x 240 window: its buttons wrap, and the
+  // scrolled board is 380 x 60. 9 cards there would be 16px (3 lines of
+  // 100k plus 2 gaps <= 60, k = 0.133). Grown, the cards are 44px on their
+  // short side, in the layout that needs the shortest board: 3 rows of
+  // landscape cards (61 x 44), 3 * 44 + 20 = 152px tall (portrait: 3 * 61
+  // + 20 = 203). Ties go to 3 columns, as in chooseLayout.
+  const l = T.chooseLayoutOrScroll({ width: 380, height: 20, scrollArea: { width: 380, height: 60 }, count: 9, given: 0 });
+  assert.equal(l.scroll, true);
+  assert.deepEqual([l.lines, l.orientation, l.cardWidth, l.cardHeight, l.usedHeight], ["columns", "landscape", 61, 44, 152]);
+});
+
+test("chooseLayoutOrScroll: a grown board picks its layout for the cards it shows, so a different count can pick a different one", () => {
+  // 21 cards in the same 380 x 60 board: 3 columns of landscape cards
+  // would be 7 rows (7 * 44 + 60 = 368px); 3 rows of portrait cards are
+  // 7 * 44 + 60 = 368px wide, which fits, and only 3 * 61 + 20 = 203px tall.
+  const l = T.chooseLayoutOrScroll({ width: 380, height: 20, scrollArea: { width: 380, height: 60 }, count: 21, given: 0 });
+  assert.deepEqual([l.lines, l.orientation, l.cardWidth, l.cardHeight, l.usedHeight], ["rows", "portrait", 44, 61, 203]);
+});
+
+test("chooseLayoutOrScroll: a grown board keeps a Full Game's direction and orientation; where the width does not allow 44px, the cards are as big as it allows", () => {
+  // Planned for 18 cards in the 380 x 60 board: 3 rows of portrait
+  // cards (6 * 44 + 50 = 314px wide, 203px tall; 3 columns of landscape
+  // cards would be 6 * 44 + 50 = 314px tall). 12 cards there are 44 x 61.
+  const deal = T.chooseLayoutOrScroll({ width: 380, height: 20, scrollArea: { width: 380, height: 60 }, count: 12, given: 0, planCount: 18 });
+  assert.deepEqual([deal.scroll, deal.lines, deal.orientation, deal.cardWidth, deal.cardHeight, deal.usedHeight], [true, "rows", "portrait", 44, 61, 203]);
+  // The board grows where 12 cards would fit but 18 would not: in 380 x
+  // 160, 12 cards are 65 x 46 (3 rows of landscape cards), but 18 would
+  // be at most 54 x 39, so the game is planned for 18 on a grown board.
+  const tall = T.chooseLayoutOrScroll({ width: 380, height: 20, scrollArea: { width: 380, height: 160 }, count: 12, given: 0, planCount: 18 });
+  assert.deepEqual([tall.lines, tall.orientation, tall.cardWidth, tall.cardHeight, tall.usedHeight], ["rows", "portrait", 44, 61, 203]);
+  // A game kept in 3 rows of landscape cards, 400px wide, at 21 cards: 7
+  // columns of 140k plus 6 gaps <= 400, k = 0.347: 48 x 34 (the spec's
+  // 21-card exception), and the board grows to 3 * 34 + 20 = 122px.
+  const kept = T.chooseLayoutOrScroll({ width: 400, height: 20, scrollArea: { width: 400, height: 60 }, count: 21, given: 0, lines: "rows", orientation: "landscape", scroll: true });
+  assert.deepEqual([kept.cardWidth, kept.cardHeight, kept.usedHeight], [48, 34, 122]);
+});
+
 // The Value grid's minimum width as the page measures it at the default
 // font size: a 72px label (4.5em) and 3 Value buttons of 44px, 8px apart.
 const VALUES_MIN_WIDTH = 228;

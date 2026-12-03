@@ -711,15 +711,54 @@
   // planCount (a Full Game), the cards' size at planCount cards decides,
   // so the page does not start scrolling as the table grows. Passing
   // scroll (true or false) keeps the page as it is (a Full Game's growth).
+  // Where even scrollArea makes the cards too small (a very short window),
+  // the board grows (see growLayout): usedHeight is then taller than
+  // scrollArea, and the page makes the board that tall.
   // Takes chooseLayout's options and returns its layout with scroll: true
   // or false.
   function chooseLayoutOrScroll({ scrollArea, scroll, ...options }) {
     const fit = chooseLayout(options);
     if (scroll === undefined) {
       const planned = options.planCount ? chooseLayout({ ...options, count: options.planCount }) : fit;
-      scroll = Math.min(planned.cardWidth, planned.cardHeight) < LAYOUT.minCardSide;
+      scroll = tooSmall(planned);
     }
-    return scroll ? { ...chooseLayout({ ...options, ...scrollArea }), scroll: true } : { ...fit, scroll: false };
+    if (!scroll) return { ...fit, scroll: false };
+    const scrolled = { ...options, ...scrollArea };
+    const planned = chooseLayout(options.planCount ? { ...scrolled, count: options.planCount } : scrolled);
+    return { ...(tooSmall(planned) ? growLayout(scrolled) : chooseLayout(scrolled)), scroll: true };
+  }
+
+  const tooSmall = (layout) => Math.min(layout.cardWidth, layout.cardHeight) < LAYOUT.minCardSide;
+
+  // chooseLayout for a board that may grow taller than height (a very
+  // short window, scrolled): the cards are as big as fit width x height,
+  // but at least minCardSide on their short side where the width allows,
+  // and of the layouts that keep them that big, the one with the shortest
+  // board wins. usedHeight says how tall the board must be. planCount
+  // works as in chooseLayout. (No maxCardWidth: grown cards are at their
+  // minimum, never bigger than before a Full Game's new line.)
+  function growLayout({ width, height, count, given = 0, lines, orientation, planCount }) {
+    if (planCount) {
+      const plan = growLayout({ width, height, count: planCount, given });
+      return growLayout({ width, height, count, given, lines: plan.lines, orientation: plan.orientation });
+    }
+    const area = { width, height, count, given };
+    const minScale = LAYOUT.minCardSide / Math.min(...SHAPES_BY_ORIENTATION.portrait);
+    const candidates = [];
+    for (const l of lines ? [lines] : ["columns", "rows"])
+      for (const o of orientation ? [orientation] : ["portrait", "landscape"]) {
+        const widthScale = fitScale({ ...area, height: Infinity }, l, o).scale;
+        const fits = fitScale(area, l, o);
+        const layout = sized({ ...fits, scale: Math.max(fits.scale, Math.min(minScale, widthScale)) });
+        candidates.push({ ...layout, ...usedSpace(layout, given) });
+      }
+    // The first shortest: candidates are in tie-break order. Where the
+    // width allows none, the first: a Full Game's 21 cards, its direction
+    // kept (the only candidate), or a board under about 150px wide, where
+    // 3 columns of portrait cards are the biggest.
+    const big = candidates.filter((l) => !tooSmall(l));
+    if (!big.length) return candidates[0];
+    return big.reduce((a, b) => (b.usedHeight < a.usedHeight ? b : a));
   }
 
   // Complete the Card: the given tray (3 cards in a row) and the Value grid
