@@ -13,11 +13,12 @@ const { FROM_ENV_NOTE } = require("./server.js");
 const port = Number(process.argv[2]);
 const server = createServer({ root: path.resolve(__dirname, ".."), cache: -1 });
 
+// .server is the underlying http.Server (http-server 14.1.1, pinned).
 server.server.once("error", (err) => {
   if (err.code !== "EADDRINUSE") throw err;
   console.error(
     `Port ${port} is taken: another program holds it, or another test run ` +
-    `in this checkout is starting its server (then wait and run again). ` +
+    `in this checkout is using it (wait for that run to finish, then run again). ` +
     `Stop the program, or run with PORT=<free port> to use a different one.` +
     (process.env.PORT ? FROM_ENV_NOTE : "")
   );

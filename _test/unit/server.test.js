@@ -65,7 +65,7 @@ test("portFor: PORT overrides the computed port", () => {
 
 test("portFor: a PORT that is not a whole number from 1024 to 65535 stops with a message naming PORT", () => {
   for (const value of ["abc", "0", "70000", "8123.5", "-1", "0x1F90", "1e4", " 8123 ", "80"]) {
-    assert.throws(() => portFor("/home/user/site", { PORT: value }), /PORT=/, value);
+    assert.throws(() => portFor("/home/user/site", { PORT: value }), new RegExp(`PORT=${JSON.stringify(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`), value);
   }
 });
 
@@ -153,12 +153,23 @@ test("start-server: two starts at once on one port: one serves, the other explai
   const port = await listen(probe);
   await new Promise((resolve) => probe.close(resolve));
   const runs = [0, 1].map(() => spawn(process.execPath, [START, String(port)], { env: { ...process.env, PORT: "" } }));
+  // A start counts as running once the other has exited and the port
+  // answers, or after 3 s at most.
+  let exited = 0;
   const results = runs.map((child) => {
     let stderr = "";
     child.stderr.on("data", (chunk) => { stderr += chunk; });
     return new Promise((resolve) => {
-      const timer = setTimeout(() => resolve({ child, running: true, stderr }), 3000);
-      child.on("exit", (code) => { clearTimeout(timer); resolve({ child, code, stderr }); });
+      const finish = (result) => { clearTimeout(limit); clearInterval(poll); resolve(result); };
+      const limit = setTimeout(() => finish({ child, running: true, stderr }), 3000);
+      const poll = setInterval(async () => {
+        if (exited === 0) return;
+        try {
+          await fetch(`http://127.0.0.1:${port}/index.html`);
+          finish({ child, running: true, stderr });
+        } catch { /* not up yet */ }
+      }, 50);
+      child.on("exit", (code) => { exited += 1; finish({ child, code, stderr }); });
     });
   });
   try {
@@ -168,7 +179,7 @@ test("start-server: two starts at once on one port: one serves, the other explai
     assert.equal(running.length, 1, JSON.stringify(done.map((r) => r.stderr)));
     assert.equal(failed[0].code, 1);
     assert.match(failed[0].stderr, new RegExp(`port ${port}`, "i"));
-    assert.doesNotMatch(failed[0].stderr, /EADDRINUSE|at /);
+    assert.doesNotMatch(failed[0].stderr, /EADDRINUSE|\n\s+at /);
     const res = await fetch(`http://127.0.0.1:${port}/index.html`);
     assert.equal(res.status, 200);
   } finally {

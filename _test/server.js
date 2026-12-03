@@ -18,7 +18,7 @@ function portFor(checkout, env = {}) {
   if (env.PORT !== undefined && env.PORT !== "") {
     const port = /^\d+$/.test(env.PORT) ? Number(env.PORT) : NaN;
     if (!(port >= 1024 && port <= 65535)) {
-      throw new Error(`PORT=${env.PORT} is not a usable port: use a whole number from 1024 to 65535.`);
+      throw new Error(`PORT=${JSON.stringify(env.PORT)} is not a usable port: use a whole number from 1024 to 65535.`);
     }
     return port;
   }
@@ -26,13 +26,14 @@ function portFor(checkout, env = {}) {
   return FIRST_PORT + (hash.readUInt32BE(0) % PORT_COUNT);
 }
 
+const FROM_ENV_NOTE = " (PORT is set in your environment, which chose this port.)";
+
 // Proves the server at baseURL serves this checkout: writes a one-off token
 // file into this checkout's _test folder and reads it back over HTTP. A
-// server for the same checkout is never stale (http-server runs with
-// -c-1), so this is the only thing reuse needs. Each run uses its own token
-// file, so two checks in one checkout never read each other's token.
+// server for the same checkout is never stale (start-server.js turns
+// caching off), so this is the only thing reuse needs. Each run uses its own
+// token file, so two checks in one checkout never read each other's token.
 // fromEnv: the port came from PORT, which the message then mentions.
-const FROM_ENV_NOTE = " (PORT is set in your environment, which chose this port.)";
 async function checkServer(baseURL, checkout, { timeoutMs = 5000, fromEnv = false } = {}) {
   const token = crypto.randomBytes(16).toString("hex");
   const name = `.server-token-${token}`;
