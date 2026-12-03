@@ -1,35 +1,27 @@
 // Starts the e2e web server: http-server on the repo root, as GitHub Pages
-// would serve it. Playwright runs this only when nothing on the port answered
-// /index.html, so a port that is still taken belongs to another program;
-// say so plainly instead of http-server's EADDRINUSE stack trace.
+// would serve it, on 127.0.0.1 (the address the tests use) and the port
+// given. Playwright runs this only when nothing on the port answered
+// /index.html, so a port that is taken belongs to another program or to
+// another run in this checkout starting at the same moment; say so plainly
+// instead of a listen EADDRINUSE stack trace. One bind, so no probe race.
 "use strict";
 
-const net = require("node:net");
 const path = require("node:path");
-const { spawn } = require("node:child_process");
+const { createServer } = require("http-server");
+const { FROM_ENV_NOTE } = require("./server.js");
 
 const port = Number(process.argv[2]);
-const probe = net.createServer();
+const server = createServer({ root: path.resolve(__dirname, ".."), cache: -1 });
 
-probe.once("error", (err) => {
+server.server.once("error", (err) => {
   if (err.code !== "EADDRINUSE") throw err;
   console.error(
-    `Another program holds port ${port} and is not this checkout's test ` +
-    `server. Stop it, or run with PORT=<free port> to use a different one.`
+    `Port ${port} is taken: another program holds it, or another test run ` +
+    `in this checkout is starting its server (then wait and run again). ` +
+    `Stop the program, or run with PORT=<free port> to use a different one.` +
+    (process.env.PORT ? FROM_ENV_NOTE : "")
   );
   process.exit(1);
 });
 
-probe.listen(port, () => {
-  probe.close(() => {
-    const bin = require.resolve("http-server/bin/http-server");
-    const root = path.resolve(__dirname, "..");
-    const server = spawn(process.execPath, [bin, root, "-p", String(port), "-s", "-c-1"], {
-      stdio: "inherit",
-    });
-    for (const signal of ["SIGINT", "SIGTERM"]) {
-      process.on(signal, () => server.kill(signal));
-    }
-    server.on("exit", (code) => process.exit(code ?? 0));
-  });
-});
+server.listen(port, "127.0.0.1");

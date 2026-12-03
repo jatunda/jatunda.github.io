@@ -8,7 +8,7 @@ const os = require("node:os");
 const path = require("node:path");
 const http = require("node:http");
 const net = require("node:net");
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { portFor, checkServer } = require("../server.js");
 
 const temps = [];
@@ -50,21 +50,21 @@ test("portFor: ports stay in 10000-32767, below the ephemeral range", () => {
 });
 
 test("portFor: sibling checkouts get different ports", () => {
-  const ports = new Set();
+  const names = [];
   for (let n = 0; n < 20; n++) {
-    for (const name of ["wt", "fix", "issue-", "task"]) ports.add(portFor(`/work/${name}${n}`));
+    for (const name of ["wt", "fix", "issue-", "task"]) names.push(`/work/${name}${n}`);
   }
-  ports.add(portFor("/x/Aa"));
-  ports.add(portFor("/x/BB"));
-  assert.equal(ports.size, 82);
+  // These two shared a port under the old string hash.
+  names.push("/x/Aa", "/x/BB");
+  assert.equal(new Set(names.map((name) => portFor(name))).size, names.length);
 });
 
 test("portFor: PORT overrides the computed port", () => {
   assert.equal(portFor("/home/user/site", { PORT: "8123" }), 8123);
 });
 
-test("portFor: a PORT that is not a usable port stops with a message naming PORT", () => {
-  for (const value of ["abc", "0", "70000", "8123.5", "-1"]) {
+test("portFor: a PORT that is not a whole number from 1024 to 65535 stops with a message naming PORT", () => {
+  for (const value of ["abc", "0", "70000", "8123.5", "-1", "0x1F90", "1e4", " 8123 ", "80"]) {
     assert.throws(() => portFor("/home/user/site", { PORT: value }), /PORT=/, value);
   }
 });
@@ -83,7 +83,7 @@ test("checkServer: a server for another checkout fails, naming the port and the 
   const { server, port, baseURL } = await serve(makeCheckout());
   try {
     await assert.rejects(checkServer(baseURL, mine), (err) => {
-      assert.match(err.message, new RegExp(`port ${port}`));
+      assert.match(err.message, new RegExp(`port ${port}`, "i"));
       assert.match(err.message, /another checkout/);
       assert.match(err.message, /PORT=/);
       return true;
@@ -100,18 +100,13 @@ test("checkServer: nothing listening on the port fails with the same message", a
 });
 
 test("checkServer: a listener that never answers fails within the time limit", { timeout: 5000 }, async () => {
-  const sockets = [];
-  const silent = net.createServer((socket) => sockets.push(socket));
+  const silent = net.createServer((socket) => socket.unref());
+  silent.unref();
   const port = await listen(silent);
-  try {
-    await assert.rejects(
-      checkServer(`http://127.0.0.1:${port}`, makeCheckout(), { timeoutMs: 300 }),
-      /Stop it, or run with PORT=/
-    );
-  } finally {
-    sockets.forEach((socket) => socket.destroy());
-    silent.close();
-  }
+  await assert.rejects(
+    checkServer(`http://127.0.0.1:${port}`, makeCheckout(), { timeoutMs: 300 }),
+    /Stop it, or run with PORT=/
+  );
 });
 
 test("checkServer: when PORT chose the port, the message says so", async () => {
@@ -121,15 +116,62 @@ test("checkServer: when PORT chose the port, the message says so", async () => {
   } finally { server.close(); }
 });
 
-test("start-server: a port another program holds fails at once, naming the port and the fix", async () => {
+const START = path.join(__dirname, "..", "start-server.js");
+
+// A program that answers 404 on 127.0.0.1, the address the tests use.
+async function holdPort() {
   const holder = http.createServer((req, res) => { res.writeHead(404); res.end(); });
-  const port = await new Promise((resolve) => holder.listen(0, () => resolve(holder.address().port)));
+  return { holder, port: await listen(holder) };
+}
+
+test("start-server: a port another program holds fails at once, naming the port and the fix", async () => {
+  const { holder, port } = await holdPort();
   try {
-    const run = spawnSync(process.execPath, [path.join(__dirname, "..", "start-server.js"), String(port)], {
-      encoding: "utf8", timeout: 10000,
+    const run = spawnSync(process.execPath, [START, String(port)], {
+      encoding: "utf8", timeout: 10000, env: { ...process.env, PORT: "" },
     });
     assert.equal(run.status, 1);
-    assert.match(run.stderr, new RegExp(`port ${port}`));
+    assert.match(run.stderr, new RegExp(`port ${port}`, "i"));
     assert.match(run.stderr, /PORT=/);
+    assert.doesNotMatch(run.stderr, /PORT is set/);
   } finally { holder.close(); }
+});
+
+test("start-server: when PORT chose the taken port, the message says so", async () => {
+  const { holder, port } = await holdPort();
+  try {
+    const run = spawnSync(process.execPath, [START, String(port)], {
+      encoding: "utf8", timeout: 10000, env: { ...process.env, PORT: String(port) },
+    });
+    assert.equal(run.status, 1);
+    assert.match(run.stderr, /PORT is set/);
+  } finally { holder.close(); }
+});
+
+test("start-server: two starts at once on one port: one serves, the other explains", async () => {
+  const probe = net.createServer();
+  const port = await listen(probe);
+  await new Promise((resolve) => probe.close(resolve));
+  const runs = [0, 1].map(() => spawn(process.execPath, [START, String(port)], { env: { ...process.env, PORT: "" } }));
+  const results = runs.map((child) => {
+    let stderr = "";
+    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve({ child, running: true, stderr }), 3000);
+      child.on("exit", (code) => { clearTimeout(timer); resolve({ child, code, stderr }); });
+    });
+  });
+  try {
+    const done = await Promise.all(results);
+    const running = done.filter((r) => r.running);
+    const failed = done.filter((r) => !r.running);
+    assert.equal(running.length, 1, JSON.stringify(done.map((r) => r.stderr)));
+    assert.equal(failed[0].code, 1);
+    assert.match(failed[0].stderr, new RegExp(`port ${port}`, "i"));
+    assert.doesNotMatch(failed[0].stderr, /EADDRINUSE|at /);
+    const res = await fetch(`http://127.0.0.1:${port}/index.html`);
+    assert.equal(res.status, 200);
+  } finally {
+    runs.forEach((child) => child.kill("SIGKILL"));
+  }
 });

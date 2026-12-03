@@ -16,9 +16,9 @@ const PORT_COUNT = 22768;
 // and two worktrees can run the tests at the same time. PORT overrides it.
 function portFor(checkout, env = {}) {
   if (env.PORT !== undefined && env.PORT !== "") {
-    const port = Number(env.PORT);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      throw new Error(`PORT=${env.PORT} is not a port: use a whole number from 1 to 65535.`);
+    const port = /^\d+$/.test(env.PORT) ? Number(env.PORT) : NaN;
+    if (!(port >= 1024 && port <= 65535)) {
+      throw new Error(`PORT=${env.PORT} is not a usable port: use a whole number from 1024 to 65535.`);
     }
     return port;
   }
@@ -32,6 +32,7 @@ function portFor(checkout, env = {}) {
 // -c-1), so this is the only thing reuse needs. Each run uses its own token
 // file, so two checks in one checkout never read each other's token.
 // fromEnv: the port came from PORT, which the message then mentions.
+const FROM_ENV_NOTE = " (PORT is set in your environment, which chose this port.)";
 async function checkServer(baseURL, checkout, { timeoutMs = 5000, fromEnv = false } = {}) {
   const token = crypto.randomBytes(16).toString("hex");
   const name = `.server-token-${token}`;
@@ -54,9 +55,9 @@ async function checkServer(baseURL, checkout, { timeoutMs = 5000, fromEnv = fals
       `The server on port ${port} is not serving ${checkout}: it belongs to ` +
       `another checkout or is not a test server. Stop it, or run with ` +
       `PORT=<free port> to use a different one.` +
-      (fromEnv ? " (PORT is set in your environment, which chose this port.)" : "")
+      (fromEnv ? FROM_ENV_NOTE : "")
     );
   }
 }
 
-module.exports = { portFor, checkServer };
+module.exports = { portFor, checkServer, FROM_ENV_NOTE };
