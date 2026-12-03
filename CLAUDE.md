@@ -15,3 +15,4 @@ Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/age
 ## Testing
 
 UI tests: window sizes come from `_test/e2e/sizes.js`; add a size there with its reason, never inline.
+Checking a change: every commit runs only the test gate (`cd _test && npm test`). One QA pass and one code review per ticket or before going live, scoped to what changed; a small follow-up fix (wording, comments, tests) gets no new QA, and a screen change gets a QA at only the window sizes it touches.
