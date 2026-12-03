@@ -274,6 +274,57 @@ for (const viewport of [{ width: 480, height: 260 }, { width: 568, height: 240 }
   });
 }
 
+// On these windows Hint's turn into Reveal answer wraps the buttons row
+// and the gameplay grows (Eric's decision: accepted). Where Next was on
+// screen (the page scrolled to the bottom), the page follows so Next
+// stays on screen; anywhere else the page does not move.
+for (const viewport of [{ width: 480, height: 260 }, { width: 280, height: 400 }]) {
+  test.describe(`a very short window, ${viewport.width}x${viewport.height}, Hint turns into Reveal answer`, () => {
+    test.use({ viewport });
+    const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    // Clicked in place: Playwright's click would scroll Hint into view.
+    const hintToReveal = async (page) => {
+      for (let i = 0; i < 3; i++) await page.locator("#hint").evaluate((el) => el.click());
+      await expect(revealButton(page)).toBeVisible();
+      await settle(page);
+    };
+
+    test("scrolled to the bottom: Next stays wholly on screen", async ({ page }) => {
+      await open(page, "c1");
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await hintToReveal(page);
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/m1-${viewport.width}x${viewport.height}-bottom-reveal.png` });
+      const r = await page.locator("#next").evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom, innerHeight };
+      });
+      expect(r.top, "Next top").toBeGreaterThanOrEqual(0);
+      expect(r.bottom, "Next bottom").toBeLessThanOrEqual(r.innerHeight);
+    });
+
+    test("followed, then scrolled to the top: Reveal answer and Next leave the page there", async ({ page }) => {
+      await open(page, "c1");
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await hintToReveal(page);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.locator("#hint").evaluate((el) => el.click());
+      await expect(page.locator("#next")).toBeEnabled();
+      await page.locator("#next").evaluate((el) => el.click());
+      await expect(hintButton(page)).toBeVisible();
+      await settle(page);
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+    });
+
+    test("at the top: the page does not move", async ({ page }) => {
+      await open(page, "c1");
+      await page.evaluate(() => scrollTo(0, 0));
+      await hintToReveal(page);
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/m1-${viewport.width}x${viewport.height}-top-reveal.png` });
+      expect(await page.evaluate(() => scrollY)).toBe(0);
+    });
+  });
+}
+
 test.describe("a very short window, then a taller one", () => {
   test.use({ viewport: { width: 400, height: 240 } });
 

@@ -812,6 +812,7 @@
     const area = boardArea();
     if (state.area && area.width === state.area.width && area.height === state.area.height) return;
     layOut("new");
+    keepNextOnScreen(); // see renderHintButton
   }).observe(boardEl);
 
   // The gaps, tray padding, tray scale and Value grid sizes come from the
@@ -1033,9 +1034,33 @@
   const nextHint = () => T.nextHint(state.puzzle, state.hints, state.rowsRight);
 
   // The button reads Hint, or Reveal answer once the next step would give
-  // the whole answer.
+  // the whole answer. On a very short window the longer label can wrap the buttons row,
+  // and the new layout (a frame later, see the ResizeObserver) grows the
+  // gameplay: where Next was wholly on screen, the page follows it.
   function renderHintButton() {
-    hintBtn.textContent = nextHint().kind === "reveal" ? "Reveal answer" : "Hint";
+    const label = nextHint().kind === "reveal" ? "Reveal answer" : "Hint";
+    if (hintBtn.textContent === label) return;
+    if (nextOnScreen()) followNext();
+    hintBtn.textContent = label;
+  }
+
+  // Next wholly inside the window.
+  function nextOnScreen() {
+    const r = nextBtn.getBoundingClientRect();
+    return r.top >= 0 && r.bottom <= innerHeight;
+  }
+
+  // Until the frame after next (after the ResizeObserver's new layout),
+  // the page scrolls Next back on screen when it goes below the window.
+  let followingNext = false;
+  function followNext() {
+    followingNext = true;
+    requestAnimationFrame(() => requestAnimationFrame(() => (followingNext = false)));
+  }
+  function keepNextOnScreen() {
+    if (!followingNext) return;
+    const below = nextBtn.getBoundingClientRect().bottom - innerHeight;
+    if (below > 0) scrollBy(0, Math.ceil(below));
   }
 
   function hintOrReveal() {
