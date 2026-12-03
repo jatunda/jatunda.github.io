@@ -79,7 +79,7 @@ test("Up and Down arrows, Home and End move between the Drill tabs", async ({ pa
   await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("tab", { name: "Pair Up" })).toBeFocused();
   await expect(page.getByRole("tab", { name: "Pair Up" })).toHaveAttribute("aria-selected", "true");
-  await expect(spreadCards(page)).toHaveCount(8);
+  await expect(spreadCards(page)).toHaveCount(9);
   await page.keyboard.press("ArrowUp");
   await expect(page.getByRole("tab", { name: "Pick the Completer" })).toBeFocused();
   await expect(spreadCards(page)).toHaveCount(6);

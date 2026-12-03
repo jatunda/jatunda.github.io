@@ -6,7 +6,7 @@ const {
 
 // Opens Pair Up and reads the Puzzle as the user sees it: the given card,
 // the Spread, every valid pair and one wrong pair.
-async function open(page, seed, level = "Medium", size = 8) {
+async function open(page, seed, level = "Medium", size = 9) {
   await page.goto(`/set_trainer.html?seed=${seed}`);
   await page.getByRole("tab", { name: "Pair Up" }).click();
   await levelButton(page, level).click();
@@ -22,8 +22,8 @@ async function open(page, seed, level = "Medium", size = 8) {
   return { names: spreadNames, given, values, pairs, wrong };
 }
 
-test("one given card and a Spread of 5 / 8 / 12 with at least one valid pair", async ({ page }) => {
-  for (const [level, size] of [["Easy", 5], ["Medium", 8], ["Hard", 12]]) {
+test("one given card and a Spread of 6 / 9 / 12 with at least one valid pair", async ({ page }) => {
+  for (const [level, size] of [["Easy", 6], ["Medium", 9], ["Hard", 12]]) {
     const { pairs } = await open(page, "u1-" + level, level, size);
     expect(pairs.length).toBeGreaterThan(0);
   }

@@ -222,7 +222,7 @@ test.describe(`a window just too narrow for the sidebar (${label(BOUNDARIES.belo
     const select = page.getByRole("combobox", { name: "Drill" });
     await select.click();
     await select.selectOption({ label: "Pair Up" });
-    await expect(spreadCards(page)).toHaveCount(8);
+    await expect(spreadCards(page)).toHaveCount(9);
     await expect(select).not.toBeFocused();
     await page.keyboard.press("1");
     await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "true");

@@ -70,7 +70,7 @@
   const DRILLS = [
     { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, answerBy: "values", pickSize: null, explains: true, noSetCall: false, generate: completeTheCard, game: false, hint: valueHint },
     { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 9 }, answerBy: "cards", pickSize: 1, explains: true, noSetCall: false, generate: pickTheCompleter, game: false, hint: completerHint },
-    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 5, medium: 8, hard: 12 }, answerBy: "cards", pickSize: 2, explains: true, noSetCall: false, generate: pairUp, game: false, hint: pairHint },
+    { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 2, explains: true, noSetCall: false, generate: pairUp, game: false, hint: pairHint },
     { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: false, generate: findASet, game: false, hint: setHint },
     { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 9, medium: 12, hard: 15 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: setOrNoSet, game: false, hint: noHints },
     { id: "full-game", name: "Full Game", spreadSizes: null, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: null, game: true, hint: gameHint },

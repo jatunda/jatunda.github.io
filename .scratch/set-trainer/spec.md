@@ -54,7 +54,7 @@ Drills 2–5 each have Easy, Medium and Hard Levels, which change the Spread siz
 
 ### Pair Up
 
-20. As a player, I want to see one given card and a Spread (5/8/12 cards), and pick two cards that form a Set with it, so that I practise searching around a fixed card.
+20. As a player, I want to see one given card and a Spread (6/9/12 cards), and pick two cards that form a Set with it, so that I practise searching around a fixed card.
 21. As a player, I want any valid pair accepted, so that I'm not penalised for finding a different correct answer.
 22. As a player, I want the Spread to always contain at least one valid pair, so that every Puzzle can be solved.
 23. As a player, on Hard I want up to two near-miss decoys, so that the search is genuinely hard.
