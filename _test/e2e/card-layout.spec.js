@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio, hasSet, spreadCards, cardNames, chooseDrill, levelButton } = require("./helpers");
+const { parse, findTrio, hasSet, spreadCards, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck } = require("./helpers");
 
 // The page fits the window: no scroll either way.
 async function expectNoScroll(page, where) {
@@ -175,31 +175,6 @@ test("a long wrong-answer message and a selection do not move the cards", async 
   expect(await places(page)).toEqual(before);
 });
 
-// Full Game reaches 21 cards only after a table of 18 cards with no Set,
-// which no practical seed deals (none in 250,000 seeds played out). So this
-// stacks the seeded deck: its first 18 cards are a cap (18 cards with no
-// Set, each card as its four values), the rest stay in seeded order.
-const CAP_18 = "2000 2112 1200 2210 1122 2012 1121 0222 2001 1100 2202 1210 2110 2200 1022 1221 0022 0110".split(" ");
-function stackTheDeck(cap) {
-  let logic;
-  Object.defineProperty(window, "SetTrainer", {
-    configurable: true,
-    get: () => logic,
-    set(T) {
-      const newGame = T.newGame;
-      T.newGame = (rng) => {
-        const game = newGame(rng);
-        const key = (c) => c.join("");
-        const top = cap.map((k) => T.ALL_CARDS.find((c) => key(c) === k));
-        const rest = [...game.table, ...game.deck].filter((c) => !cap.includes(key(c)));
-        const deck = [...top, ...rest];
-        return { ...game, table: deck.slice(0, 12), deck: deck.slice(12) };
-      };
-      logic = T;
-    },
-  });
-}
-
 // The board's grid direction and card orientation.
 const shape = (page) => page.locator("#board").evaluate((b) => [b.dataset.lines, b.dataset.orientation]);
 
@@ -207,7 +182,7 @@ test.describe("Full Game plans for 18 cards", () => {
   test.use({ viewport: { width: 375, height: 740 } });
 
   test("on a phone it deals 3 columns of landscape cards, which keep their places as the table grows", async ({ page }) => {
-    await page.addInitScript(stackTheDeck, CAP_18);
+    await page.addInitScript(stackTheDeck, { top: CAP_18 });
     await page.goto("/set_trainer.html?seed=c4");
     await chooseDrill(page, "Full Game");
     await expect(spreadCards(page)).toHaveCount(12);
@@ -246,7 +221,7 @@ for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 
     test.use({ viewport });
 
     test("Full Game fits the window at 15, 18 and 21 cards (after No Set calls)", async ({ page }) => {
-      await page.addInitScript(stackTheDeck, CAP_18);
+      await page.addInitScript(stackTheDeck, { top: CAP_18 });
       await page.goto("/set_trainer.html?seed=c4");
       await chooseDrill(page, "Full Game");
       await expect(spreadCards(page)).toHaveCount(12);
@@ -263,7 +238,6 @@ for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 
 // A found Set at 15 cards is not refilled: the last line fills the gaps.
 // The deck is stacked so that after a No Set call the table holds the Set
 // at places 1, 5 and 12 (one card in the last line, two outside it).
-const completer = (a, b) => [...a].map((v, i) => String((6 - Number(v) - Number(b[i])) % 3)).join("");
 const CAP_12_THEN_SET = [...CAP_18.slice(0, 12), completer(CAP_18[1], CAP_18[5])];
 const EVIDENCE = process.env.EVIDENCE_DIR;
 
@@ -272,7 +246,7 @@ for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 
     test.use({ viewport });
 
     test("Full Game: a Set found at 15 cards is filled from the last line; the other cards keep their places and keys", async ({ page }) => {
-      await page.addInitScript(stackTheDeck, CAP_12_THEN_SET);
+      await page.addInitScript(stackTheDeck, { top: CAP_12_THEN_SET });
       await page.goto("/set_trainer.html?seed=c4");
       await chooseDrill(page, "Full Game");
       await page.getByRole("button", { name: /^No Set/ }).click();
@@ -310,7 +284,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 768, height: 1024
     test.use({ viewport });
 
     test("Full Game growth at the same card size moves the existing cards only as far as the new line needs", async ({ page }) => {
-      await page.addInitScript(stackTheDeck, CAP_18);
+      await page.addInitScript(stackTheDeck, { top: CAP_18 });
       await page.goto("/set_trainer.html?seed=c4");
       await chooseDrill(page, "Full Game");
       await expect(spreadCards(page)).toHaveCount(12);
@@ -404,7 +378,7 @@ for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }
     });
 
     test("Full Game at 12 to 21 cards: scrolled to the board, the cards and buttons fit the window", async ({ page }) => {
-      await page.addInitScript(stackTheDeck, CAP_18);
+      await page.addInitScript(stackTheDeck, { top: CAP_18 });
       await page.goto("/set_trainer.html?seed=c4");
       await chooseDrill(page, "Full Game");
       await expect(spreadCards(page)).toHaveCount(12);
@@ -493,7 +467,7 @@ test.describe("a short window keeps its scroll position", () => {
   });
 
   test("Full Game: a new line", async ({ page }) => {
-    await page.addInitScript(stackTheDeck, CAP_18);
+    await page.addInitScript(stackTheDeck, { top: CAP_18 });
     await page.goto("/set_trainer.html?seed=c4");
     await chooseDrill(page, "Full Game");
     await expect(spreadCards(page)).toHaveCount(12);
@@ -524,7 +498,7 @@ for (const [viewport, scrolling, min21] of [
     test.use({ viewport });
 
     test(`Full Game decides on scrolling at the deal (${scrolling ? "it scrolls" : "it does not"}) and keeps it as the table grows to 21 cards`, async ({ page }) => {
-      await page.addInitScript(stackTheDeck, CAP_18);
+      await page.addInitScript(stackTheDeck, { top: CAP_18 });
       await page.goto("/set_trainer.html?seed=c4");
       await chooseDrill(page, "Full Game");
       await expect(spreadCards(page)).toHaveCount(12);

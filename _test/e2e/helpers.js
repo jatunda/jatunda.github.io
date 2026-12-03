@@ -91,6 +91,37 @@ async function chooseDrill(page, name) {
   else await page.getByRole("combobox", { name: "Drill" }).selectOption({ label: name });
 }
 
+// Full Game decks, each card as its four values (e.g. "2112"). CAP_18 is a
+// cap: 18 cards with no Set. Full Game reaches 21 cards only after a table
+// of 18 cards with no Set, which no practical seed deals (none in 250,000
+// seeds played out), so tests stack the deck with it.
+const CAP_18 = "2000 2112 1200 2210 1122 2012 1121 0222 2001 1100 2202 1210 2110 2200 1022 1221 0022 0110".split(" ");
+// The card that makes a Set with cards a and b.
+const completer = (a, b) => [...a].map((v, i) => String((6 - Number(v) - Number(b[i])) % 3)).join("");
+
+// An init script (page.addInitScript(stackTheDeck, { top, only })): a new
+// Full Game deals the cards in top first, then the rest of the seeded deck
+// in its order, or, with only, nothing else (a short game).
+function stackTheDeck({ top, only = false }) {
+  let logic;
+  Object.defineProperty(window, "SetTrainer", {
+    configurable: true,
+    get: () => logic,
+    set(T) {
+      const newGame = T.newGame;
+      T.newGame = (rng) => {
+        const game = newGame(rng);
+        const key = (c) => c.join("");
+        const stacked = top.map((k) => T.ALL_CARDS.find((c) => key(c) === k));
+        const rest = only ? [] : [...game.table, ...game.deck].filter((c) => !top.includes(key(c)));
+        const deck = [...stacked, ...rest];
+        return { ...game, table: deck.slice(0, 12), deck: deck.slice(12) };
+      };
+      logic = T;
+    },
+  });
+}
+
 // The Hint button in its two states.
 const hintButton = (page) => page.getByRole("button", { name: "Hint", exact: true });
 const revealButton = (page) => page.getByRole("button", { name: "Reveal answer" });
@@ -124,4 +155,4 @@ async function readStats(page) {
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
-module.exports = { WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal };
+module.exports = { CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal };

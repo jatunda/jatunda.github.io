@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal } = require("./helpers");
+const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck } = require("./helpers");
 
 const status = (page) => page.getByRole("status");
 const deckCount = async (page) => Number((await page.getByText(/^Cards left in the deck:/).innerText()).match(/\d+/)[0]);
@@ -160,21 +160,7 @@ test("a played-out game ends with the deck empty; the end screen and New game wo
 // A short game: the deck is stacked so the first 12 cards and the 3 after
 // them hold no Set, and nothing else is left. One No Set call deals the 3,
 // and with the deck empty and no Set on the table, the game is over.
-const NO_SET_15 = "2000 2112 1200 2210 1122 2012 1121 0222 2001 1100 2202 1210 2110 2200 1022".split(" ");
-function shortGame(cards) {
-  let logic;
-  Object.defineProperty(window, "SetTrainer", {
-    configurable: true,
-    get: () => logic,
-    set(T) {
-      T.newGame = () => {
-        const deck = cards.map((k) => T.ALL_CARDS.find((c) => c.join("") === k));
-        return { table: deck.slice(0, 12), deck: deck.slice(12), setsFound: 0, wrongPicks: 0, wrongNoSetCalls: 0, over: false };
-      };
-      logic = T;
-    },
-  });
-}
+const NO_SET_15 = { top: CAP_18.slice(0, 15), only: true };
 
 // Each Spread card's box, and the board's.
 const boxes = (page) =>
@@ -214,10 +200,10 @@ for (const viewport of [{ width: 640, height: 360 }, { width: 740, height: 375 }
     test.use({ viewport });
 
     test("the Game over panel keeps the cards as they were, inside the board", async ({ page }) => {
-      await page.addInitScript(shortGame, NO_SET_15);
+      await page.addInitScript(stackTheDeck, NO_SET_15);
       await page.addInitScript(recordCardsAtGameOver);
       await page.goto("/set_trainer.html?seed=g3");
-      await chooseDrillAnyLayout(page);
+      await chooseDrill(page, "Full Game");
       await expect(spreadCards(page)).toHaveCount(12);
       await page.getByRole("button", { name: /^No Set/ }).click();
       await expect(endScreen(page)).toBeVisible();
@@ -255,13 +241,6 @@ for (const viewport of [{ width: 640, height: 360 }, { width: 740, height: 375 }
   });
 }
 
-// The Full Game tab on a wide window, the Drill select on a narrow one.
-async function chooseDrillAnyLayout(page) {
-  const tab = page.getByRole("tab", { name: "Full Game" });
-  if (await tab.isVisible()) await tab.click();
-  else await page.getByRole("combobox", { name: "Drill" }).selectOption({ label: "Full Game" });
-}
-
 // A real change of the window's size during Game over (a rotation, say)
 // lays the table out again for the new window: the cards stay inside the
 // board, and the page does not scroll sideways.
@@ -274,9 +253,9 @@ for (const [from, to] of [
 
     // Plays the short game to Game over.
     async function gameOver(page) {
-      await page.addInitScript(shortGame, NO_SET_15);
+      await page.addInitScript(stackTheDeck, NO_SET_15);
       await page.goto("/set_trainer.html?seed=g3");
-      await chooseDrillAnyLayout(page);
+      await chooseDrill(page, "Full Game");
       await expect(spreadCards(page)).toHaveCount(12);
       await page.getByRole("button", { name: /^No Set/ }).click();
       await expect(endScreen(page)).toBeVisible();
@@ -314,15 +293,15 @@ for (const [from, to] of [
 // the table shrinks. The deck is stacked: 12 cards, nothing left, with two
 // Sets (places 0, 1, 10 and 2, 3, 11), so taking one leaves 9 cards and
 // the game goes on.
-const TWO_SETS_12 = "2000 2112 1200 2210 1122 2012 1121 0222 2001 1100 2221 0220".split(" ");
+const TWO_SETS_12 = { top: [...CAP_18.slice(0, 10), completer(CAP_18[0], CAP_18[1]), completer(CAP_18[2], CAP_18[3])], only: true };
 test.describe("320x480", () => {
   test.use({ viewport: { width: 320, height: 480 } });
 
   test("a Full Game that scrolls at the deal keeps scrolling when the table shrinks; the cards keep their places", async ({ page }) => {
-    await page.addInitScript(shortGame, TWO_SETS_12);
+    await page.addInitScript(stackTheDeck, TWO_SETS_12);
     await page.addInitScript(recordCardsAtGameOver);
     await page.goto("/set_trainer.html?seed=g3");
-    await chooseDrillAnyLayout(page);
+    await chooseDrill(page, "Full Game");
     await expect(spreadCards(page)).toHaveCount(12);
     const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
     expect(await scrolls(), "the page scrolls at the deal").toBe(true);

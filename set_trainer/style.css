@@ -344,8 +344,10 @@ h1,
 
 /* Full Game over: the Game over panel goes under the gameplay, which keeps
    the room its cards need (page.js sets its min-height), so the page grows
-   and scrolls where the window has no room for the panel. */
-.app.over {
+   and scrolls where the window has no room for the panel. A window too
+   short for the cards (.scroll, below) also lets the page grow. */
+.app.over,
+.app.scroll {
   height: auto;
   min-height: 100vh;
   min-height: 100dvh;
@@ -359,11 +361,6 @@ h1,
    see T.chooseLayoutOrScroll): the page scrolls. The header, Instructions
    and deck count scroll off the top, and the gameplay is the window's
    height, so scrolled down to it the cards and buttons all fit. */
-.app.scroll {
-  height: auto;
-  min-height: 100vh;
-  min-height: 100dvh;
-}
 .app.scroll .play,
 .app.scroll #drill-panel {
   flex: none;
