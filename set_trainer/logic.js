@@ -623,9 +623,7 @@
   const LAYOUT = {
     gap: 10, trayPadding: 10, trayGap: 14, trayScale: 0.75, maxLongSide: 200, minCardSide: 44,
     // Complete the Card's Value grid and tray (see chooseValuesLayout).
-    // valuesMinWidth: the 4.5em (72px) label and 3 Value buttons of 44px
-    // with 8px gaps (style.css .value-row).
-    valueSide: 44, valueGap: 12, valuesTop: 6, valuesMinWidth: 228, trayMaxWidth: 300,
+    valueSide: 44, valueGap: 12, valuesTop: 6, trayMaxWidth: 300,
   };
   const SHAPES_BY_ORIENTATION = { portrait: [100, 140], landscape: [140, 100] };
 
@@ -726,7 +724,8 @@
 
   // Complete the Card: the given tray (3 cards in a row) and the Value grid
   // (4 rows of 3 Value buttons, valueSide tall, under valuesTop of room for
-  // the key chips; at least valuesMinWidth wide). The tray sits above the
+  // the key chips; at least valuesMinWidth wide, which the page measures:
+  // a label and 3 Value buttons of valueSide). The tray sits above the
   // grid or left of it, whichever gives bigger cards (ties: above), at most
   // trayMaxWidth wide, and its cards are as big as fit width x height.
   // Where the grid does not fit, or the tray's cards would be under 3/4 of
@@ -738,11 +737,12 @@
   // height, usedHeight says how tall the board must be.
   // Returns { tray: "above" | "left", cardWidth, cardHeight, scroll,
   // usedHeight } (usedHeight: the height the tray and grid take).
-  function chooseValuesLayout({ width, height, scrollArea, scroll = false }) {
-    const { gap, trayPadding, trayGap, valueSide, valueGap, valuesTop, valuesMinWidth, trayMaxWidth } = LAYOUT;
+  function chooseValuesLayout({ width, height, scrollArea, valuesMinWidth, scroll = false }) {
+    const { gap, trayPadding, trayGap, valueSide, valueGap, valuesTop, trayMaxWidth } = LAYOUT;
     const [w, h] = SHAPES_BY_ORIENTATION.portrait;
     const valuesHeight = valuesTop + 4 * valueSide + 3 * valueGap;
-    if (!scroll && valuesHeight > height) return chooseValuesLayout({ ...scrollArea, scroll: true });
+    const scrolled = () => chooseValuesLayout({ ...scrollArea, valuesMinWidth, scroll: true });
+    if (!scroll && valuesHeight > height) return scrolled();
     // The tray's cards are not tapped: 3/4 of a Spread card's minimum will do.
     const minTrayScale = (LAYOUT.minCardSide * LAYOUT.trayScale) / w;
     // The tray's 3 cards along it, and 1 across it.
@@ -758,7 +758,7 @@
     if (scroll) scales.above = Math.max(scales.above, minTrayScale);
     const tray = scales.left > scales.above ? "left" : "above";
     const px = (v) => Math.floor(v * scales[tray] + 1e-6);
-    if (!scroll && px(w) < LAYOUT.minCardSide * LAYOUT.trayScale) return chooseValuesLayout({ ...scrollArea, scroll: true });
+    if (!scroll && px(w) < LAYOUT.minCardSide * LAYOUT.trayScale) return scrolled();
     const trayHeight = px(h) + 2 * trayPadding;
     const usedHeight = tray === "left" ? Math.max(trayHeight, valuesHeight) : trayHeight + trayGap + valuesHeight;
     return { tray, cardWidth: px(w), cardHeight: px(h), scroll, usedHeight };

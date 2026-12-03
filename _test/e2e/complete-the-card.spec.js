@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { WORDS, parse, givenCards, names, readStats, hintButton, revealButton, chooseDrill } = require("./helpers");
+const { WORDS, parse, givenCards, names, readStats, hintButton, revealButton, chooseDrill, pageScrolls } = require("./helpers");
 
 const ATTRIBUTES = ["number", "shape", "color", "shading"];
 // The key for attribute row r, Value v: one keyboard row per attribute.
@@ -170,7 +170,6 @@ async function expectAllOnScreen(page, where) {
   for (const [i, c] of m.items.entries())
     expect(c.left >= -1 && c.top >= -1 && c.right <= m.innerWidth + 1 && c.bottom <= m.innerHeight + 1, `${where}: item ${i} on screen`).toBe(true);
 }
-const pageScrolls = (page) => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
 
 for (const viewport of [{ width: 568, height: 320 }, { width: 640, height: 360 }, { width: 740, height: 375 }]) {
   test.describe(`a short window, ${viewport.width}x${viewport.height}`, () => {

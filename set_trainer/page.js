@@ -676,7 +676,7 @@
 
   // The board's size as the page stands, and when the page scrolls
   // (.app.scroll: the gameplay fills the window). Leaves the page
-  // scrolling: the caller sets the one it picks (setScroll) before
+  // scrolling: the caller sets the one it picks before
   // anything is painted. Undoes any growth of the gameplay (growGameplay)
   // first.
   function boardAreas() {
@@ -687,15 +687,16 @@
     return { fit, scroll: boardArea() };
   }
 
-  // Sets whether the page scrolls, keeping the scroll position it had
-  // before boardAreas measured: measuring without .scroll makes the page
-  // short for a moment, and the browser pulls the scroll position back to
-  // fit (a new Puzzle would leave the buttons off screen). Where the
-  // position is still y, it does not scroll: a scroll stops a phone's
-  // momentum scroll.
-  function setScroll(on, y) {
-    appEl.classList.toggle("scroll", on);
-    if (on && scrollY !== y) scrollTo(scrollX, y);
+  // Runs change (a new layout), keeping the page's scroll position:
+  // measuring the board without .scroll, or hiding the Game over panel,
+  // makes the page short for a moment, and the browser pulls the scroll
+  // position back to fit (a new Puzzle would leave the buttons off
+  // screen). Where the position is still where it was, it does not
+  // scroll: a scroll stops a phone's momentum scroll.
+  function keepingScroll(change) {
+    const y = scrollY;
+    change();
+    if (scrollY !== y) scrollTo(scrollX, y);
   }
 
   // The table size a Full Game plans its layout for (Eric's decision): the
@@ -719,26 +720,32 @@
   // On a window too short for cards of a usable size, the page scrolls
   // (T.chooseLayoutOrScroll).
   function layOut(change) {
-    const before = state.layout;
-    const y = scrollY;
-    const areas = boardAreas();
-    if (T.drillById(settings.drill).answerBy !== "cards") {
-      const chosen = T.chooseValuesLayout({ ...areas.fit, scrollArea: areas.scroll });
-      setScroll(chosen.scroll, y);
-      const area = chosen.scroll ? areas.scroll : areas.fit;
-      // Too short even scrolled: the gameplay grows to hold the tray and
-      // the Value grid, so the status line and buttons cover nothing.
-      const grow = Math.max(0, chosen.usedHeight - area.height);
-      if (grow) growGameplay(grow);
-      state.area = { width: area.width, height: area.height + grow };
+    keepingScroll(() => {
+      const areas = boardAreas();
+      if (T.drillById(settings.drill).answerBy === "cards") layOutSpread(change, areas);
+      else layOutValues(areas);
       state.windowSize = windowSize();
-      state.layout = null;
-      boardEl.dataset.lines = "values";
-      boardEl.dataset.tray = chosen.tray;
-      boardEl.style.setProperty("--card-w", chosen.cardWidth + "px");
-      boardEl.style.setProperty("--card-h", chosen.cardHeight + "px");
-      return;
-    }
+    });
+  }
+
+  function layOutValues(areas) {
+    const chosen = T.chooseValuesLayout({ ...areas.fit, scrollArea: areas.scroll, valuesMinWidth: parseFloat(getComputedStyle(valuesEl).minWidth) });
+    appEl.classList.toggle("scroll", chosen.scroll);
+    const area = chosen.scroll ? areas.scroll : areas.fit;
+    // Too short even scrolled: the gameplay grows to hold the tray and
+    // the Value grid, so the status line and buttons cover nothing.
+    const grow = Math.max(0, chosen.usedHeight - area.height);
+    if (grow) growGameplay(grow);
+    state.area = { width: area.width, height: area.height + grow };
+    state.layout = null;
+    boardEl.dataset.lines = "values";
+    boardEl.dataset.tray = chosen.tray;
+    boardEl.style.setProperty("--card-w", chosen.cardWidth + "px");
+    boardEl.style.setProperty("--card-h", chosen.cardHeight + "px");
+  }
+
+  function layOutSpread(change, areas) {
+    const before = state.layout;
     const fixed =
       before && change !== "new"
         ? { lines: before.lines, orientation: before.orientation, scroll: before.scroll }
@@ -747,10 +754,9 @@
     const count = state.puzzle.spread.length;
     const given = state.puzzle.given.length ? T.SET_SIZE : 0;
     const chosen = T.chooseLayoutOrScroll({ ...areas.fit, scrollArea: areas.scroll, count, given, ...fixed });
-    setScroll(chosen.scroll, y);
+    appEl.classList.toggle("scroll", chosen.scroll);
     const area = chosen.scroll ? areas.scroll : areas.fit;
     state.area = area;
-    state.windowSize = windowSize();
     const layout = T.placeCards(chosen, area, change === "new" ? null : before);
     state.layout = layout;
 
@@ -791,11 +797,11 @@
     if (!state.puzzle) return;
     if (state.game && state.game.over) {
       if (state.windowSize === windowSize()) return;
-      const y = scrollY;
-      hideGameOver();
-      layOut("new");
-      showGameOver();
-      scrollTo(scrollX, y);
+      keepingScroll(() => {
+        hideGameOver();
+        layOut("new");
+        showGameOver();
+      });
       return;
     }
     const area = boardArea();
@@ -807,11 +813,10 @@
   // logic module, so the page draws the sizes chooseLayout and
   // chooseValuesLayout worked with.
   function setLayoutConstants() {
-    const { gap, trayPadding, trayGap, trayScale, valueSide, valueGap, valuesTop, valuesMinWidth } = T.LAYOUT;
+    const { gap, trayPadding, trayGap, trayScale, valueSide, valueGap, valuesTop } = T.LAYOUT;
     boardEl.style.setProperty("--value-side", valueSide + "px");
     boardEl.style.setProperty("--value-gap", valueGap + "px");
     boardEl.style.setProperty("--values-top", valuesTop + "px");
-    boardEl.style.setProperty("--values-min-w", valuesMinWidth + "px");
     boardEl.style.setProperty("--gap", gap + "px");
     boardEl.style.setProperty("--tray-pad", trayPadding + "px");
     boardEl.style.setProperty("--tray-gap", trayGap + "px");

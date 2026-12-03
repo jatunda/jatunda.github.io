@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck } = require("./helpers");
+const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls } = require("./helpers");
 
 const status = (page) => page.getByRole("status");
 const deckCount = async (page) => Number((await page.getByText(/^Cards left in the deck:/).innerText()).match(/\d+/)[0]);
@@ -224,12 +224,11 @@ for (const viewport of [{ width: 640, height: 360 }, { width: 740, height: 375 }
       expect(end, "room below the panel").toBeGreaterThanOrEqual(8);
 
       // New game: the table is laid out afresh as at the start.
-      const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
       const startedScrolling = await page.evaluate(() => document.querySelector(".app").classList.contains("scroll"));
       await page.getByRole("button", { name: /^New game/ }).click();
       await expect(endScreen(page)).toBeHidden();
       await expect(spreadCards(page)).toHaveCount(12);
-      await expect.poll(scrolls).toBe(startedScrolling);
+      await expect.poll(() => pageScrolls(page)).toBe(startedScrolling);
       // and a shorter window still fits the cards and buttons (scrolled to
       // the board, where the page scrolls).
       await page.setViewportSize({ width: viewport.width, height: Math.round(viewport.height * 0.8) });
@@ -351,8 +350,7 @@ test.describe("320x480", () => {
     await page.goto("/set_trainer.html?seed=g3");
     await chooseDrill(page, "Full Game");
     await expect(spreadCards(page)).toHaveCount(12);
-    const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
-    expect(await scrolls(), "the page scrolls at the deal").toBe(true);
+    expect(await pageScrolls(page), "the page scrolls at the deal").toBe(true);
     await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));
     const y = await page.evaluate(() => scrollY);
     const names = await cardNames(page);
@@ -362,7 +360,7 @@ test.describe("320x480", () => {
     await expect(spreadCards(page)).toHaveCount(9);
     await afterLayout(page);
     if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h3-320x480-9-after.png` });
-    expect(await scrolls(), "the page still scrolls").toBe(true);
+    expect(await pageScrolls(page), "the page still scrolls").toBe(true);
     expect(await page.evaluate(() => scrollY), "the scroll position").toBe(y);
     const after = await page.evaluate(() => window.cardBoxesOnPage());
     const now = await cardNames(page);

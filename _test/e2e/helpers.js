@@ -122,6 +122,9 @@ function stackTheDeck({ top, only = false }) {
   });
 }
 
+// Whether the page scrolls (it is taller than the window).
+const pageScrolls = (page) => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
+
 // The Hint button in its two states.
 const hintButton = (page) => page.getByRole("button", { name: "Hint", exact: true });
 const revealButton = (page) => page.getByRole("button", { name: "Reveal answer" });
@@ -155,4 +158,4 @@ async function readStats(page) {
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
-module.exports = { CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal };
+module.exports = { CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls };

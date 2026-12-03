@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio, hasSet, spreadCards, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck } = require("./helpers");
+const { parse, findTrio, hasSet, spreadCards, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck, pageScrolls } = require("./helpers");
 
 // The page fits the window: no scroll either way.
 async function expectNoScroll(page, where) {
@@ -404,13 +404,12 @@ test.describe("a short window, then room again", () => {
     await chooseDrill(page, "Set or No Set");
     await levelButton(page, "Hard").click();
     await expect(spreadCards(page)).toHaveCount(15);
-    const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
-    expect(await scrolls()).toBe(true);
+    expect(await pageScrolls(page)).toBe(true);
     await page.setViewportSize({ width: 568, height: 800 });
-    await expect.poll(scrolls).toBe(false);
+    await expect.poll(() => pageScrolls(page)).toBe(false);
     await expectCentred(page, "taller window");
     await page.setViewportSize({ width: 568, height: 320 });
-    await expect.poll(scrolls).toBe(true);
+    await expect.poll(() => pageScrolls(page)).toBe(true);
   });
 });
 
@@ -496,7 +495,7 @@ test.describe("a short window keeps its scroll position", () => {
     });
     await page.goto("/set_trainer.html?seed=c1");
     await chooseDrill(page, "Find a Set");
-    expect(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight), "the page scrolls").toBe(true);
+    expect(await pageScrolls(page), "the page scrolls").toBe(true);
     expect(await scrollY(page)).toBe(0);
     await page.evaluate(() => (window.scrollCalls = 0));
     const names = await cardNames(page);
@@ -531,14 +530,13 @@ for (const [viewport, scrolling, min21] of [
       await page.goto("/set_trainer.html?seed=c4");
       await chooseDrill(page, "Full Game");
       await expect(spreadCards(page)).toHaveCount(12);
-      const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
-      const atDeal = await scrolls();
+      const atDeal = await pageScrolls(page);
       expect(atDeal, "the page scrolls from the deal").toBe(scrolling);
       await expectPlayableAfterScroll(page, "12 cards");
       for (const count of [15, 18, 21]) {
         await page.getByRole("button", { name: /^No Set/ }).click();
         await expect(spreadCards(page)).toHaveCount(count);
-        expect(await scrolls(), `${count} cards: the page scrolls as at the deal`).toBe(atDeal);
+        expect(await pageScrolls(page), `${count} cards: the page scrolls as at the deal`).toBe(atDeal);
         await expectPlayableAfterScroll(page, `${count} cards`, count === 21 ? min21 : MIN_CARD_SIDE);
       }
       if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h4-${viewport.width}x${viewport.height}-full-game-21-scrolled.png` });

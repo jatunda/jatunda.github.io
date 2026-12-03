@@ -521,7 +521,6 @@ h1,
 .board[data-tray="left"] .values {
   flex: 0 1 auto;
   width: 420px;
-  min-width: var(--values-min-w);
 }
 .board[data-lines="values"] .given {
   grid-template-columns: repeat(3, var(--card-w));
@@ -623,11 +622,16 @@ h1,
 
 /* Complete the Card: one row per attribute, a label then three Values. */
 /* Its height is what T.chooseValuesLayout counts on: 4 rows of
-   --value-side with --value-gap between them, under --values-top. */
+   --value-side with --value-gap between them, under --values-top. Its
+   min-width, the label and three Values of --value-side, is never under
+   44px buttons; page.js reads it for T.chooseValuesLayout. */
 .values {
+  --value-label-w: 4.5em;
+  --value-row-gap: 8px;
   display: grid;
   gap: var(--value-gap);
   padding-top: var(--values-top); /* room for the first row's key chips */
+  min-width: calc(var(--value-label-w) + 3 * var(--value-side) + 3 * var(--value-row-gap));
 }
 .values[hidden],
 .spread[hidden] {
@@ -635,9 +639,9 @@ h1,
 }
 .value-row {
   display: grid;
-  grid-template-columns: 4.5em repeat(3, minmax(0, 1fr));
+  grid-template-columns: var(--value-label-w) repeat(3, minmax(0, 1fr));
   align-items: center;
-  gap: 8px;
+  gap: var(--value-row-gap);
 }
 .value-label {
   color: var(--muted);
