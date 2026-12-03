@@ -677,8 +677,10 @@
   // The board's size as the page stands, and when the page scrolls
   // (.app.scroll: the gameplay fills the window). Leaves the page
   // scrolling: the caller sets the one it picks (setScroll) before
-  // anything is painted.
+  // anything is painted. Undoes any growth of the gameplay (growGameplay)
+  // first.
   function boardAreas() {
+    gameplayEl.style.minHeight = "";
     appEl.classList.remove("scroll");
     const fit = boardArea();
     appEl.classList.add("scroll");
@@ -721,7 +723,12 @@
     if (T.drillById(settings.drill).answerBy !== "cards") {
       const chosen = T.chooseValuesLayout({ ...areas.fit, scrollArea: areas.scroll });
       setScroll(chosen.scroll, y);
-      state.area = chosen.scroll ? areas.scroll : areas.fit;
+      const area = chosen.scroll ? areas.scroll : areas.fit;
+      // Too short even scrolled: the gameplay grows to hold the tray and
+      // the Value grid, so the status line and buttons cover nothing.
+      const grow = Math.max(0, chosen.usedHeight - area.height);
+      if (grow) growGameplay(grow);
+      state.area = { width: area.width, height: area.height + grow };
       state.windowSize = windowSize();
       state.layout = null;
       boardEl.dataset.lines = "values";
@@ -754,6 +761,11 @@
     // A new direction moves the keys (no-op before the cards are drawn).
     const keys = answerUi().keys();
     spreadEl.querySelectorAll(".key").forEach((el, i) => (el.textContent = keys[i]));
+  }
+
+  // Makes the gameplay (and so the board) px taller than it stands.
+  function growGameplay(px) {
+    gameplayEl.style.minHeight = gameplayEl.getBoundingClientRect().height + px + "px";
   }
 
   // Draws every card on the board again (after a change of orientation).

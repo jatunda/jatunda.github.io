@@ -198,3 +198,63 @@ for (const viewport of [{ width: 375, height: 667 }, { width: 375, height: 740 }
     });
   });
 }
+
+// A window so short that even the scrolled board has no room for the tray
+// and the Value grid together: the gameplay grows to hold them, so nothing
+// is covered (the Hint and Next row covered the last Values), and the page
+// scrolls further. Under about 300px tall the Value grid, status line and
+// buttons cannot all be on screen at once: each Value, scrolled to, is
+// whole and uncovered, and at the bottom so are the last row and Next.
+// The tray's cards stay at least 33px wide (3/4 of 44px).
+for (const viewport of [{ width: 480, height: 260 }, { width: 568, height: 240 }, { width: 400, height: 240 }, { width: 653, height: 280 }, { width: 280, height: 400 }]) {
+  test.describe(`a very short window, ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("every Value and Next can be scrolled to, whole and not covered; the tray's cards are at least 33px wide", async ({ page }) => {
+      await open(page, "c1");
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/k1-${viewport.width}x${viewport.height}-complete-the-card-bottom.png` });
+      // On screen, and its centre and the middle of its bottom edge (3px
+      // in) hit it; scrollTo: scrolled to first (as little as it takes).
+      const check = (selectors, scrollTo) =>
+        page.evaluate(
+          ([selectors, scrollTo]) =>
+            [...document.querySelectorAll(selectors)].map((el) => {
+              if (scrollTo) el.scrollIntoView({ block: "nearest" });
+              const r = el.getBoundingClientRect();
+              const hit = [r.top + r.height / 2, r.bottom - 3].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+              return { on: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1, hit };
+            }),
+          [selectors, scrollTo],
+        );
+      const expectSeen = (items, where) => {
+        for (const [i, { on, hit }] of items.entries()) {
+          expect(on, `${where}: item ${i} on screen`).toBe(true);
+          expect(hit, `${where}: item ${i} not covered`).toBe(true);
+        }
+      };
+      const atBottom = await check("#values .value-row:last-child .value, #next", false);
+      expect(atBottom).toHaveLength(4);
+      expectSeen(atBottom, "at the bottom");
+      const values = await check("#values .value", true);
+      expect(values).toHaveLength(12);
+      expectSeen(values, "scrolled to");
+      for (const w of await page.locator("#given .card").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width)))
+        expect(w, "tray card width").toBeGreaterThanOrEqual(33);
+    });
+  });
+}
+
+test.describe("a very short window, then a taller one", () => {
+  test.use({ viewport: { width: 400, height: 240 } });
+
+  test("the gameplay grown for the short window shrinks back: scrolled to the board, everything fits", async ({ page }) => {
+    await open(page, "c1");
+    await page.setViewportSize({ width: 568, height: 320 });
+    // The new layout comes a frame after the resize.
+    await expect(async () => {
+      await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));
+      await expectAllOnScreen(page, "568x320 after 400x240");
+    }).toPass({ timeout: 3000 });
+  });
+});

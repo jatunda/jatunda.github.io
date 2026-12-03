@@ -731,25 +731,37 @@
   // trayMaxWidth wide, and its cards are as big as fit width x height.
   // Where the grid does not fit, or the tray's cards would be under 3/4 of
   // minCardSide, the page scrolls, as for a Spread (see
-  // chooseLayoutOrScroll), and the layout is for scrollArea.
-  // Returns { tray: "above" | "left", cardWidth, cardHeight, scroll }.
+  // chooseLayoutOrScroll), and the layout is for scrollArea. Scrolled, the
+  // board may grow (the page scrolls on): the tray left of the grid may be
+  // as tall as the grid, and the tray's cards are never under 3/4 of
+  // minCardSide wide; where the grid or tray do not fit scrollArea's
+  // height, usedHeight says how tall the board must be.
+  // Returns { tray: "above" | "left", cardWidth, cardHeight, scroll,
+  // usedHeight } (usedHeight: the height the tray and grid take).
   function chooseValuesLayout({ width, height, scrollArea, scroll = false }) {
     const { gap, trayPadding, trayGap, valueSide, valueGap, valuesTop, valuesMinWidth, trayMaxWidth } = LAYOUT;
     const [w, h] = SHAPES_BY_ORIENTATION.portrait;
     const valuesHeight = valuesTop + 4 * valueSide + 3 * valueGap;
     if (!scroll && valuesHeight > height) return chooseValuesLayout({ ...scrollArea, scroll: true });
+    // The tray's cards are not tapped: 3/4 of a Spread card's minimum will do.
+    const minTrayScale = (LAYOUT.minCardSide * LAYOUT.trayScale) / w;
     // The tray's 3 cards along it, and 1 across it.
     const along = (room) => (Math.min(room, trayMaxWidth) - 2 * gap - 2 * trayPadding) / (3 * w);
     const across = (room) => (room - 2 * trayPadding) / h;
     const scales = {
       above: Math.min(along(width), across(height - valuesHeight - trayGap)),
-      left: Math.min(along(width - trayGap - valuesMinWidth), across(height)),
+      left: Math.min(along(width - trayGap - valuesMinWidth), across(Math.max(height, valuesHeight))),
     };
+    // Scrolled, the tray above the grid keeps its minimum and the board
+    // grows to hold it. (Left of the grid it cannot grow the board
+    // sideways, but under the minimum it loses to the tray above anyway.)
+    if (scroll) scales.above = Math.max(scales.above, minTrayScale);
     const tray = scales.left > scales.above ? "left" : "above";
     const px = (v) => Math.floor(v * scales[tray] + 1e-6);
-    // The tray's cards are not tapped: 3/4 of a Spread card's minimum will do.
     if (!scroll && px(w) < LAYOUT.minCardSide * LAYOUT.trayScale) return chooseValuesLayout({ ...scrollArea, scroll: true });
-    return { tray, cardWidth: px(w), cardHeight: px(h), scroll };
+    const trayHeight = px(h) + 2 * trayPadding;
+    const usedHeight = tray === "left" ? Math.max(trayHeight, valuesHeight) : trayHeight + trayGap + valuesHeight;
+    return { tray, cardWidth: px(w), cardHeight: px(h), scroll, usedHeight };
   }
 
   // Where the cards (tray and Spread together) start in the board
