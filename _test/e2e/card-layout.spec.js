@@ -1,5 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const { parse, findTrio, hasSet, spreadCards, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck, pageScrolls } = require("./helpers");
+const { SIZES, BOUNDARIES } = require("./sizes");
 
 // The page fits the window: no scroll either way.
 async function expectNoScroll(page, where) {
@@ -63,7 +64,7 @@ async function playToNoSet(page) {
 
 const LEVELLED = ["Pick the Completer", "Pair Up", "Find a Set", "Set or No Set"];
 
-for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 }]) {
+for (const viewport of [SIZES.phone, SIZES.laptop]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
@@ -88,7 +89,7 @@ for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 
 test.describe("Full Game growth", () => {
   // Seed g14 deals a first table with no Set.
   test.describe("where the new line fits at the current size", () => {
-    test.use({ viewport: { width: 1920, height: 1080 } });
+    test.use({ viewport: SIZES.desktop });
 
     test("after a correct No Set call, the first 12 cards keep their cells, keys and screen positions", async ({ page }) => {
       await page.goto("/set_trainer.html?seed=g14");
@@ -119,7 +120,7 @@ const drawings = (page) =>
 
 test("landscape cards stand their symbols side by side, and a resize redraws them", async ({ page }) => {
   // A wide, short window: Find a Set's 12 cards go landscape.
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize(SIZES.laptopTall);
   await page.goto("/set_trainer.html?seed=c2");
   await levelButton(page, "Hard").click();
   await expect(spreadCards(page)).toHaveCount(12);
@@ -138,7 +139,7 @@ test("landscape cards stand their symbols side by side, and a resize redraws the
 
   // A tall, narrow window: the same cards go portrait, symbols stacked.
   const names = await cardNames(page);
-  await page.setViewportSize({ width: 375, height: 740 });
+  await page.setViewportSize(SIZES.phone);
   await expect.poll(async () => (await drawings(page))[0].viewBox).toBe("0 0 100 140");
   expect(await cardNames(page)).toEqual(names);
   for (const card of await drawings(page)) {
@@ -152,7 +153,7 @@ test("landscape cards stand their symbols side by side, and a resize redraws the
 });
 
 test("a long wrong-answer message and a selection do not move the cards", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 740 });
+  await page.setViewportSize(SIZES.phone);
   await page.goto("/set_trainer.html?seed=c3");
   await chooseDrill(page, "Pick the Completer");
   await levelButton(page, "Hard").click();
@@ -181,7 +182,7 @@ test("a long wrong-answer message and a selection do not move the cards", async 
 const shape = (page) => page.locator("#board").evaluate((b) => [b.dataset.lines, b.dataset.orientation]);
 
 test.describe("Full Game plans for 18 cards", () => {
-  test.use({ viewport: { width: 375, height: 740 } });
+  test.use({ viewport: SIZES.phone });
 
   test("on a phone it deals 3 columns of landscape cards, which keep their places as the table grows", async ({ page }) => {
     await page.addInitScript(stackTheDeck, { top: CAP_18 });
@@ -218,7 +219,7 @@ test.describe("Full Game plans for 18 cards", () => {
   });
 });
 
-for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 }]) {
+for (const viewport of [SIZES.phone, SIZES.laptop]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
@@ -243,7 +244,7 @@ for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 
 const CAP_12_THEN_SET = [...CAP_18.slice(0, 12), completer(CAP_18[1], CAP_18[5])];
 const EVIDENCE = process.env.EVIDENCE_DIR;
 
-for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 }]) {
+for (const viewport of [SIZES.phone, SIZES.laptop]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
@@ -281,7 +282,7 @@ for (const viewport of [{ width: 375, height: 740 }, { width: 1280, height: 720 
 // the cards keep their size, the grid stays where it was unless the new
 // line would not fit there, and then it moves only until its far edge
 // meets the board's edge (spec "Full Game growth").
-for (const viewport of [{ width: 1280, height: 800 }, { width: 768, height: 1024 }, { width: 375, height: 740 }]) {
+for (const viewport of [SIZES.laptopTall, SIZES.tablet, SIZES.phone]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
@@ -356,7 +357,7 @@ async function expectPlayableAfterScroll(page, where, minSide = MIN_CARD_SIDE) {
   for (const s of sizes) expect(s, `${where}: Spread card size`).toBeGreaterThanOrEqual(minSide);
 }
 
-for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }, { width: 844, height: 340 }]) {
+for (const viewport of [SIZES.landscapeSmall, SIZES.phoneSmall, SIZES.landscapeShort]) {
   test.describe(`a short window, ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
@@ -391,7 +392,7 @@ for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }
         // 21 cards in 320px are 7 rows of landscape cards in what the
         // window's height leaves after three stacked buttons: the biggest
         // that fit are just under the minimum.
-        await expectPlayableAfterScroll(page, `${count} cards`, count === 21 && viewport.width === 320 ? 40 : MIN_CARD_SIDE);
+        await expectPlayableAfterScroll(page, `${count} cards`, count === 21 && viewport === SIZES.phoneSmall ? 40 : MIN_CARD_SIDE);
       }
       if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/short-${viewport.width}x${viewport.height}-full-game-21-scrolled.png` });
     });
@@ -399,7 +400,7 @@ for (const viewport of [{ width: 568, height: 320 }, { width: 320, height: 480 }
 }
 
 test.describe("a short window, then room again", () => {
-  test.use({ viewport: { width: 568, height: 320 } });
+  test.use({ viewport: SIZES.landscapeSmall });
 
   test("the page stops scrolling on a taller window", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=c1");
@@ -407,10 +408,10 @@ test.describe("a short window, then room again", () => {
     await levelButton(page, "Hard").click();
     await expect(spreadCards(page)).toHaveCount(15);
     expect(await pageScrolls(page)).toBe(true);
-    await page.setViewportSize({ width: 568, height: 800 });
+    await page.setViewportSize({ ...SIZES.landscapeSmall, height: SIZES.tablet.height });
     await expect.poll(() => pageScrolls(page)).toBe(false);
     await expectCentred(page, "taller window");
-    await page.setViewportSize({ width: 568, height: 320 });
+    await page.setViewportSize(SIZES.landscapeSmall);
     await expect.poll(() => pageScrolls(page)).toBe(true);
   });
 });
@@ -419,7 +420,7 @@ test.describe("a short window, then room again", () => {
 // Puzzle, a new Drill, a Full Game's new line) keeps the scroll position:
 // the cards and buttons stay on screen.
 test.describe("a short window keeps its scroll position", () => {
-  test.use({ viewport: { width: 740, height: 340 } });
+  test.use({ viewport: SIZES.landscapeShort });
   const toBottom = (page) => page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   const scrollY = (page) => page.evaluate(() => scrollY);
   // The button is on screen, top to bottom.
@@ -521,8 +522,8 @@ test.describe("a short window keeps its scroll position", () => {
 // header, so it does not scroll; 21 cards there are smaller (the plan is
 // for 18).
 for (const [viewport, scrolling, min21] of [
-  [{ width: 400, height: 480 }, true, MIN_CARD_SIDE],
-  [{ width: 360, height: 560 }, false, 37],
+  [BOUNDARIES.fullGameScrollsAtDeal, true, MIN_CARD_SIDE],
+  [BOUNDARIES.fullGameFitsAtDeal, false, 37],
 ]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });

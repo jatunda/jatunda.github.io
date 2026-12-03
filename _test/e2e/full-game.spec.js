@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout } = require("./helpers");
+const { SIZES, BOUNDARIES, label } = require("./sizes");
 
 const status = (page) => page.getByRole("status");
 const deckCount = async (page) => Number((await page.getByText(/^Cards left in the deck:/).innerText()).match(/\d+/)[0]);
@@ -190,7 +191,7 @@ function recordCardsAtGameOver() {
   });
 }
 
-for (const viewport of [{ width: 640, height: 360 }, { width: 740, height: 375 }, { width: 812, height: 375 }, { width: 1024, height: 519 }, { width: 700, height: 520 }, { width: 375, height: 667 }, { width: 390, height: 844 }, { width: 1280, height: 720 }, { width: 1280, height: 800 }, { width: 768, height: 1024 }, { width: 1280, height: 1000 }]) {
+for (const viewport of [SIZES.landscapeAndroid, SIZES.landscape, SIZES.landscapeNotch, SIZES.laptopShort, BOUNDARIES.sidebarSmallest, SIZES.phoneShort, SIZES.phoneTall, SIZES.laptop, SIZES.laptopTall, SIZES.tablet, SIZES.desktop]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
@@ -239,8 +240,8 @@ for (const viewport of [{ width: 640, height: 360 }, { width: 740, height: 375 }
 // Game over the window has not changed since, so the panel keeps the cards
 // where they were.
 for (const [from, to] of [
-  [{ width: 1280, height: 800 }, { width: 1024, height: 700 }],
-  [{ width: 812, height: 375 }, { width: 740, height: 375 }],
+  [SIZES.laptopTall, SIZES.laptop],
+  [SIZES.landscapeNotch, SIZES.landscape],
 ]) {
   test.describe(`${from.width}x${from.height}, then ${to.width}x${to.height} mid-game`, () => {
     test.use({ viewport: from });
@@ -264,8 +265,8 @@ for (const [from, to] of [
 // A resize during Game over lays the table out again (hiding the panel to
 // measure) and keeps the scroll position: the page does not jump back up.
 // (1024x519 does not scroll for the cards, only for the panel.)
-test.describe("1024x519 to 1000x519 during Game over, scrolled down", () => {
-  test.use({ viewport: { width: 1024, height: 519 } });
+test.describe(`${label(SIZES.laptopShort)} to ${label(BOUNDARIES.gameOverResize)} during Game over, scrolled down`, () => {
+  test.use({ viewport: SIZES.laptopShort });
 
   test("the page keeps its scroll position", async ({ page }) => {
     await page.addInitScript(stackTheDeck, NO_SET_15);
@@ -276,7 +277,7 @@ test.describe("1024x519 to 1000x519 during Game over, scrolled down", () => {
     await expect(endScreen(page)).toBeVisible();
     await page.evaluate(() => scrollTo(0, 100));
     expect(await page.evaluate(() => scrollY)).toBe(100);
-    await page.setViewportSize({ width: 1000, height: 519 });
+    await page.setViewportSize(BOUNDARIES.gameOverResize);
     await afterLayout(page);
     await expect(endScreen(page)).toBeVisible();
     expect(await page.evaluate(() => scrollY), "scroll position").toBe(100);
@@ -287,8 +288,8 @@ test.describe("1024x519 to 1000x519 during Game over, scrolled down", () => {
 // lays the table out again for the new window: the cards stay inside the
 // board, and the page does not scroll sideways.
 for (const [from, to] of [
-  [{ width: 844, height: 390 }, { width: 390, height: 844 }],
-  [{ width: 1280, height: 800 }, { width: 700, height: 600 }],
+  [SIZES.landscapeWide, SIZES.phoneTall],
+  [SIZES.laptopTall, BOUNDARIES.sidebarSmallest],
 ]) {
   test.describe(`${from.width}x${from.height} to ${to.width}x${to.height}`, () => {
     test.use({ viewport: from });
@@ -336,8 +337,8 @@ for (const [from, to] of [
 // Sets (places 0, 1, 10 and 2, 3, 11), so taking one leaves 9 cards and
 // the game goes on.
 const TWO_SETS_12 = { top: [...CAP_18.slice(0, 10), completer(CAP_18[0], CAP_18[1]), completer(CAP_18[2], CAP_18[3])], only: true };
-test.describe("320x480", () => {
-  test.use({ viewport: { width: 320, height: 480 } });
+test.describe(label(SIZES.phoneSmall), () => {
+  test.use({ viewport: SIZES.phoneSmall });
 
   test("a Full Game that scrolls at the deal keeps scrolling when the table shrinks; the cards keep their places", async ({ page }) => {
     await page.addInitScript(stackTheDeck, TWO_SETS_12);

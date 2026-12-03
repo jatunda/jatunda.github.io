@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const { parse, findTrio, spreadCards, cardNames, readStats, hintButton, reveal } = require("./helpers");
+const { SIZES } = require("./sizes");
 
 const statsButton = (page) => page.getByRole("button", { name: "Stats" });
 const popover = (page) => page.getByRole("dialog", { name: "Stats" });
@@ -216,7 +217,7 @@ test("axe: no serious or critical violations with the Stats popover open", async
 // leaves the page; the next Tab comes back in at the top.
 for (const name of ["Stats", "Settings"]) {
   test.describe("1280x800", () => {
-    test.use({ viewport: { width: 1280, height: 800 } });
+    test.use({ viewport: SIZES.laptopTall });
 
     test(`Tabbing forward out of the ${name} popover closes it, also past the end of the page`, async ({ page }) => {
       await page.goto("/set_trainer.html?seed=11");
@@ -258,12 +259,12 @@ test("a click on a disabled control outside closes the popover, and the next cli
 });
 
 test("crossing between the sidebar and the phone bar closes an open popover; focus goes to a button in view", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize(SIZES.laptopTall);
   await page.goto("/set_trainer.html?seed=s1");
   await statsButton(page).click();
   await expect(popover(page)).toBeVisible();
   // To the phone bar, where the Stats icon is hidden.
-  await page.setViewportSize({ width: 375, height: 740 });
+  await page.setViewportSize(SIZES.phone);
   await expect(popover(page)).toBeHidden();
   await expect(page.getByRole("button", { name: "Settings" })).toBeFocused();
   await expect(page.locator("#stats-button")).toHaveAttribute("aria-expanded", "false"); // hidden here
@@ -272,13 +273,13 @@ test("crossing between the sidebar and the phone bar closes an open popover; foc
   await page.getByRole("button", { name: "Settings" }).click();
   await page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Stats" }).click();
   await expect(popover(page)).toBeVisible();
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize(SIZES.laptopTall);
   await expect(popover(page)).toBeHidden();
   await expect(page.getByRole("button", { name: "Settings" })).toBeFocused();
 });
 
 test("on a phone, the Settings icon reads expanded while Stats, opened from it, is open", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 740 });
+  await page.setViewportSize(SIZES.phone);
   await page.goto("/set_trainer.html?seed=s1");
   const settingsButton = page.getByRole("button", { name: "Settings" });
   await settingsButton.click();

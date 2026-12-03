@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const { parse, isSet, findTrio, hasSet, pressCard, spreadCards, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton } = require("./helpers");
+const { SIZES } = require("./sizes");
 
 const noSetButton = (page) => page.getByRole("button", { name: /^No Set/ });
 const status = (page) => page.getByRole("status");
@@ -37,7 +38,7 @@ test("Spreads of 9 / 12 / 15 cards, and the No Set button only in this Drill", a
 });
 
 test("no sideways scrolling at phone width on Hard", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
+  await page.setViewportSize(SIZES.phoneNarrow);
   await open(page, "s8-", true, "Hard", 15);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth

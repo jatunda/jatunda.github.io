@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const { parse, findTrio, spreadCards, cardNames, chooseDrill, pressCard } = require("./helpers");
+const { SIZES } = require("./sizes");
 
 const settingsButton = (page) => page.getByRole("button", { name: "Settings" });
 const popover = (page) => page.getByRole("dialog", { name: "Settings" });
@@ -140,7 +141,7 @@ test("Key labels Off hides the key hints on cards and Values; the keys still wor
 });
 
 test.describe("on a touch screen", () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 700 } });
+  test.use({ hasTouch: true, isMobile: true, viewport: SIZES.phone });
 
   test("Key labels on Device default are hidden, and On shows them", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=s3");
@@ -206,18 +207,18 @@ async function expectPlaced(page) {
 
 test("the popover opens beside its button on a wide window, below it on a phone, and follows a resize", async ({ page }) => {
   // (A resize across the two layouts closes it: see stats.spec.js.)
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize(SIZES.laptop);
   await page.goto("/set_trainer.html?seed=s1");
   await openSettings(page);
   await expectPlaced(page);
-  await page.setViewportSize({ width: 900, height: 600 });
+  await page.setViewportSize(SIZES.tablet);
   // The popover moves on the resize event, a moment after the resize.
   await expect(() => expectPlaced(page)).toPass({ timeout: 2000 });
   await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 375, height: 700 });
+  await page.setViewportSize(SIZES.phone);
   await openSettings(page);
   await expectPlaced(page);
-  await page.setViewportSize({ width: 420, height: 640 });
+  await page.setViewportSize(SIZES.phoneTall);
   await expect(() => expectPlaced(page)).toPass({ timeout: 2000 });
 });
 

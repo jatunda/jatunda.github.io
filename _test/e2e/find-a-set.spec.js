@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const { parse, isSet, findTrio, pressCard, hintButton, revealButton } = require("./helpers");
+const { SIZES } = require("./sizes");
 
 async function readSpread(page) {
   const cards = page.getByRole("group", { name: "Spread" }).getByRole("button");
@@ -68,7 +69,7 @@ test("the main page links to the Set Trainer", async ({ page }) => {
 });
 
 test("no sideways scrolling at phone width, tap targets are large", async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 740 });
+  await page.setViewportSize(SIZES.phoneNarrow);
   await page.goto("/set_trainer.html?seed=e2e-1");
   const { cards } = await readSpread(page);
   const overflow = await page.evaluate(

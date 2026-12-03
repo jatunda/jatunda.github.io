@@ -2,6 +2,7 @@ const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 
 const { spreadCards, cardNames, levelButton, pressCard } = require("./helpers");
+const { SIZES } = require("./sizes");
 
 test("six Drill tabs in order, all playable", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=d1");
@@ -112,7 +113,7 @@ test("with browser storage blocked, the page still works with defaults", async (
 });
 
 test("cards keep playing-card proportions on a short screen", async ({ page }) => {
-  await page.setViewportSize({ width: 1000, height: 420 });
+  await page.setViewportSize(SIZES.laptopShort);
   await page.goto("/set_trainer.html?seed=d7");
   for (const level of ["Easy", "Medium", "Hard"]) {
     await levelButton(page, level).click();

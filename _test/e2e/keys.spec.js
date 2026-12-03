@@ -1,5 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const { parse, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, chooseDrill, reveal } = require("./helpers");
+const { SIZES } = require("./sizes");
 
 // The keyboard rows, top to bottom, as the spec lays card keys on them.
 const KEY_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
@@ -50,7 +51,7 @@ async function expectKeysFollowCells(page, keyForCell) {
 }
 
 test.describe("a tall window: 3 columns", () => {
-  test.use({ viewport: { width: 375, height: 740 } });
+  test.use({ viewport: SIZES.phone });
 
   test("a key picks the card it labels, rows 1-4 then one block right", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=k1");
@@ -63,7 +64,7 @@ test.describe("a tall window: 3 columns", () => {
 });
 
 test.describe("a wide window: 3 rows", () => {
-  test.use({ viewport: { width: 1280, height: 720 } });
+  test.use({ viewport: SIZES.laptop });
 
   test("a key picks the card it labels, each grid row on its keyboard row", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=k1");
@@ -76,12 +77,12 @@ test.describe("a wide window: 3 rows", () => {
 });
 
 test("when a resize turns the grid, the keys follow the new cells", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 740 });
+  await page.setViewportSize(SIZES.phone);
   await page.goto("/set_trainer.html?seed=k1");
   await chooseDrill(page, "Set or No Set");
   await levelButton(page, "Hard").click();
   await expect(page.locator("#board")).toHaveAttribute("data-lines", "columns");
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize(SIZES.laptop);
   await expect(page.locator("#board")).toHaveAttribute("data-lines", "rows");
   await expectKeysFollowCells(page, (c, r) => KEY_ROWS[r][c]);
 });
@@ -151,7 +152,7 @@ test("a button focused by the keyboard keeps its own Space and Enter", async ({ 
 });
 
 test.describe("on a phone", () => {
-  test.use({ viewport: { width: 375, height: 740 } });
+  test.use({ viewport: SIZES.phone });
 
   test("keys typed into the Drill select do not pick a card or move on", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=kd");

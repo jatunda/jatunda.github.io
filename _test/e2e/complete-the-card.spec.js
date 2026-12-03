@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const { WORDS, parse, givenCards, names, readStats, hintButton, revealButton, chooseDrill, pageScrolls, afterLayout } = require("./helpers");
+const { SIZES } = require("./sizes");
 
 const ATTRIBUTES = ["number", "shape", "color", "shading"];
 // The key for attribute row r, Value v: one keyboard row per attribute.
@@ -171,7 +172,7 @@ async function expectAllOnScreen(page, where) {
     expect(c.left >= -1 && c.top >= -1 && c.right <= m.innerWidth + 1 && c.bottom <= m.innerHeight + 1, `${where}: item ${i} on screen`).toBe(true);
 }
 
-for (const viewport of [{ width: 568, height: 320 }, { width: 640, height: 360 }, { width: 740, height: 375 }]) {
+for (const viewport of [SIZES.landscapeSmall, SIZES.landscapeAndroid, SIZES.landscape]) {
   test.describe(`a short window, ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
@@ -185,7 +186,7 @@ for (const viewport of [{ width: 568, height: 320 }, { width: 640, height: 360 }
   });
 }
 
-for (const viewport of [{ width: 375, height: 667 }, { width: 375, height: 740 }, { width: 1024, height: 519 }, { width: 1280, height: 720 }]) {
+for (const viewport of [SIZES.phoneShort, SIZES.phone, SIZES.laptopShort, SIZES.laptop]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
@@ -205,7 +206,7 @@ for (const viewport of [{ width: 375, height: 667 }, { width: 375, height: 740 }
 // buttons cannot all be on screen at once: each Value, scrolled to, is
 // whole and uncovered, and at the bottom so are the last row and Next.
 // The tray's cards stay at least 33px wide (3/4 of 44px).
-for (const viewport of [{ width: 480, height: 260 }, { width: 568, height: 240 }, { width: 400, height: 240 }, { width: 653, height: 280 }, { width: 280, height: 400 }]) {
+for (const viewport of [SIZES.veryShort, SIZES.veryShortWide, SIZES.veryShortSmall, SIZES.veryShortTallest, SIZES.tiny]) {
   test.describe(`a very short window, ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
@@ -278,7 +279,7 @@ for (const viewport of [{ width: 480, height: 260 }, { width: 568, height: 240 }
 // and the gameplay grows (Eric's decision: accepted). Where Next was on
 // screen (the page scrolled to the bottom), the page follows so Next
 // stays on screen; anywhere else the page does not move.
-for (const viewport of [{ width: 480, height: 260 }, { width: 280, height: 400 }]) {
+for (const viewport of [SIZES.veryShort, SIZES.tiny]) {
   test.describe(`a very short window, ${viewport.width}x${viewport.height}, Hint turns into Reveal answer`, () => {
     test.use({ viewport });
     // Clicked in place: Playwright's click would scroll Hint into view.
@@ -325,11 +326,11 @@ for (const viewport of [{ width: 480, height: 260 }, { width: 280, height: 400 }
 }
 
 test.describe("a very short window, then a taller one", () => {
-  test.use({ viewport: { width: 400, height: 240 } });
+  test.use({ viewport: SIZES.veryShortSmall });
 
   test("the gameplay grown for the short window shrinks back: scrolled to the board, everything fits", async ({ page }) => {
     await open(page, "c1");
-    await page.setViewportSize({ width: 568, height: 320 });
+    await page.setViewportSize(SIZES.landscapeSmall);
     // The new layout comes a frame after the resize.
     await expect(async () => {
       await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));

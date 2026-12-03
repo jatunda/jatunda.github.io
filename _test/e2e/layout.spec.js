@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const { spreadCards, levelButton } = require("./helpers");
+const { SIZES, BOUNDARIES, label } = require("./sizes");
 
 const box = (locator) => locator.evaluate((e) => e.getBoundingClientRect().toJSON());
 
@@ -11,7 +12,7 @@ async function expectNoSeriousAxe(page) {
 }
 
 test.describe("desktop: a left sidebar", () => {
-  test.use({ viewport: { width: 1280, height: 720 } });
+  test.use({ viewport: SIZES.laptop });
 
   test("tabs, Level and mute sit in a sidebar left of a full-height play area", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=l1");
@@ -44,7 +45,7 @@ test.describe("desktop: a left sidebar", () => {
 });
 
 test.describe("phone: one compact row", () => {
-  test.use({ viewport: { width: 375, height: 740 } });
+  test.use({ viewport: SIZES.phone });
 
   test("a Drill select, the Level control and the Settings icon share one row at the top", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=l2");
@@ -176,7 +177,7 @@ const scrollers = (page) =>
       .map((el) => el.id || el.className)
   );
 
-for (const viewport of [{ width: 740, height: 375 }, { width: 812, height: 375 }]) {
+for (const viewport of [SIZES.landscape, SIZES.landscapeNotch]) {
   test.describe(`phone landscape ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
 
@@ -202,8 +203,8 @@ for (const viewport of [{ width: 740, height: 375 }, { width: 812, height: 375 }
   });
 }
 
-test.describe("the smallest window with a sidebar (700x520)", () => {
-  test.use({ viewport: { width: 700, height: 520 } });
+test.describe(`the smallest window with a sidebar (${label(BOUNDARIES.sidebarSmallest)})`, () => {
+  test.use({ viewport: BOUNDARIES.sidebarSmallest });
 
   test("the sidebar fits without scrolling, its icons in view", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=l2");
@@ -213,8 +214,8 @@ test.describe("the smallest window with a sidebar (700x520)", () => {
   });
 });
 
-test.describe("a narrow window (650x800)", () => {
-  test.use({ viewport: { width: 650, height: 800 } });
+test.describe(`a window just too narrow for the sidebar (${label(BOUNDARIES.belowSidebarWidth)})`, () => {
+  test.use({ viewport: BOUNDARIES.belowSidebarWidth });
 
   test("after picking a Drill in the select by tap or click, card keys work at once", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=l7");
