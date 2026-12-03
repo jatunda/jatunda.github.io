@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio, hasSet, spreadCards, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout } = require("./helpers");
+const { parse, isSet, findTrio, hasSet, findPairs, spreadCards, givenCards, names, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout } = require("./helpers");
 const { SIZES, BOUNDARIES } = require("./sizes");
 
 // The page fits the window: no scroll either way.
@@ -532,7 +532,17 @@ for (const viewport of [SIZES.veryShortSmall, SIZES.veryShort, SIZES.veryShortWi
     // Clicked from script: Playwright's click would scroll to the element.
     const clickInPlace = (page, selector) => page.locator(selector).evaluate((el) => el.click());
 
-    for (const drill of ["Find a Set", "Set or No Set"]) {
+    // The Spread cards that answer the Puzzle, as a user reads them, or
+    // null for a No Set call.
+    async function answer(page) {
+      const values = (await cardNames(page)).map(parse);
+      const given = (await names(givenCards(page))).map(parse);
+      if (given.length === 2) return [values.findIndex((v) => isSet(given[0], given[1], v))];
+      if (given.length === 1) return findPairs(given[0], values)[0];
+      return hasSet(values) ? findTrio(values, true) : null;
+    }
+
+    for (const drill of LEVELLED) {
       test(`${drill}: scrolled to the bottom, Next and auto-advance keep the scroll position and Next on screen`, async ({ page }) => {
         await page.goto("/set_trainer.html?seed=c1");
         await chooseDrill(page, drill);
@@ -542,19 +552,17 @@ for (const viewport of [SIZES.veryShortSmall, SIZES.veryShort, SIZES.veryShortWi
         expect(await scrollY(page), "the page is scrolled").toBeGreaterThan(0);
         expect(await nextOnScreen(page), "Next on screen at the bottom").toBe(true);
 
-        // Find a Set: Hint turns into Reveal answer, which may wrap the
-        // buttons: Next stays on screen.
-        if (drill === "Find a Set") {
-          while ((await page.locator("#hint").textContent()) !== "Reveal answer") await clickInPlace(page, "#hint");
-          await afterLayout(page);
-          expect(await nextOnScreen(page), "Next on screen after Hint turns into Reveal answer").toBe(true);
-        }
+        // Hint turns into Reveal answer, which may wrap the buttons: Next
+        // stays on screen.
+        while ((await page.locator("#hint").textContent()) !== "Reveal answer") await clickInPlace(page, "#hint");
+        await afterLayout(page);
+        expect(await nextOnScreen(page), "Next on screen after Hint turns into Reveal answer").toBe(true);
         await clickInPlace(page, "#hint");
         await expect(page.locator("#next")).toBeEnabled();
         let y = await scrollY(page);
-        let names = await cardNames(page);
+        let shown = await cardNames(page);
         await clickInPlace(page, "#next");
-        await expect.poll(() => cardNames(page)).not.toEqual(names);
+        await expect.poll(() => cardNames(page)).not.toEqual(shown);
         await afterLayout(page);
         // Where Reveal answer had wrapped the buttons, Hint unwraps them
         // and the page is a little shorter: scrolled to its new bottom.
@@ -565,11 +573,11 @@ for (const viewport of [SIZES.veryShortSmall, SIZES.veryShort, SIZES.veryShortWi
 
         // Auto-advance after a right answer.
         y = await scrollY(page);
-        names = await cardNames(page);
-        const values = names.map(parse);
-        if (hasSet(values)) for (const i of findTrio(values, true)) await spreadCards(page).nth(i).evaluate((el) => el.click());
+        shown = await cardNames(page);
+        const picks = await answer(page);
+        if (picks) for (const i of picks) await spreadCards(page).nth(i).evaluate((el) => el.click());
         else await clickInPlace(page, "#no-set");
-        await expect.poll(() => cardNames(page), { timeout: 5000 }).not.toEqual(names);
+        await expect.poll(() => cardNames(page), { timeout: 5000 }).not.toEqual(shown);
         await afterLayout(page);
         expect(await scrollY(page), "after auto-advance").toBe(y);
         expect(await nextOnScreen(page), "Next on screen after auto-advance").toBe(true);
