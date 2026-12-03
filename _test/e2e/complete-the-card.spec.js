@@ -241,6 +241,36 @@ for (const viewport of [{ width: 480, height: 260 }, { width: 568, height: 240 }
       for (const w of await page.locator("#given .card").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width)))
         expect(w, "tray card width").toBeGreaterThanOrEqual(33);
     });
+
+    // The gameplay is grown here (it holds the tray and the Value grid): a
+    // new Puzzle keeps the page where the player scrolled it, so Next stays
+    // under their thumb.
+    test("scrolled to the bottom, a new Puzzle (auto-advance, then Next) keeps the scroll position and Next on screen", async ({ page }) => {
+      await open(page, "c1");
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      const y = await page.evaluate(() => scrollY);
+      expect(y, "the page is scrolled").toBeGreaterThan(0);
+      const nextOnScreen = () => page.locator("#next").evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top >= -1 && r.bottom <= innerHeight + 1;
+      });
+      const solve = async () => {
+        const before = (await names(givenCards(page)))[0];
+        const [a, b] = (await names(givenCards(page))).map(parse);
+        for (let r = 0; r < 4; r++) await page.keyboard.press(valueKey(r, (6 - a[r] - b[r]) % 3));
+        await expect(page.locator("#status")).toHaveText("Set!");
+        return before;
+      };
+      for (const how of ["auto-advance", "Next"]) {
+        const before = await solve();
+        if (how === "Next") await page.locator("#next").click();
+        await expect.poll(async () => (await names(givenCards(page)))[0], `${how}: a new Puzzle`).not.toBe(before);
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        expect(await page.evaluate(() => scrollY), `${how}: scroll position`).toBe(y);
+        if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/l1-${viewport.width}x${viewport.height}-after-${how === "Next" ? "next" : "advance"}.png` });
+        expect(await nextOnScreen(), `${how}: Next on screen`).toBe(true);
+      }
+    });
   });
 }
 

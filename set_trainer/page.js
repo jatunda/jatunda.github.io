@@ -650,18 +650,23 @@
     hintBtn.disabled = false;
     noSetBtn.disabled = false;
     statusEl.textContent = "";
-    hideGameOver();
-    renderDeck();
-    layOut("new");
-    renderGiven();
-    const current = answerUi();
-    for (const ui of Object.values(ANSWER_UI)) {
-      ui.el.replaceChildren();
-      ui.el.classList.remove("shake");
-      ui.el.hidden = ui !== current;
-    }
-    current.render();
-    renderHintButton();
+    // Hiding the Game over panel undoes the gameplay's growth, and the
+    // page is short until the new layout grows it again: keep the scroll
+    // position from before both.
+    keepingScroll(() => {
+      hideGameOver();
+      renderDeck();
+      layOut("new");
+      renderGiven();
+      const current = answerUi();
+      for (const ui of Object.values(ANSWER_UI)) {
+        ui.el.replaceChildren();
+        ui.el.classList.remove("shake");
+        ui.el.hidden = ui !== current;
+      }
+      current.render();
+      renderHintButton();
+    });
   }
 
   // --- Card layout ---
