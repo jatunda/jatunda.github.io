@@ -754,7 +754,7 @@ test("Complete the Card: stats are kept per Drill, whatever the Level", () => {
 // --- Set or No Set ---
 
 test("Set or No Set: Spread size, no duplicates, hasSet matches the Spread (many seeds)", () => {
-  const sizes = { easy: 9, medium: 12, hard: 15 };
+  const sizes = { easy: 6, medium: 9, hard: 12 };
   for (const [level, size] of Object.entries(sizes)) {
     for (let seed = 0; seed < 300; seed++) {
       const p = T.generatePuzzle("set-or-no-set", level, T.createRng("sns" + seed));

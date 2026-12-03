@@ -90,7 +90,7 @@ test("Confetti On: a correct No Set call adds the confetti layer", async ({ page
     expect(n, "a seed with no Set").toBeLessThan(30);
     await page.goto(`/set_trainer.html?seed=c2-${n}`);
     await chooseDrill(page, "Set or No Set");
-    await expect(spreadCards(page)).toHaveCount(12);
+    await expect(spreadCards(page)).toHaveCount(9);
     if (!hasSet((await cardNames(page)).map(parse))) break;
   }
   await setChoice(page, "Confetti", "On");
