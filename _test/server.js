@@ -1,5 +1,6 @@
-// Which local server the e2e tests use, and a check that it serves this
-// checkout. Plain CommonJS so playwright.config.js and Node tests share it.
+// Which local server the e2e tests use, a check that it serves this
+// checkout, and how many workers run them. Plain CommonJS so
+// playwright.config.js and Node tests share it.
 "use strict";
 
 const fs = require("node:fs");
@@ -24,6 +25,18 @@ function portFor(checkout, env = {}) {
   }
   const hash = crypto.createHash("sha256").update(checkout).digest();
   return FIRST_PORT + (hash.readUInt32BE(0) % PORT_COUNT);
+}
+
+// How many workers Playwright runs: one per core (cores), or E2E_WORKERS,
+// a whole number or a share of the cores ("50%", which Playwright works
+// out). Anything else is refused, not quietly replaced by the default.
+function workersFor(env, cores) {
+  const value = env.E2E_WORKERS;
+  if (value === undefined || value === "") return cores;
+  if (/^\d+$/.test(value) && Number(value) >= 1) return Number(value);
+  const share = value.match(/^(\d+)%$/);
+  if (share && Number(share[1]) >= 1 && Number(share[1]) <= 100) return value;
+  throw new Error(`E2E_WORKERS=${JSON.stringify(value)} is not a worker count: use a whole number from 1, or a share of the cores from 1% to 100%, such as "50%".`);
 }
 
 const FROM_ENV_NOTE = " (PORT is set in your environment, which chose this port.)";
@@ -61,4 +74,4 @@ async function checkServer(baseURL, checkout, { timeoutMs = 5000, fromEnv = fals
   }
 }
 
-module.exports = { portFor, checkServer, FROM_ENV_NOTE };
+module.exports = { portFor, workersFor, checkServer, FROM_ENV_NOTE };

@@ -9,7 +9,7 @@ const path = require("node:path");
 const http = require("node:http");
 const net = require("node:net");
 const { spawn, spawnSync } = require("node:child_process");
-const { portFor, checkServer } = require("../server.js");
+const { portFor, workersFor, checkServer } = require("../server.js");
 
 const temps = [];
 after(() => temps.forEach((dir) => fs.rmSync(dir, { recursive: true, force: true })));
@@ -186,3 +186,25 @@ test("start-server: two starts at once on one port: one serves, the other explai
     runs.forEach((child) => child.kill("SIGKILL"));
   }
 });
+
+test("without E2E_WORKERS, Playwright runs one worker per core", () => {
+  assert.equal(workersFor({}, 6), 6);
+  assert.equal(workersFor({ E2E_WORKERS: "" }, 6), 6);
+});
+
+test("E2E_WORKERS sets the worker count", () => {
+  assert.equal(workersFor({ E2E_WORKERS: "3" }, 6), 3);
+});
+
+test("E2E_WORKERS can be a share of the cores, which Playwright works out", () => {
+  assert.equal(workersFor({ E2E_WORKERS: "50%" }, 6), "50%");
+});
+
+// A count Playwright would ignore or refuse fails at once, saying what works.
+for (const value of ["abc", "0", "-2", "2.5", "0%", "150%", "1.5%", "50 %", " 4"]) {
+  test(`E2E_WORKERS=${JSON.stringify(value)} is refused with a clear message`, () => {
+    assert.throws(() => workersFor({ E2E_WORKERS: value }, 6), {
+      message: `E2E_WORKERS=${JSON.stringify(value)} is not a worker count: use a whole number from 1, or a share of the cores from 1% to 100%, such as "50%".`,
+    });
+  });
+}

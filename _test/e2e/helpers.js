@@ -186,4 +186,4 @@ async function checkAxe(page, { include } = {}) {
   return results;
 }
 
-module.exports = { checkAxe, CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, AUTO_ADVANCE_MS, WRONG_FLASH_MS, autoAdvance };
+module.exports = { checkAxe, CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, WRONG_FLASH_MS, autoAdvance };

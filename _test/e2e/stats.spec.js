@@ -167,13 +167,18 @@ test("a click outside that closes a popover does nothing else", async ({ page })
   // A link: the page stays. The click on it is cancelled (a cancelled
   // link click never navigates), which the page can say at once. Should
   // the link be followed, its page answers 204 No Content, so this page
-  // stays to be asked.
+  // stays to be asked. Any navigation is recorded too, so a page that
+  // cancels the click and then follows the link itself still fails.
   await page.route("**/index.html", (route) => route.fulfill({ status: 204 }));
+  const navigations = [];
+  page.on("request", (r) => r.isNavigationRequest() && navigations.push(r.url()));
   await page.evaluate(() => addEventListener("click", (e) => (window.__lastClick = e), true));
   await statsButton(page).click();
   await page.getByRole("link", { name: "Main Page" }).click();
   await expect(popover(page)).toBeHidden();
   expect(await page.evaluate(() => [__lastClick.target.textContent, __lastClick.defaultPrevented])).toEqual(["Main Page", true]);
+  expect(navigations).toEqual([]);
+  expect(page.url()).toMatch(/set_trainer\.html/);
 });
 
 test("one popover at a time: opening Stats closes Settings", async ({ page }) => {
