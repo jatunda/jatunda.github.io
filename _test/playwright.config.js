@@ -1,3 +1,4 @@
+const os = require("node:os");
 const path = require("node:path");
 const { defineConfig } = require("@playwright/test");
 const { portFor } = require("./server.js");
@@ -9,6 +10,10 @@ const baseURL = `http://127.0.0.1:${port}`;
 
 module.exports = defineConfig({
   testDir: "./e2e",
+  // Every core (Playwright's default is half), and tests within one file
+  // spread across workers too. E2E_WORKERS overrides the count.
+  workers: Number(process.env.E2E_WORKERS) || os.availableParallelism(),
+  fullyParallel: true,
   globalSetup: "./global-setup.js",
   use: { baseURL },
   webServer: {
