@@ -6,6 +6,7 @@
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "node --test \"unit/*.test.js\"",
     "test:e2e": "playwright test --trace off",
+    "test:quick": "node quick.js",
     "sim": "node sim/no-set-rate.js"
   },
   "devDependencies": {
