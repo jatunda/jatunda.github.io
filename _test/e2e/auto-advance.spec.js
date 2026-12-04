@@ -1,6 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, hasSet, givenCards, names, spreadCards, cardNames, levelButton, chooseDrill, reveal } = require("./helpers");
+const { checkAxe, parse, findTrio, hasSet, givenCards, names, spreadCards, cardNames, levelButton, chooseDrill, reveal } = require("./helpers");
 
 // After a solve the Next button fills over the auto-advance delay, then the
 // next Puzzle appears. The fill is the .advance-fill child of the button.
@@ -159,8 +158,7 @@ for (const at of [0.5, 1]) {
         a.currentTime = a.effect.getComputedTiming().duration * at - (at === 1 ? 1 : 0);
       }
     }, at);
-    const results = await new AxeBuilder({ page }).include("#next").analyze();
-    expect(results.violations.filter((v) => ["serious", "critical"].includes(v.impact))).toEqual([]);
+    const results = await checkAxe(page, { include: "#next" });
     expect(results.passes.map((r) => r.id)).toContain("color-contrast");
   });
 }

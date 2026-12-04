@@ -1,6 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio, pressCard, hintButton, revealButton, autoAdvance, WRONG_FLASH_MS } = require("./helpers");
+const { checkAxe, parse, isSet, findTrio, pressCard, hintButton, revealButton, autoAdvance, WRONG_FLASH_MS } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 async function readSpread(page) {
@@ -89,9 +88,7 @@ test("no sideways scrolling at phone width, tap targets are large", async ({ pag
 test("axe: no serious or critical violations", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=e2e-1");
   await readSpread(page);
-  const results = await new AxeBuilder({ page }).analyze();
-  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-  expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
+  await checkAxe(page);
 });
 
 test("two Hints outline two cards of one Set; then Reveal answer shows the whole Set", async ({ page }) => {

@@ -1,6 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { WORDS, parse, givenCards, names, readStats, hintButton, revealButton, chooseDrill, pageScrolls, afterLayout, autoAdvance } = require("./helpers");
+const { checkAxe, WORDS, parse, givenCards, names, readStats, hintButton, revealButton, chooseDrill, pageScrolls, afterLayout, autoAdvance } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 const ATTRIBUTES = ["number", "shape", "color", "shading"];
@@ -130,16 +129,11 @@ test("a Hinted solve is solved, but not first-try", async ({ page }) => {
 
 test("axe: no serious or critical violations, including after a wrong Value", async ({ page }) => {
   const { answer } = await open(page, "c4");
-  const scan = async () => {
-    const results = await new AxeBuilder({ page }).analyze();
-    const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-    expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
-  };
-  await scan();
+  await checkAxe(page);
   await valueButton(page, 3, (answer[3] + 2) % 3).click();
   await expect(page.getByRole("status")).toContainText("Not that one");
   await valueButton(page, 0, answer[0]).click();
-  await scan();
+  await checkAxe(page);
 });
 
 // The board shows the tray and the Value grid whole: no scroll box inside

@@ -1,6 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio, spreadCards, cardNames, reveal, WRONG_FLASH_MS } = require("./helpers");
+const { checkAxe, parse, isSet, findTrio, spreadCards, cardNames, reveal, WRONG_FLASH_MS } = require("./helpers");
 
 const spread = (page) => page.getByRole("group", { name: "Spread" });
 
@@ -129,17 +128,11 @@ test("feedback goes to a polite live region", async ({ page }) => {
   expect(await status.getAttribute("aria-live")).not.toBe("off");
 });
 
-async function expectNoSeriousAxe(page) {
-  const results = await new AxeBuilder({ page }).analyze();
-  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-  expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
-}
-
 test("axe: no serious or critical violations during the red flash", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=w1");
   await pickWrong(page);
   await expect(spread(page).locator(".wrong")).toHaveCount(3);
-  await expectNoSeriousAxe(page);
+  await checkAxe(page);
 });
 
 test("axe: no serious or critical violations after Hints and a Reveal", async ({ page }) => {
@@ -148,8 +141,8 @@ test("axe: no serious or critical violations after Hints and a Reveal", async ({
   await page.locator("#hint").click();
   await page.locator("#hint").click();
   await expect(spread(page).locator(".hinted")).toHaveCount(2);
-  await expectNoSeriousAxe(page);
+  await checkAxe(page);
   await page.locator("#hint").click();
   await expect(spread(page).locator(".revealed")).toHaveCount(3);
-  await expectNoSeriousAxe(page);
+  await checkAxe(page);
 });

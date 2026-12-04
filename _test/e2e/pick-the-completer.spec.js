@@ -1,6 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, wrongTrioText, givenCards, spreadCards, names, cardNames, levelButton, readStats, pressCard, hintButton, revealButton, WRONG_FLASH_MS } = require("./helpers");
+const { checkAxe, parse, isSet, wrongTrioText, givenCards, spreadCards, names, cardNames, levelButton, readStats, pressCard, hintButton, revealButton, WRONG_FLASH_MS } = require("./helpers");
 
 // Opens Pick the Completer and reads the Puzzle as the user sees it.
 async function open(page, seed, level = "Medium", size = 6) {
@@ -90,15 +89,10 @@ test("Hard: the ninth card is on its shown key", async ({ page }) => {
 
 test("axe: no serious or critical violations, including after a wrong pick", async ({ page }) => {
   const { wrong } = await open(page, "p7", "Hard", 9);
-  const scan = async () => {
-    const results = await new AxeBuilder({ page }).analyze();
-    const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-    expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
-  };
-  await scan();
+  await checkAxe(page);
   await spreadCards(page).nth(wrong).click();
   await expect(page.getByRole("status")).toContainText("Not a Set");
-  await scan();
+  await checkAxe(page);
 });
 
 test("Easy has no Hints: the button is Reveal answer from the start", async ({ page }) => {

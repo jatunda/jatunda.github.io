@@ -1,6 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, spreadCards, cardNames, chooseDrill, hintButton, reveal } = require("./helpers");
+const { checkAxe, parse, findTrio, spreadCards, cardNames, chooseDrill, hintButton, reveal } = require("./helpers");
 
 const instructions = (page) => page.locator("#instructions");
 // The one toggle: "How to play" while collapsed, "Hide" while open.
@@ -36,22 +35,16 @@ async function solve(page) {
   await expect.poll(() => cardNames(page)).not.toEqual(names);
 }
 
-async function axeScan(page) {
-  const results = await new AxeBuilder({ page }).analyze();
-  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-  expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
-}
-
 test("a fresh visit shows the Instructions; the toggle hides and shows them", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=i1");
   await expectOpen(page);
   await expect(instructions(page)).toHaveText(/^Tap three cards that form a Set/);
   await expect(toggle(page)).toHaveAttribute("aria-controls", "instructions");
-  await axeScan(page);
+  await checkAxe(page);
 
   await toggle(page).click();
   await expectCollapsed(page);
-  await axeScan(page);
+  await checkAxe(page);
 
   await toggle(page).click();
   await expectOpen(page);

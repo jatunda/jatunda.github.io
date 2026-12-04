@@ -1,6 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio, hasSet, pressCard, spreadCards, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, autoAdvance } = require("./helpers");
+const { checkAxe, parse, isSet, findTrio, hasSet, pressCard, spreadCards, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, autoAdvance } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 const noSetButton = (page) => page.getByRole("button", { name: /^No Set/ });
@@ -111,13 +110,8 @@ test("Space does nothing in a Drill without a No Set call", async ({ page }) => 
 
 test("axe: no serious or critical violations, including after a wrong call", async ({ page }) => {
   await open(page, "s7-", true, "Hard", 15);
-  const scan = async () => {
-    const results = await new AxeBuilder({ page }).analyze();
-    const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-    expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
-  };
-  await scan();
+  await checkAxe(page);
   await noSetButton(page).click();
   await expect(status(page)).toContainText("Keep looking");
-  await scan();
+  await checkAxe(page);
 });

@@ -1,15 +1,8 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { spreadCards, levelButton } = require("./helpers");
+const { checkAxe, spreadCards, levelButton } = require("./helpers");
 const { SIZES, BOUNDARIES, label } = require("./sizes");
 
 const box = (locator) => locator.evaluate((e) => e.getBoundingClientRect().toJSON());
-
-async function expectNoSeriousAxe(page) {
-  const results = await new AxeBuilder({ page }).analyze();
-  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-  expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
-}
 
 test.describe("desktop: a left sidebar", () => {
   test.use({ viewport: SIZES.laptop });
@@ -40,7 +33,7 @@ test.describe("desktop: a left sidebar", () => {
     // Stats has its own icon here, so the Settings popover has no Stats button.
     await page.getByRole("button", { name: "Settings" }).click();
     await expect(page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Stats" })).toBeHidden();
-    await expectNoSeriousAxe(page);
+    await checkAxe(page);
   });
 });
 
@@ -108,7 +101,7 @@ test.describe("phone: one compact row", () => {
     expect(pop.top).toBeGreaterThanOrEqual(icon.bottom);
     expect(pop.left).toBeGreaterThanOrEqual(0);
     expect(pop.right).toBeLessThanOrEqual(375);
-    await expectNoSeriousAxe(page);
+    await checkAxe(page);
     await page.keyboard.press("Escape");
     await expect(stats).toBeHidden();
     await expect(settingsButton).toBeFocused();
@@ -120,7 +113,7 @@ test.describe("phone: one compact row", () => {
     await expect(h1).toHaveCount(1);
     const b = await box(h1);
     expect(b.width * b.height).toBeLessThanOrEqual(1);
-    const results = await new AxeBuilder({ page }).analyze();
+    const results = await checkAxe(page);
     expect(results.violations.map((v) => v.id)).not.toContain("page-has-heading-one");
   });
 
@@ -159,7 +152,7 @@ test.describe("phone: one compact row", () => {
     const select = page.getByRole("combobox", { name: "Drill" });
     for (const label of ["Complete the Card", "Pick the Completer", "Pair Up", "Find a Set", "Set or No Set", "Full Game"]) {
       await select.selectOption({ label });
-      await expectNoSeriousAxe(page);
+      await checkAxe(page);
     }
   });
 });

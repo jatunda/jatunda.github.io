@@ -1,7 +1,6 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
 
-const { spreadCards, cardNames, levelButton, pressCard } = require("./helpers");
+const { checkAxe, spreadCards, cardNames, levelButton, pressCard } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 test("six Drill tabs in order, all playable", async ({ page }) => {
@@ -143,9 +142,7 @@ test("axe: no serious or critical violations on each Level", async ({ page }) =>
   for (const level of ["Easy", "Medium", "Hard"]) {
     await levelButton(page, level).click();
     await expect(levelButton(page, level)).toHaveAttribute("aria-pressed", "true");
-    const results = await new AxeBuilder({ page }).analyze();
-    const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-    expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
+    await checkAxe(page);
   }
 });
 

@@ -1,6 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, spreadCards, cardNames, readStats, hintButton, reveal } = require("./helpers");
+const { checkAxe, parse, findTrio, spreadCards, cardNames, readStats, hintButton, reveal } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 const statsButton = (page) => page.getByRole("button", { name: "Stats" });
@@ -212,9 +211,7 @@ test("axe: no serious or critical violations with the Stats popover open", async
   await statsButton(page).click();
   await expect(popover(page)).toBeVisible();
   await page.clock.resume(); // axe waits on timers
-  const results = await new AxeBuilder({ page }).analyze();
-  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-  expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
+  await checkAxe(page);
 });
 
 // The popovers come last in the page, so Tab from their last control

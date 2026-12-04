@@ -1,6 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout, WRONG_FLASH_MS } = require("./helpers");
+const { checkAxe, parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout, WRONG_FLASH_MS } = require("./helpers");
 const { SIZES, BOUNDARIES, label } = require("./sizes");
 
 const status = (page) => page.getByRole("status");
@@ -31,12 +30,6 @@ async function move(page) {
   return hasSet(values) ? "set" : "no set";
 }
 
-async function axeScan(page) {
-  const results = await new AxeBuilder({ page }).analyze();
-  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-  expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
-}
-
 test("a new game deals 12 cards and shows 69 left in the deck; no Levels or Next", async ({ page }) => {
   await open(page, "f1");
   expect(await deckCount(page)).toBe(69);
@@ -44,7 +37,7 @@ test("a new game deals 12 cards and shows 69 left in the deck; no Levels or Next
   await expect(page.getByRole("button", { name: /^No Set/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /^Next/ })).toBeHidden();
   await expect(endScreen(page)).toBeHidden();
-  await axeScan(page);
+  await checkAxe(page);
   // Leaving Full Game hides the deck count again.
   await page.getByRole("tab", { name: "Find a Set" }).click();
   await expect(page.getByText(/^Cards left in the deck:/)).toBeHidden();
@@ -142,7 +135,7 @@ test("a played-out game ends with the deck empty; the end screen and New game wo
   expect(end.Time).toMatch(/^\d+:\d\d$/);
   await expect(page.getByRole("button", { name: /^New game/ })).toBeFocused();
   expect((await readStats(page)).Attempted).toBe("1");
-  await axeScan(page);
+  await checkAxe(page);
 
   // The game is over: cards and calls do nothing until New game.
   const names = await cardNames(page);

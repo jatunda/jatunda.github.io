@@ -1,6 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, spreadCards, cardNames, chooseDrill, pressCard } = require("./helpers");
+const { checkAxe, parse, findTrio, spreadCards, cardNames, chooseDrill, pressCard } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 const settingsButton = (page) => page.getByRole("button", { name: "Settings" });
@@ -225,7 +224,5 @@ test("the popover opens beside its button on a wide window, below it on a phone,
 test("axe: no serious or critical violations with the Settings popover open", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=s1");
   await openSettings(page);
-  const results = await new AxeBuilder({ page }).analyze();
-  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-  expect(bad.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
+  await checkAxe(page);
 });

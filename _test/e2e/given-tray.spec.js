@@ -1,6 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const AxeBuilder = require("@axe-core/playwright").default;
-const { chooseDrill } = require("./helpers");
+const { checkAxe, chooseDrill } = require("./helpers");
 
 // The given cards and "?" slots sit in a shaded tray and are drawn flat (no
 // border, no shadow, not buttons), so they read as "not clickable" next to
@@ -58,8 +57,6 @@ for (const drill of DRILLS) {
     // The cards you can pick look raised, unlike the given ones.
     expect(await answerShadow(page)).not.toBe("none");
 
-    const results = await new AxeBuilder({ page }).analyze();
-    const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
-    expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
+    await checkAxe(page);
   });
 }

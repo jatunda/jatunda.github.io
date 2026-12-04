@@ -1,4 +1,5 @@
 const { expect } = require("@playwright/test");
+const AxeBuilder = require("@axe-core/playwright").default;
 
 // Shared helpers for the page tests. The tests' own Set oracle: it only uses
 // what a user can read (each card's accessible name, e.g. "2 red striped ovals").
@@ -171,4 +172,18 @@ async function readStats(page) {
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
-module.exports = { CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, AUTO_ADVANCE_MS, WRONG_FLASH_MS, autoAdvance };
+// Runs axe on the page (or only the include selector) and expects no
+// serious or critical violations; returns the results for further checks.
+// Legacy mode runs axe.run in the page itself: the default runs
+// axe.runPartial and then axe.finishRun in a new blank page, which takes
+// about as long again. The page has no frames, so the results are the same.
+async function checkAxe(page, { include } = {}) {
+  const builder = new AxeBuilder({ page }).setLegacyMode();
+  if (include) builder.include(include);
+  const results = await builder.analyze();
+  const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
+  expect(bad, JSON.stringify(bad.map((v) => [v.id, v.nodes.map((n) => n.target)]), null, 1)).toEqual([]);
+  return results;
+}
+
+module.exports = { checkAxe, CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, AUTO_ADVANCE_MS, WRONG_FLASH_MS, autoAdvance };
