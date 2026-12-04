@@ -11,12 +11,14 @@ const E2E_DIR = "_test/e2e/";
 const isSpec = (name) => name.endsWith(".spec.js");
 
 // Files no spec can see: notes and the tracker (Markdown is not served as a
-// page in the tests), unit tests, and tools the browser never loads.
+// page in the tests), unit tests, and tools the browser never loads (the
+// simulation, the QA tools, this file).
 function seenByNoSpec(file) {
   return file.endsWith(".md")
     || file.startsWith(".scratch/")
     || file.startsWith("_test/unit/")
     || file.startsWith("_test/sim/")
+    || file.startsWith("_test/qa/")
     || file === "_test/quick.js";
 }
 

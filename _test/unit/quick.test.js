@@ -78,7 +78,7 @@ test("a changed e2e file that no spec requires runs every spec", () => {
 });
 
 // Notes, the tracker, unit tests and tools that the browser never loads.
-for (const file of ["CLAUDE.md", "docs/agents/domain.md", ".scratch/test-speed/spec.md", ".scratch/test-speed/notes.txt", "_test/unit/logic.test.js", "_test/sim/no-set-rate.js", "_test/quick.js"]) {
+for (const file of ["CLAUDE.md", "docs/agents/domain.md", ".scratch/test-speed/spec.md", ".scratch/test-speed/notes.txt", "_test/unit/logic.test.js", "_test/sim/no-set-rate.js", "_test/quick.js", "_test/qa/compare.js", "_test/qa/README.md"]) {
   test(`a change to ${file} runs no spec`, () => {
     assert.deepEqual(affectedSpecs([file], E2E), { all: false, specs: [] });
   });
