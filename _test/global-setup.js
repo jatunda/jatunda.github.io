@@ -8,5 +8,6 @@ module.exports = async (config) => {
   await checkServer(baseURL, path.resolve(__dirname, ".."), {
     fromEnv: Boolean(process.env.PORT),
   });
-  console.log(`e2e server: ${baseURL}`);
+  // stderr: stdout carries machine-readable reports (--reporter=json).
+  console.error(`e2e server: ${baseURL}`);
 };
