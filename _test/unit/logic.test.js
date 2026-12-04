@@ -398,7 +398,7 @@ function pairUpNearMisses(p) {
 }
 
 test("Pair Up: Spread size, at least one valid pair, no duplicates, near misses only on Hard", () => {
-  const sizes = { easy: 5, medium: 8, hard: 12 };
+  const sizes = { easy: 6, medium: 9, hard: 12 };
   for (const [level, size] of Object.entries(sizes)) {
     for (let seed = 0; seed < 500; seed++) {
       const p = T.generatePuzzle("pair-up", level, T.createRng("pu" + seed));
@@ -427,10 +427,10 @@ test("Pair Up, Hard: 0 / 1 / 2 near misses about 1/2, 1/3, 1/6 of the time", () 
   assertDecoyShares(counts, n);
 });
 
-// Most random 5-card Spreads have no valid pair, so this also checks the
+// Most random 6-card Spreads have no valid pair, so this also checks the
 // fallback's swap-in of a correct answer.
 test("Pair Up fallback: right size, no duplicates, always a valid pair (many seeds)", () => {
-  for (const size of [5, 8, 12]) {
+  for (const size of [6, 9, 12]) {
     for (let seed = 0; seed < 500; seed++) {
       const rng = T.createRng("fb" + size + "-" + seed);
       const given = T.ALL_CARDS[seed % 81];
@@ -754,7 +754,7 @@ test("Complete the Card: stats are kept per Drill, whatever the Level", () => {
 // --- Set or No Set ---
 
 test("Set or No Set: Spread size, no duplicates, hasSet matches the Spread (many seeds)", () => {
-  const sizes = { easy: 9, medium: 12, hard: 15 };
+  const sizes = { easy: 6, medium: 9, hard: 12 };
   for (const [level, size] of Object.entries(sizes)) {
     for (let seed = 0; seed < 300; seed++) {
       const p = T.generatePuzzle("set-or-no-set", level, T.createRng("sns" + seed));

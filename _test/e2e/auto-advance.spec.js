@@ -78,7 +78,7 @@ test("a correct No Set call fills the Next button", async ({ page }) => {
     expect(n, "a seed with no Set").toBeLessThan(30);
     await page.goto(`/set_trainer.html?seed=aa-ns${n}`);
     await chooseDrill(page, "Set or No Set");
-    await expect(spreadCards(page)).toHaveCount(12);
+    await expect(spreadCards(page)).toHaveCount(9);
     if (!hasSet((await cardNames(page)).map(parse))) break;
   }
   await page.getByRole("button", { name: /^No Set/ }).click();

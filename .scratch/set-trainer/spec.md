@@ -54,7 +54,7 @@ Drills 2–5 each have Easy, Medium and Hard Levels, which change the Spread siz
 
 ### Pair Up
 
-20. As a player, I want to see one given card and a Spread (5/8/12 cards), and pick two cards that form a Set with it, so that I practise searching around a fixed card.
+20. As a player, I want to see one given card and a Spread (6/9/12 cards), and pick two cards that form a Set with it, so that I practise searching around a fixed card.
 21. As a player, I want any valid pair accepted, so that I'm not penalised for finding a different correct answer.
 22. As a player, I want the Spread to always contain at least one valid pair, so that every Puzzle can be solved.
 23. As a player, on Hard I want up to two near-miss decoys, so that the search is genuinely hard.
@@ -68,7 +68,7 @@ Drills 2–5 each have Easy, Medium and Hard Levels, which change the Spread siz
 
 ### Set or No Set
 
-28. As a player, I want a Spread of 9/12/15 cards that contains a Set about half the time, so that guessing either way gets me nowhere.
+28. As a player, I want a Spread of 6/9/12 cards that contains a Set about half the time, so that guessing either way gets me nowhere.
 29. As a player, I want a "No Set" button, so that I can make a No Set call.
 30. As a player, I want a correct No Set call to count as solving the Puzzle, so that confidently spotting no Set is rewarded.
 31. As a player, I want a wrong No Set call to buzz, so that I learn I missed a Set and keep looking.
@@ -129,7 +129,7 @@ Drills 2–5 each have Easy, Medium and Hard Levels, which change the Spread siz
   - Pick the Completer: plant the completing card and fill the Spread with other cards. None of the fillers may also complete the given pair (only one card can, so this holds), and no filler is a duplicate.
   - Hard decoys in Pick the Completer and Pair Up: at most 2 near misses (cards matching a correct answer on exactly 3 of 4 attributes).
   - Pair Up and Find a Set: plant at least one valid answer, then fill the rest at random.
-  - Set or No Set: flip a fair coin. If the coin says "Set", plant one. If it says "no Set", build a Set-free Spread by adding random cards one at a time and skipping any card that would complete a Set with two already chosen. A Set-free collection of 20 cards exists, so 15 is always possible; retry if a build gets stuck.
+  - Set or No Set: flip a fair coin. If the coin says "Set", plant one. If it says "no Set", build a Set-free Spread by adding random cards one at a time and skipping any card that would complete a Set with two already chosen. A Set-free collection of 20 cards exists, so 12 is always possible; retry if a build gets stuck.
   - Full Game: real shuffle-and-deal rules, no tuning.
 - **Full Game table rule:** after a found Set is removed, deal back up to 12 only if the table is under 12 and the deck has cards. A correct No Set call deals 3 more if the deck has cards. The game ends when the deck is empty and the table has no Set.
 - **Seeded play:** the page reads an optional `seed` URL parameter. When it's present, the random function is seeded so Puzzles are repeatable. This exists for UI tests and shared bug reports.

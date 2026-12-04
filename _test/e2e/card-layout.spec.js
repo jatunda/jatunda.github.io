@@ -365,7 +365,7 @@ for (const viewport of [SIZES.landscapeSmall, SIZES.phoneSmall, SIZES.landscapeS
       await page.goto("/set_trainer.html?seed=c1");
       await chooseDrill(page, "Set or No Set");
       await levelButton(page, "Hard").click();
-      await expect(spreadCards(page)).toHaveCount(15);
+      await expect(spreadCards(page)).toHaveCount(12);
       if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/short-${viewport.width}x${viewport.height}-set-or-no-set-top.png` });
       await expectPlayableAfterScroll(page, "Set or No Set, Hard");
       if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/short-${viewport.width}x${viewport.height}-set-or-no-set-scrolled.png` });
@@ -406,7 +406,7 @@ test.describe("a short window, then room again", () => {
     await page.goto("/set_trainer.html?seed=c1");
     await chooseDrill(page, "Set or No Set");
     await levelButton(page, "Hard").click();
-    await expect(spreadCards(page)).toHaveCount(15);
+    await expect(spreadCards(page)).toHaveCount(12);
     expect(await pageScrolls(page)).toBe(true);
     await page.setViewportSize({ ...SIZES.landscapeSmall, height: SIZES.tablet.height });
     await expect.poll(() => pageScrolls(page)).toBe(false);

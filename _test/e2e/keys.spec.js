@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, chooseDrill, reveal } = require("./helpers");
+const { parse, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, chooseDrill, reveal, CAP_18, stackTheDeck } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 // The keyboard rows, top to bottom, as the spec lays card keys on them.
@@ -35,6 +35,18 @@ async function open(page, prefix, drill, level, size, wantSet) {
   throw new Error("no such seed");
 }
 
+// Deals a 15-card Spread: a Full Game whose first 12 cards hold no Set, then
+// a No Set call. No Drill deals more than 12 cards, so this is how a grid
+// gets a fifth line.
+async function deal15(page) {
+  await page.addInitScript(stackTheDeck, { top: CAP_18 });
+  await page.goto("/set_trainer.html?seed=k1");
+  await chooseDrill(page, "Full Game");
+  await expect(spreadCards(page)).toHaveCount(12);
+  await noSetButton(page).click();
+  await expect(spreadCards(page)).toHaveCount(15);
+}
+
 // Each card's key is the one the spec gives its cell, and pressing it picks
 // that card (and pressing it again puts it back).
 async function expectKeysFollowCells(page, keyForCell) {
@@ -54,10 +66,7 @@ test.describe("a tall window: 3 columns", () => {
   test.use({ viewport: SIZES.phone });
 
   test("a key picks the card it labels, rows 1-4 then one block right", async ({ page }) => {
-    await page.goto("/set_trainer.html?seed=k1");
-    await chooseDrill(page, "Set or No Set");
-    await levelButton(page, "Hard").click();
-    await expect(spreadCards(page)).toHaveCount(15);
+    await deal15(page);
     await expect(page.locator("#board")).toHaveAttribute("data-lines", "columns");
     await expectKeysFollowCells(page, (c, r) => KEY_ROWS[r % 4][3 * Math.floor(r / 4) + c]);
   });
@@ -67,10 +76,7 @@ test.describe("a wide window: 3 rows", () => {
   test.use({ viewport: SIZES.laptop });
 
   test("a key picks the card it labels, each grid row on its keyboard row", async ({ page }) => {
-    await page.goto("/set_trainer.html?seed=k1");
-    await chooseDrill(page, "Set or No Set");
-    await levelButton(page, "Hard").click();
-    await expect(spreadCards(page)).toHaveCount(15);
+    await deal15(page);
     await expect(page.locator("#board")).toHaveAttribute("data-lines", "rows");
     await expectKeysFollowCells(page, (c, r) => KEY_ROWS[r][c]);
   });
@@ -78,9 +84,7 @@ test.describe("a wide window: 3 rows", () => {
 
 test("when a resize turns the grid, the keys follow the new cells", async ({ page }) => {
   await page.setViewportSize(SIZES.phone);
-  await page.goto("/set_trainer.html?seed=k1");
-  await chooseDrill(page, "Set or No Set");
-  await levelButton(page, "Hard").click();
+  await deal15(page);
   await expect(page.locator("#board")).toHaveAttribute("data-lines", "columns");
   await page.setViewportSize(SIZES.laptop);
   await expect(page.locator("#board")).toHaveAttribute("data-lines", "rows");
@@ -88,13 +92,13 @@ test("when a resize turns the grid, the keys follow the new cells", async ({ pag
 });
 
 test("Space makes the No Set call", async ({ page }) => {
-  await open(page, "ks-", "Set or No Set", "Medium", 12, false);
+  await open(page, "ks-", "Set or No Set", "Medium", 9, false);
   await page.keyboard.press("Space");
   await expect(status(page)).toHaveText("Right: no Set.");
 });
 
 test("0 and n no longer call No Set or move on", async ({ page }) => {
-  const names = await open(page, "kz-", "Set or No Set", "Medium", 12, false);
+  const names = await open(page, "kz-", "Set or No Set", "Medium", 9, false);
   await page.keyboard.press("0");
   await expect(status(page)).toHaveText("");
   await page.getByRole("button", { name: "Reveal answer" }).click();
@@ -114,7 +118,7 @@ test("Enter is Next", async ({ page }) => {
 });
 
 test("after a mouse click on a card, Space is the No Set call and does not toggle the card", async ({ page }) => {
-  await open(page, "km-", "Set or No Set", "Medium", 12, true);
+  await open(page, "km-", "Set or No Set", "Medium", 9, true);
   const card = spreadCards(page).nth(0);
   await card.click();
   await expect(card).toBeFocused();
@@ -140,7 +144,7 @@ test("after a mouse click on a card, Enter is Next and does not toggle the card"
 });
 
 test("a button focused by the keyboard keeps its own Space and Enter", async ({ page }) => {
-  await open(page, "kb-", "Set or No Set", "Medium", 12, true);
+  await open(page, "kb-", "Set or No Set", "Medium", 9, true);
   await page.getByRole("button", { name: "Reveal answer" }).focus();
   // Tab to the next control, then back: focus by the keyboard.
   await page.keyboard.press("Shift+Tab");
