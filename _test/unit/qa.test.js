@@ -1,9 +1,10 @@
 // The QA tools' pure helpers (_test/qa/lib.js): reading the command line,
-// finding the window sizes a QA pass asks for, and comparing screenshots.
+// finding the window sizes a QA pass asks for, comparing screenshots, and
+// summing up a measured state.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const zlib = require("node:zlib");
-const { parseArgs, sizesFor, comparePngs } = require("../qa/lib.js");
+const { parseArgs, sizesFor, comparePngs, summarize } = require("../qa/lib.js");
 const { SIZES, BOUNDARIES, PHONES, LAYOUT_SWEEP, VERY_SHORT } = require("../e2e/sizes.js");
 
 test("flags are read as --name value or --name=value, with defaults for the rest", () => {
@@ -131,4 +132,84 @@ test("with a tolerance, a pixel differs only when a colour channel moves by more
   const faint = (x, y) => (x === 1 && y === 1 ? [208, 200, 200, 255] : x === 2 && y === 2 ? [209, 200, 200, 255] : grey());
   assert.deepEqual(comparePngs(png(6, 5, grey), png(6, 5, faint), { tolerance: 8 }), { pixels: 1, box: { left: 2, top: 2, right: 3, bottom: 3 } });
   assert.deepEqual(comparePngs(png(6, 5, grey), png(6, 5, faint)), { pixels: 2, box: { left: 1, top: 1, right: 3, bottom: 3 } });
+});
+
+// A state as playState measures it (e2e/sweep-states.js): the page at the
+// top, the boxes of its cards and Values, and what cannot be scrolled to.
+const box = (width, height) => ({ width, height });
+const measured = ({ top = {}, m = {}, unreachable = [] } = {}) => ({
+  top: { scrolls: true, scrollHeight: 440, innerHeight: 260, scrollWidth: 480, innerWidth: 480, ...top },
+  m: { board: box(300, 218.24), spread: [], tray: [], values: [], nextHit: true, ...m },
+  unreachable,
+});
+
+test("a state sums up to the page's and board's heights and the short side of its smallest card, tray card and Value", () => {
+  const state = measured({ m: { spread: [box(80, 120), box(64.26, 90)], tray: [box(55, 70)], values: [box(44, 44.04), box(50, 50)] } });
+  assert.deepEqual(summarize(state), {
+    scrolls: true, pageHeight: 440, windowHeight: 260, boardHeight: 218.2, sideways: false,
+    smallestCard: 64.3, smallestTrayCard: 55, smallestValue: 44,
+    nextUncovered: true, nextReachable: true, unreachable: [],
+  });
+});
+
+test("a state with no cards, tray or Values has null for their sizes", () => {
+  const s = summarize(measured());
+  assert.deepEqual([s.smallestCard, s.smallestTrayCard, s.smallestValue], [null, null, null]);
+});
+
+test("a page wider than the window scrolls sideways", () => {
+  assert.equal(summarize(measured({ top: { scrollWidth: 481 } })).sideways, true);
+});
+
+test("Next that cannot be scrolled to is not reachable; Next not shown is null for both", () => {
+  const blocked = summarize(measured({ m: { nextHit: false }, unreachable: ["next", "card 3"] }));
+  assert.deepEqual([blocked.nextUncovered, blocked.nextReachable, blocked.unreachable], [false, false, ["next", "card 3"]]);
+  const hidden = summarize(measured({ m: { nextHit: null } }));
+  assert.deepEqual([hidden.nextUncovered, hidden.nextReachable], [null, null]);
+});
+
+// How the QA tools serve a checkout (qa/run.js serve): a server of their
+// own, so an e2e run or another tool never uses it, and stopping it stops
+// no one else's.
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { serve } = require("../qa/run.js");
+const { portFor } = require("../server.js");
+
+const answers = async (baseURL, file = "index.html") => {
+  try {
+    const res = await fetch(`${baseURL}/${file}`, { signal: AbortSignal.timeout(2000) });
+    return res.ok ? await res.text() : false;
+  } catch {
+    return false;
+  }
+};
+
+test("a QA tool serves the checkout it is given, on a port that is not the e2e port, until it stops", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "qa-serve-"));
+  try {
+    fs.writeFileSync(path.join(root, "index.html"), "this checkout");
+    const server = await serve(root);
+    try {
+      assert.equal(await answers(server.baseURL), "this checkout");
+      assert.notEqual(Number(new URL(server.baseURL).port), portFor(root));
+    } finally {
+      await server.stop();
+    }
+    assert.equal(await answers(server.baseURL), false);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("two QA tools in one checkout: stopping one leaves the other serving", async () => {
+  const servers = [];
+  try {
+    servers.push(await serve(), await serve());
+    await servers[0].stop();
+    assert.ok(await answers(servers[1].baseURL));
+  } finally {
+    for (const server of servers) await server.stop();
+  }
 });

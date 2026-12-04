@@ -1,7 +1,7 @@
 // The QA tools' pure helpers: the command line, the window sizes a QA pass
 // asks for, and comparing two screenshots (no image library: Playwright
-// writes plain 8-bit PNGs, which zlib can read). Node-tested in
-// _test/unit/qa.test.js.
+// writes plain 8-bit PNGs, which zlib can read), and summing up a measured
+// state. Node-tested in _test/unit/qa.test.js.
 "use strict";
 
 const zlib = require("node:zlib");
@@ -126,4 +126,32 @@ function comparePngs(pngA, pngB, { tolerance = 0 } = {}) {
   return { pixels, box };
 }
 
-module.exports = { parseArgs, sizesFor, comparePngs };
+const round = (n) => Math.round(n * 10) / 10;
+const smallest = (boxes) => (boxes.length ? round(Math.min(...boxes.map((r) => Math.min(r.width, r.height)))) : null);
+
+// One state's measures for measure.js (CSS pixels), from playState's
+// result (e2e/sweep-states.js).
+function summarize({ top, m, unreachable }) {
+  return {
+    // The page scrolls; its height and the window's.
+    scrolls: top.scrolls,
+    pageHeight: top.scrollHeight,
+    windowHeight: top.innerHeight,
+    boardHeight: round(m.board.height),
+    sideways: top.scrollWidth > top.innerWidth,
+    // The short side of the smallest Spread card, tray card and Value.
+    smallestCard: smallest(m.spread),
+    smallestTrayCard: smallest(m.tray),
+    smallestValue: smallest(m.values),
+    // Next (null when it is not shown): uncovered where the page shows it
+    // (the top, or scrolled past the header to the board when the page
+    // scrolls), and whether scrolling to it shows it whole and uncovered.
+    nextUncovered: m.nextHit,
+    nextReachable: m.nextHit === null ? null : !unreachable.includes("next"),
+    // Cards, Values, the status line or buttons that scrolling to does not
+    // show whole and uncovered (their id, label or text).
+    unreachable,
+  };
+}
+
+module.exports = { parseArgs, sizesFor, comparePngs, summarize };

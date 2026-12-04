@@ -4,7 +4,7 @@ Committed drivers for a QA pass, so a pass reuses them instead of writing new Pl
 
 They play the layout sweep's states (`_test/e2e/sweep-states.js`): every Drill and Level, Complete the Card, then Full Game at 12, 15, 18 and 21 cards (a stacked deck, No Set calls). Each state is played as a user would, from the state before it, on a fresh page per window with reduced motion and one pixel per CSS pixel. A state the QA pass needs that is not there belongs in `sweep-states.js`, where the sweep checks it too.
 
-Each tool serves this checkout on its own port (`server.js` `portFor`; it reuses a test server already serving this checkout) and stops any server it started when it ends.
+Each tool serves the checkout itself, in its own process, on a free port the system picks: never the checkout's e2e port (`server.js` `portFor`), so an e2e run or another tool started meanwhile never uses a tool's server, and a tool ending stops no one else's. The server ends with the tool, Ctrl-C included.
 
 ## Choosing what to run
 
@@ -34,7 +34,7 @@ All 26 sweep sizes (442 states): about 4 s.
 node qa/screens.js --sizes <sizes> --out <dir> [--only <state>]
 ```
 
-Screenshots into `<dir>/<WxH>/<NN>-<state>-top.png` and, where the page scrolls, `-bottom.png` (scrolled to the end). Animations and transitions end as they start, and before each screenshot the page's short timers (100 ms or less, such as a repeated status message coming back) run, so a screenshot does not depend on how long the state took. Look at them with the Read tool. All 26 sweep sizes (602 screenshots): about 13 s; one state at the 5 phones: about 1 s.
+Screenshots into `<dir>/<WxH>/<NN>-<state>-top.png` and, where the page scrolls, `-bottom.png` (scrolled to the end). Animations and transitions end as they start, and before each screenshot the page's short timers (100 ms or less, such as a repeated status message coming back) run, so a screenshot does not depend on how long the state took. Chromium draws whole tiles (`--disable-partial-raster`): redrawing only the changed part of a tile, it could draw a rounded corner at a fractional position a pixel differently from one run to the next, depending on which frames it had drawn before. Look at them with the Read tool. All 26 sweep sizes (602 screenshots): about 13 s; one state at the 5 phones: about 1 s.
 
 ## compare.js
 
@@ -42,7 +42,7 @@ Screenshots into `<dir>/<WxH>/<NN>-<state>-top.png` and, where the page scrolls,
 node qa/compare.js --base <ref> [--sizes <sizes>] [--only <state>] [--out <dir>] [--tolerance <0-255>]
 ```
 
-Takes screens.js's screenshots of the base ref and of this checkout's working tree (uncommitted changes included) and reports, per screenshot, how many pixels differ and the box round them. The base is checked out in a temporary git worktree (its `_test/node_modules` linked to this checkout's) and served on its own port; the worktree and both servers are removed when the tool ends, on an error or Ctrl-C too. `--sizes` defaults to `sweep`; screenshots go to `<out>/base` and `<out>/new` (a new temporary folder by default, named in the output). A pixel differs when a colour channel moves by more than `--tolerance` (default 8: the same code can draw an anti-aliased edge up to about 4 levels apart from one run to the next; a moved edge changes far more). Exit code 0: no differences; 1: differences; 2: the tool failed.
+Takes screens.js's screenshots of the base ref and of this checkout's working tree (uncommitted changes included) and reports, per screenshot, how many pixels differ and the box round them. The base is checked out in a temporary git worktree (its `_test/node_modules` linked to this checkout's) and served by its own server; the worktree and both servers are gone when the tool ends, on an error or Ctrl-C too (a screenshot folder the tool made itself is then removed as well). `--sizes` defaults to `sweep`; screenshots go to `<out>/base` and `<out>/new` (a new temporary folder by default, named in the output). A pixel differs when a colour channel moves by more than `--tolerance` (default 8: the same code can draw an anti-aliased edge up to about 4 levels apart from one run to the next; a moved edge changes far more). Exit code 0: no differences; 1: differences; 2: the tool failed.
 
 ```
 Base HEAD (e5a54e0) against this checkout's working tree, 26 sizes, tolerance 8: 292 screenshots the same, 310 differ.
@@ -54,4 +54,4 @@ All 26 sweep sizes: about 26 s (34 s when many differ). Scope it with `--sizes` 
 
 ## The pure parts
 
-`lib.js` (argument parsing, size lookup, PNG decoding and comparison, no image library) is unit-tested in `_test/unit/qa.test.js`.
+`lib.js` (argument parsing, size lookup, PNG decoding and comparison with no image library, and measure.js's sum-up of a state) is unit-tested in `_test/unit/qa.test.js`, as is how the tools serve a checkout (`run.js` `serve`).

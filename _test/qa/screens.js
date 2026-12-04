@@ -20,7 +20,7 @@ runTool({ sizes: null, out: null, only: "" }, async ({ sizes, out, only }) => {
         count += files.length;
       },
     });
-    for (const list of Object.values(errors)) for (const e of list) console.error(`Page error: ${e}`);
+    for (const pageErrors of Object.values(errors)) for (const e of pageErrors) console.error(`Page error: ${e}`);
   } finally {
     await server.stop();
   }

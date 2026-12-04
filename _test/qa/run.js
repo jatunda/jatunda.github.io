@@ -6,52 +6,40 @@
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { spawn } = require("node:child_process");
 const { chromium } = require("@playwright/test");
-const { portFor, checkServer } = require("../server.js");
+const { createServer } = require("http-server");
 const { STATES, openSweepPage, playState } = require("../e2e/sweep-states.js");
 const { VERY_SHORT, label } = require("../e2e/sizes.js");
 const { parseArgs } = require("./lib.js");
 
 const CHECKOUT = path.resolve(__dirname, "..", "..");
 
-// Serves checkout (this one by default) on its own port (server.js
-// portFor; PORT overrides it for this checkout only). Reuses a server
-// already there if it serves this checkout (an e2e run's, say), else starts
-// one with start-server.js. Returns { baseURL, stop }; stop() stops only a
-// server this started.
+// Serves checkout (this one by default) as start-server.js does (http-server,
+// caching off), in this process, on a free port the system picks (from the
+// ephemeral range, above every port portFor gives). Not on the checkout's
+// e2e port: Playwright reuses a server it finds there, and so would another
+// tool, and this one stopping would then break their run. Being in this
+// process, it also ends with it, Ctrl-C included. Returns { baseURL, stop }.
 async function serve(checkout = CHECKOUT) {
-  const env = checkout === CHECKOUT ? process.env : {};
-  const fromEnv = checkout === CHECKOUT && Boolean(process.env.PORT);
-  const port = portFor(checkout, env);
-  const baseURL = `http://127.0.0.1:${port}`;
-  const answers = async () => {
-    try {
-      return (await fetch(`${baseURL}/index.html`, { signal: AbortSignal.timeout(1000) })).ok;
-    } catch {
-      return false;
-    }
-  };
-  if (await answers()) {
-    await checkServer(baseURL, checkout, { fromEnv });
-    return { baseURL, stop: async () => {} };
-  }
-  const child = spawn(process.execPath, ["--no-deprecation", path.join(__dirname, "..", "start-server.js"), String(port), checkout], { stdio: ["ignore", "ignore", "inherit"] });
-  const exited = new Promise((resolve) => child.once("exit", resolve));
-  const stop = async () => {
-    if (child.exitCode === null && child.signalCode === null) child.kill();
-    await exited;
-  };
-  try {
-    for (const start = Date.now(); !(await answers()); await new Promise((r) => setTimeout(r, 50))) {
-      if (child.exitCode !== null) throw new Error(`The server for ${checkout} did not start (see above).`);
-      if (Date.now() - start > 10000) throw new Error(`The server for ${checkout} did not answer on port ${port} in 10 s.`);
-    }
-    await checkServer(baseURL, checkout, { fromEnv });
-  } catch (e) {
-    await stop();
-    throw e;
-  }
+  // http-server 14.1.1 uses a response field Node calls deprecated; its
+  // warning says nothing to a QA pass (start-server.js runs with
+  // --no-deprecation for the same reason).
+  process.noDeprecation = true;
+  const server = createServer({ root: checkout, cache: -1 });
+  // .server is the underlying http.Server (http-server 14.1.1, pinned);
+  // http-server's own close() takes no callback.
+  const http = server.server;
+  await new Promise((resolve, reject) => {
+    http.once("error", reject);
+    http.listen(0, "127.0.0.1", resolve);
+  });
+  const baseURL = `http://127.0.0.1:${http.address().port}`;
+  let stopped;
+  const stop = () =>
+    (stopped ||= new Promise((resolve) => {
+      http.close(resolve);
+      http.closeAllConnections();
+    }));
   return { baseURL, stop };
 }
 
@@ -80,7 +68,12 @@ async function pool(items, limit, fn) {
 async function playStates(jobs, { only = "", onState, still = false }) {
   const states = STATES.map((state, index) => ({ ...state, index }));
   const last = statesUpTo(only);
-  const browser = await chromium.launch();
+  // Partial raster redraws only the changed part of a tile and keeps the
+  // rest from earlier frames. Which earlier frames were drawn depends on
+  // timing, and a rounded corner at a fractional position (a button's) can
+  // then come out a pixel different from one run to the next. Drawing whole
+  // tiles makes a screenshot of the same page the same.
+  const browser = await chromium.launch({ args: ["--disable-partial-raster"] });
   const errors = {};
   try {
     await pool(jobs, os.availableParallelism(), async (job, i) => {
@@ -207,4 +200,4 @@ function runTool(defaults, main) {
     .finally(() => console.error(`${path.basename(process.argv[1])}: ${((Date.now() - start) / 1000).toFixed(1)} s`));
 }
 
-module.exports = { CHECKOUT, serve, playStates, screenshotState, runTool, slug };
+module.exports = { CHECKOUT, serve, playStates, screenshotState, runTool };

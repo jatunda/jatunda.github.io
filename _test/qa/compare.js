@@ -1,8 +1,8 @@
 // QA tool: takes screens.js's screenshots of a base ref and of this
 // checkout (its working tree, uncommitted changes too) and reports the
-// pixels that differ. The base is served from a temporary git worktree on
-// its own port; the worktree and both servers are gone when it ends, even
-// on an error. See README.md.
+// pixels that differ. The base is checked out in a temporary git worktree;
+// the worktree and both servers are gone when it ends, even on an error or
+// Ctrl-C. See README.md.
 //   node compare.js --base <ref> [--sizes <group or names>] [--only <state>] [--out <dir>] [--tolerance <0-255>]
 // Exit code 0: no differences; 1: differences; 2: the tool failed.
 "use strict";
@@ -36,34 +36,52 @@ runTool({ base: null, sizes: "sweep", only: "", out: "", tolerance: TOLERANCE },
   } catch {
     throw new Error(`git cannot find the commit ${JSON.stringify(base)} in ${CHECKOUT}.`);
   }
+  // A folder made here is removed if the tool fails or is stopped (nothing
+  // has named it yet); one named by --out is kept.
+  const madeOut = !out;
   out = out || fs.mkdtempSync(path.join(os.tmpdir(), "qa-compare-"));
   // Screenshots of an earlier run in out would read as this run's.
   for (const side of ["base", "new"]) fs.rmSync(path.join(out, side), { recursive: true, force: true });
   const tree = fs.mkdtempSync(path.join(os.tmpdir(), "qa-base-"));
-  const servers = [];
-  let added = false;
-  const cleanUp = async () => {
-    for (const server of servers.splice(0)) await server.stop();
-    if (added) {
+  // Each thing is listed for cleanUp as soon as it starts to exist, so a
+  // failure or a Ctrl-C at any moment removes it.
+  let worktree = false;
+  let finished = false;
+  let cleaned = false;
+  // Synchronous, so a Ctrl-C finishes it before anything else can end the
+  // process (Playwright's own Ctrl-C handler exits once its browser closes).
+  const cleanUp = () => {
+    if (cleaned) return;
+    cleaned = true;
+    if (worktree) {
       // The node_modules link first, so nothing can follow it.
       fs.rmSync(path.join(tree, "_test", "node_modules"), { force: true });
-      git("worktree", "remove", "--force", tree);
-      added = false;
+      // Twice --force: git stopped while adding the worktree leaves it
+      // locked. It fails when git was stopped before registering it.
+      try {
+        git("worktree", "remove", "--force", "--force", tree);
+      } catch {}
     }
     fs.rmSync(tree, { recursive: true, force: true });
+    if (madeOut && !finished) fs.rmSync(out, { recursive: true, force: true });
   };
-  // Ctrl-C still removes the worktree and stops the servers.
-  const onSignal = () => cleanUp().finally(() => process.exit(130));
+  // Ctrl-C still removes the worktree and the folders. The servers are in
+  // this process, so they end with it.
+  const onSignal = () => {
+    cleanUp();
+    process.exit(130);
+  };
   process.once("SIGINT", onSignal);
   process.once("SIGTERM", onSignal);
+  const servers = [];
   let report;
   try {
+    worktree = true;
     git("worktree", "add", "--detach", tree, commit);
-    added = true;
     // The base runs this checkout's tools; its page needs only the shared
     // test install (vendored Bootstrap and jQuery for the legacy pages).
     fs.symlinkSync(path.join(CHECKOUT, "_test", "node_modules"), path.join(tree, "_test", "node_modules"));
-    servers.push(await serve(tree), await serve());
+    for (const checkout of [tree, CHECKOUT]) servers.push(await serve(checkout));
     const sides = [
       { side: "base", baseURL: servers[0].baseURL },
       { side: "new", baseURL: servers[1].baseURL },
@@ -92,8 +110,10 @@ runTool({ base: null, sizes: "sweep", only: "", out: "", tolerance: TOLERANCE },
         report.differ.push(`${file}: ${diff.pixels} pixels differ, within x ${left}-${right - 1}, y ${top}-${bottom - 1}`);
       } else report.same++;
     }
+    finished = true;
   } finally {
-    await cleanUp();
+    for (const server of servers) await server.stop();
+    cleanUp();
     process.off("SIGINT", onSignal);
     process.off("SIGTERM", onSignal);
   }
