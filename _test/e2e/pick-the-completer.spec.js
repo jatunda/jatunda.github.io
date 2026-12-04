@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, wrongTrioText, givenCards, spreadCards, names, cardNames, levelButton, readStats, pressCard, hintButton, revealButton } = require("./helpers");
+const { parse, isSet, wrongTrioText, givenCards, spreadCards, names, cardNames, levelButton, readStats, pressCard, hintButton, revealButton, WRONG_FLASH_MS } = require("./helpers");
 
 // Opens Pick the Completer and reads the Puzzle as the user sees it.
 async function open(page, seed, level = "Medium", size = 6) {
@@ -34,6 +34,7 @@ test("one tap on the completing card solves the Puzzle", async ({ page }) => {
 });
 
 test("a wrong tap buzzes and explains which attribute broke the Set", async ({ page }) => {
+  await page.clock.install();
   const { names, given, values, wrong } = await open(page, "p3");
   await spreadCards(page).nth(wrong).click();
 
@@ -42,6 +43,7 @@ test("a wrong tap buzzes and explains which attribute broke the Set", async ({ p
   await expect(page.getByRole("status")).toHaveText(message);
 
   // Same Puzzle, selection cleared for a retry, explanation still shown.
+  await page.clock.runFor(WRONG_FLASH_MS);
   await expect(spreadCards(page).nth(wrong)).toHaveAttribute("aria-pressed", "false");
   expect(await cardNames(page)).toEqual(names);
   await expect(page.getByRole("status")).toHaveText(message);
@@ -49,9 +51,11 @@ test("a wrong tap buzzes and explains which attribute broke the Set", async ({ p
 });
 
 test("keys select cards; Reveal answer names the completing card", async ({ page }) => {
+  await page.clock.install();
   const { names: spreadNames, right, wrong } = await open(page, "p4");
   await pressCard(page, wrong);
   await expect(page.getByRole("status")).toContainText("Not a Set");
+  await page.clock.runFor(WRONG_FLASH_MS);
   await expect(spreadCards(page).nth(wrong)).toHaveAttribute("aria-pressed", "false");
 
   await page.locator("#hint").click();

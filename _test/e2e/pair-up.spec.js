@@ -1,7 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const {
-  parse, isSet, wrongTrioText, findPairs, pressCard, givenCards, spreadCards, names, cardNames, levelButton, readStats, hintButton, revealButton,
+  parse, isSet, wrongTrioText, findPairs, pressCard, givenCards, spreadCards, names, cardNames, levelButton, readStats, hintButton, revealButton, WRONG_FLASH_MS,
 } = require("./helpers");
 
 // Opens Pair Up and reads the Puzzle as the user sees it: the given card,
@@ -42,6 +42,7 @@ test("a valid pair is checked on the second card and solves the Puzzle", async (
 });
 
 test("a wrong pair explains which attribute broke the Set and keeps the Puzzle", async ({ page }) => {
+  await page.clock.install();
   const { names, given, values, wrong } = await open(page, "u3");
   const [i, j] = wrong;
   await spreadCards(page).nth(i).click();
@@ -50,6 +51,7 @@ test("a wrong pair explains which attribute broke the Set and keeps the Puzzle",
   await expect(page.getByRole("status")).toHaveText(wrongTrioText([given, values[i], values[j]]));
 
   // Same Puzzle, selection cleared for a retry.
+  await page.clock.runFor(WRONG_FLASH_MS);
   await expect(spreadCards(page).nth(i)).toHaveAttribute("aria-pressed", "false");
   await expect(spreadCards(page).nth(j)).toHaveAttribute("aria-pressed", "false");
   expect(await cardNames(page)).toEqual(names);

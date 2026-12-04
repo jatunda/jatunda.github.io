@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio, pressCard, hintButton, revealButton } = require("./helpers");
+const { parse, isSet, findTrio, pressCard, hintButton, revealButton, autoAdvance, WRONG_FLASH_MS } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 async function readSpread(page) {
@@ -12,6 +12,7 @@ async function readSpread(page) {
 
 
 test("a correct pick turns green and advances to a new Puzzle", async ({ page }) => {
+  await page.clock.install();
   await page.goto("/set_trainer.html?seed=e2e-1");
   const { cards, names, values } = await readSpread(page);
   const trio = findTrio(values, true);
@@ -21,12 +22,14 @@ test("a correct pick turns green and advances to a new Puzzle", async ({ page })
   await expect(page.getByRole("status")).toContainText("Set!");
 
   // Next Puzzle follows on its own after a short pause.
+  await autoAdvance(page);
   await expect
     .poll(async () => (await readSpread(page)).names.join("|"))
     .not.toBe(names.join("|"));
 });
 
 test("a wrong pick flashes red and the Puzzle stays up", async ({ page }) => {
+  await page.clock.install();
   await page.goto("/set_trainer.html?seed=e2e-1");
   const { cards, names, values } = await readSpread(page);
   const trio = findTrio(values, false);
@@ -36,6 +39,7 @@ test("a wrong pick flashes red and the Puzzle stays up", async ({ page }) => {
   // Find a Set gives no explanation, only "Not a Set".
   await expect(page.getByRole("status")).toHaveText("Not a Set. Try again.");
   // Selection clears for a retry; the same Spread is still shown.
+  await page.clock.runFor(WRONG_FLASH_MS);
   for (const i of trio) await expect(cards.nth(i)).toHaveAttribute("aria-pressed", "false");
   expect((await readSpread(page)).names).toEqual(names);
 });

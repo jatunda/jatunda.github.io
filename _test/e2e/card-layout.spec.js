@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, isSet, findTrio, hasSet, findPairs, spreadCards, givenCards, names, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout } = require("./helpers");
+const { parse, isSet, findTrio, hasSet, findPairs, spreadCards, givenCards, names, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout, autoAdvance } = require("./helpers");
 const { SIZES, BOUNDARIES } = require("./sizes");
 
 // The page fits the window: no scroll either way.
@@ -436,6 +436,7 @@ test.describe("a short window keeps its scroll position", () => {
     await page.addInitScript(() =>
       localStorage.setItem("setTrainer.instructions", JSON.stringify({ "find-a-set": { completed: 0, open: false }, "set-or-no-set": { completed: 0, open: false } }))
     );
+    await page.clock.install();
     await page.goto("/set_trainer.html?seed=c1");
     await chooseDrill(page, "Find a Set");
     await toBottom(page);
@@ -454,7 +455,8 @@ test.describe("a short window keeps its scroll position", () => {
     // Auto-advance after a solve.
     const now = await cardNames(page);
     for (const i of findTrio(now.map(parse), true)) await spreadCards(page).nth(i).click();
-    await expect.poll(() => cardNames(page), { timeout: 5000 }).not.toEqual(now);
+    await autoAdvance(page);
+    await expect.poll(() => cardNames(page)).not.toEqual(now);
     expect(await scrollY(page), "after auto-advance").toBe(y);
     await expectOnScreen(page, "#next", "after auto-advance");
 
@@ -544,6 +546,7 @@ for (const viewport of [SIZES.veryShortSmall, SIZES.veryShort, SIZES.veryShortWi
 
     for (const drill of LEVELLED) {
       test(`${drill}: scrolled to the bottom, Next and auto-advance keep the scroll position and Next on screen`, async ({ page }) => {
+        await page.clock.install();
         await page.goto("/set_trainer.html?seed=c1");
         await chooseDrill(page, drill);
         await afterLayout(page);
@@ -577,7 +580,8 @@ for (const viewport of [SIZES.veryShortSmall, SIZES.veryShort, SIZES.veryShortWi
         const picks = await answer(page);
         if (picks) for (const i of picks) await spreadCards(page).nth(i).evaluate((el) => el.click());
         else await clickInPlace(page, "#no-set");
-        await expect.poll(() => cardNames(page), { timeout: 5000 }).not.toEqual(shown);
+        await autoAdvance(page);
+        await expect.poll(() => cardNames(page)).not.toEqual(shown);
         await afterLayout(page);
         expect(await scrollY(page), "after auto-advance").toBe(y);
         expect(await nextOnScreen(page), "Next on screen after auto-advance").toBe(true);

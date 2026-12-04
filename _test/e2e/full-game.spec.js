@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout } = require("./helpers");
+const { parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout, WRONG_FLASH_MS } = require("./helpers");
 const { SIZES, BOUNDARIES, label } = require("./sizes");
 
 const status = (page) => page.getByRole("status");
@@ -64,11 +64,13 @@ test("a found Set is replaced in place from the deck", async ({ page }) => {
 });
 
 test("a wrong pick and a wrong No Set call buzz and change nothing", async ({ page }) => {
+  await page.clock.install();
   await open(page, "f2");
   const names = await cardNames(page);
   for (const i of findTrio(names.map(parse), false)) await spreadCards(page).nth(i).click();
   await expect(status(page)).toHaveText("Not a Set. Try again.");
-  await expect(spreadCards(page).and(page.locator(".wrong"))).toHaveCount(0); // 0 waits for the flash
+  await page.clock.runFor(WRONG_FLASH_MS);
+  await expect(spreadCards(page).and(page.locator(".wrong"))).toHaveCount(0); // the flash is over
   await page.keyboard.press("Space");
   await expect(status(page)).toHaveText("There is a Set here. Keep looking.");
   await expect(page.getByRole("group", { name: "Spread" })).toHaveClass(/shake/);

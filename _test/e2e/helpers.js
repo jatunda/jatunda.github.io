@@ -122,6 +122,14 @@ function stackTheDeck({ top, only = false }) {
   });
 }
 
+// The page's timers, as page.js sets them (auto-advance.spec.js checks the
+// auto-advance timing itself). A test that waits for one installs
+// page.clock before the page loads and runs the clock on instead of
+// waiting in real time.
+const AUTO_ADVANCE_MS = 1500;
+const WRONG_FLASH_MS = 900;
+const autoAdvance = (page) => page.clock.runFor(AUTO_ADVANCE_MS);
+
 // Resolves once the page has had the chance to lay out again: a
 // ResizeObserver callback runs before the frame it observed is painted,
 // so two frames on, any re-layout the last change caused has happened.
@@ -163,4 +171,4 @@ async function readStats(page) {
   return Object.fromEntries(terms.map((t, i) => [t.trim(), values[i].trim()]));
 }
 
-module.exports = { CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout };
+module.exports = { CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, AUTO_ADVANCE_MS, WRONG_FLASH_MS, autoAdvance };

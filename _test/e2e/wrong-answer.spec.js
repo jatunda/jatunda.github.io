@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio, spreadCards, cardNames, reveal } = require("./helpers");
+const { parse, isSet, findTrio, spreadCards, cardNames, reveal, WRONG_FLASH_MS } = require("./helpers");
 
 const spread = (page) => page.getByRole("group", { name: "Spread" });
 
@@ -31,6 +31,7 @@ async function pickWrong(page) {
 
 test("a wrong pick buzzes, shakes only the card area, then clears for a retry", async ({ page }) => {
   await countBuzzes(page);
+  await page.clock.install();
   await page.goto("/set_trainer.html?seed=w1");
   const names = await cardNames(page);
   const trio = await pickWrong(page);
@@ -43,6 +44,7 @@ test("a wrong pick buzzes, shakes only the card area, then clears for a retry", 
   expect(await page.evaluate(() => window.__buzzes)).toBeGreaterThan(0);
 
   // Red clears, nothing stays selected, same Puzzle.
+  await page.clock.runFor(WRONG_FLASH_MS);
   for (const i of trio) {
     await expect(spreadCards(page).nth(i)).not.toHaveClass(/wrong/);
     await expect(spreadCards(page).nth(i)).toHaveAttribute("aria-pressed", "false");
@@ -102,10 +104,12 @@ test("Reveal answer during the red flash still shows a Set", async ({ page }) =>
 });
 
 test("a second wrong pick is announced again", async ({ page }) => {
+  await page.clock.install();
   await page.goto("/set_trainer.html?seed=w1");
   const status = page.getByRole("status");
   const trio = await pickWrong(page);
   await expect(status).toContainText("Not a Set");
+  await page.clock.runFor(WRONG_FLASH_MS);
   await expect(spreadCards(page).nth(trio[0])).toHaveAttribute("aria-pressed", "false");
 
   // The message stays up until the next attempt starts, then clears, so the

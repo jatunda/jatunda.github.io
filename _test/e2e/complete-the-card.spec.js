@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { WORDS, parse, givenCards, names, readStats, hintButton, revealButton, chooseDrill, pageScrolls, afterLayout } = require("./helpers");
+const { WORDS, parse, givenCards, names, readStats, hintButton, revealButton, chooseDrill, pageScrolls, afterLayout, autoAdvance } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 const ATTRIBUTES = ["number", "shape", "color", "shading"];
@@ -247,6 +247,7 @@ for (const viewport of [SIZES.veryShort, SIZES.veryShortWide, SIZES.veryShortSma
     // new Puzzle keeps the page where the player scrolled it, so Next stays
     // under their thumb.
     test("scrolled to the bottom, a new Puzzle (auto-advance, then Next) keeps the scroll position and Next on screen", async ({ page }) => {
+      await page.clock.install();
       await open(page, "c1");
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       const y = await page.evaluate(() => scrollY);
@@ -264,7 +265,7 @@ for (const viewport of [SIZES.veryShort, SIZES.veryShortWide, SIZES.veryShortSma
       };
       for (const how of ["auto-advance", "Next"]) {
         const before = await solve();
-        if (how === "Next") await page.locator("#next").click();
+        await (how === "Next" ? page.locator("#next").click() : autoAdvance(page));
         await expect.poll(async () => (await names(givenCards(page)))[0], `${how}: a new Puzzle`).not.toBe(before);
         await afterLayout(page);
         expect(await page.evaluate(() => scrollY), `${how}: scroll position`).toBe(y);

@@ -52,7 +52,11 @@ async function pick(page, wantSet) {
 const sounds = (page) => page.evaluate(() => window.__sounds);
 
 test("Confetti On: a solve adds the confetti layer, which is gone again within 3s", async ({ page }) => {
+  await page.clock.install();
   await page.goto("/set_trainer.html?seed=c1");
+  // The page's clock stands still from here, so the burst's age is what
+  // runFor says.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await setChoice(page, "Confetti", "On");
   await pick(page, true);
   await expect(confetti(page)).toHaveCount(1);
@@ -62,26 +66,29 @@ test("Confetti On: a solve adds the confetti layer, which is gone again within 3
     "none",
     "fixed",
   ]);
-  await expect(confetti(page)).toHaveCount(0, { timeout: 3000 });
+  await page.clock.runFor(3000);
+  await expect(confetti(page)).toHaveCount(0);
 });
 
 test("Confetti Off: a solve never adds the confetti layer", async ({ page }) => {
   await watchConfetti(page);
+  await page.clock.install();
   await page.goto("/set_trainer.html?seed=c1");
   await setChoice(page, "Confetti", "Off");
   await pick(page, true);
   await expect(page.getByRole("status")).toHaveText("Set!");
-  await page.waitForTimeout(300);
+  await page.clock.runFor(300);
   expect(await page.evaluate(() => window.__confetti)).toBe(false);
 });
 
 test("Confetti On: a wrong pick never adds the confetti layer", async ({ page }) => {
   await watchConfetti(page);
+  await page.clock.install();
   await page.goto("/set_trainer.html?seed=c1");
   await setChoice(page, "Confetti", "On");
   await pick(page, false);
   await expect(page.getByRole("status")).toContainText("Not a Set");
-  await page.waitForTimeout(300);
+  await page.clock.runFor(300);
   expect(await page.evaluate(() => window.__confetti)).toBe(false);
 });
 
@@ -118,11 +125,12 @@ test("Sound Off: a solve creates no AudioContext", async ({ page }) => {
 test("a Revealed Puzzle neither chimes nor throws confetti", async ({ page }) => {
   await stubAudio(page);
   await watchConfetti(page);
+  await page.clock.install();
   await page.goto("/set_trainer.html?seed=c1");
   await setChoice(page, "Confetti", "On");
   await reveal(page);
   await expect(page.getByRole("status")).toContainText("Here is a Set");
-  await page.waitForTimeout(300);
+  await page.clock.runFor(300);
   expect(await sounds(page)).toBe(0);
   expect(await page.evaluate(() => window.__confetti)).toBe(false);
 });
@@ -169,7 +177,11 @@ test("Complete the Card: a solve chimes and throws confetti", async ({ page }) =
 test("Full Game: game over chimes and throws a bigger, longer burst that then clears", async ({ page }) => {
   test.setTimeout(90_000);
   await stubAudio(page);
+  await page.clock.install();
   await page.goto("/set_trainer.html?seed=c5");
+  // The page's clock stands still from here (the moves take no time), so
+  // the burst's age is what runFor says.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
   await setChoice(page, "Confetti", "On");
   await page.getByRole("tab", { name: "Full Game" }).click();
   await expect(spreadCards(page)).toHaveCount(12);
@@ -187,7 +199,8 @@ test("Full Game: game over chimes and throws a bigger, longer burst that then cl
   expect(await sounds(page)).toBeGreaterThan(soundsBefore);
   await expect(confetti(page)).toHaveCount(1);
   // Still falling after a small burst would have ended, gone by 3s.
-  await page.waitForTimeout(1300);
+  await page.clock.runFor(1300);
   await expect(confetti(page)).toHaveCount(1);
-  await expect(confetti(page)).toHaveCount(0, { timeout: 3000 });
+  await page.clock.runFor(1700);
+  await expect(confetti(page)).toHaveCount(0);
 });

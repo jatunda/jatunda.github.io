@@ -165,12 +165,16 @@ test("a click outside that closes a popover does nothing else", async ({ page })
   await expect(page.getByRole("dialog", { name: "Settings" })).toBeHidden();
   await expect(hard).toHaveAttribute("aria-pressed", "false");
 
-  // A link: the page stays.
+  // A link: the page stays. The click on it is cancelled (a cancelled
+  // link click never navigates), which the page can say at once. Should
+  // the link be followed, its page answers 204 No Content, so this page
+  // stays to be asked.
+  await page.route("**/index.html", (route) => route.fulfill({ status: 204 }));
+  await page.evaluate(() => addEventListener("click", (e) => (window.__lastClick = e), true));
   await statsButton(page).click();
   await page.getByRole("link", { name: "Main Page" }).click();
   await expect(popover(page)).toBeHidden();
-  await page.waitForTimeout(300);
-  expect(page.url()).toMatch(/set_trainer\.html/);
+  expect(await page.evaluate(() => [__lastClick.target.textContent, __lastClick.defaultPrevented])).toEqual(["Main Page", true]);
 });
 
 test("one popover at a time: opening Stats closes Settings", async ({ page }) => {

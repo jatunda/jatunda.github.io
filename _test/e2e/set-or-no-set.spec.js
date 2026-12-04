@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
-const { parse, isSet, findTrio, hasSet, pressCard, spreadCards, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton } = require("./helpers");
+const { parse, isSet, findTrio, hasSet, pressCard, spreadCards, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, autoAdvance } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 const noSetButton = (page) => page.getByRole("button", { name: /^No Set/ });
@@ -47,11 +47,13 @@ test("no sideways scrolling at phone width on Hard", async ({ page }) => {
 });
 
 test("a correct No Set call solves the Puzzle", async ({ page }) => {
+  await page.clock.install();
   const { names } = await open(page, "s2-", false);
   await noSetButton(page).click();
   await expect(status(page)).toHaveText("Right: no Set.");
   await expect(noSetButton(page)).toBeDisabled();
   expect((await readStats(page)).Streak).toBe("1");
+  await autoAdvance(page);
   await expect.poll(() => cardNames(page)).not.toEqual(names);
 });
 
