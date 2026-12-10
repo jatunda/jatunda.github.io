@@ -10,13 +10,13 @@ with the existing integration branch `claude/focused-lovelace-g3o66m`, and read 
 
 | Ticket | State | Commit on integration branch |
 |---|---|---|
-| 01 key rows | in progress (worker) | |
+| 01 key rows | integrated | 2650d84 |
 | 02 Auto-advance | in progress (worker) | |
 | 03 toast, no status line | in progress (worker) | |
 | 04 strike-through | pending (needs 03) | |
 | 05 Next / New game slot | pending (needs 03) | |
 | 06 Previous answer | pending (needs 04, 05) | |
-| 07 deal animation | pending (ready) | |
+| 07 deal animation | in progress (worker) | |
 | 08 Stats icon phone bar | pending (ready) | |
 | 09 icons | in progress (worker) | |
 | 10 eye check + review | pending (needs all) | |
