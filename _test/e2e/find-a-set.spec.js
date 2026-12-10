@@ -46,9 +46,9 @@ test("a wrong pick flashes red and the Puzzle stays up", async ({ page }) => {
 test("keys toggle cards and Enter moves on", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=e2e-1");
   const { cards, names, values } = await readSpread(page);
-  await page.keyboard.press("1");
+  await page.keyboard.press("q");
   await expect(cards.nth(0)).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("1");
+  await page.keyboard.press("q");
   await expect(cards.nth(0)).toHaveAttribute("aria-pressed", "false");
 
   const trio = findTrio(values, true);

@@ -143,7 +143,7 @@ test.describe("phone: one compact row", () => {
   test("typing in the Drill select does not pick cards", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=l5");
     await page.getByRole("combobox", { name: "Drill" }).focus();
-    await page.keyboard.press("1");
+    await page.keyboard.press("q");
     await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -217,7 +217,7 @@ test.describe(`a window just too narrow for the sidebar (${label(BOUNDARIES.belo
     await select.selectOption({ label: "Pair Up" });
     await expect(spreadCards(page)).toHaveCount(9);
     await expect(select).not.toBeFocused();
-    await page.keyboard.press("1");
+    await page.keyboard.press("q");
     await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "true");
   });
 

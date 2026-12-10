@@ -7,6 +7,7 @@
     "test:unit": "node --test \"unit/*.test.js\"",
     "test:e2e": "playwright test --trace off",
     "test:quick": "node quick.js",
+    "icons": "node build-icons.js",
     "sim": "node sim/no-set-rate.js"
   },
   "devDependencies": {

@@ -1416,12 +1416,27 @@ test("keysForLayout: a 3-column grid uses blocks of 3 keys, 4 keyboard rows deep
   const keys = T.keysForLayout(grid("columns", 21));
   // Table order is row by row: rows 1-4 on the left block, rows 5-7 one block right.
   assert.deepEqual(keys.join(" "), "1 2 3 q w e a s d z x c 4 5 6 r t y f g h");
+  assert.deepEqual(T.keysForLayout(grid("columns", 15)).join(" "), "1 2 3 q w e a s d z x c 4 5 6");
 });
 
-test("keysForLayout: a 3-row grid gives each grid row a keyboard row, filled column by column", () => {
-  const keys = T.keysForLayout(grid("rows", 21));
-  // Table order is column by column: 1 q a, 2 w s, ...
-  assert.deepEqual(keys.join(""), "1qa2ws3ed4rf5tg6yh7uj");
+test("keysForLayout: a 3-row grid gives each grid row a keyboard row from q down, filled column by column", () => {
+  // Table order is column by column: q a z, w s x, ...
+  assert.deepEqual(T.keysForLayout(grid("rows", 9)).join(""), "qazwsxedc");
+  assert.deepEqual(T.keysForLayout(grid("rows", 21)).join(""), "qazwsxedcrfvtgbyhnujm");
+});
+
+test("keysForLayout: a 3-column grid of 3 or fewer rows starts at the q row", () => {
+  assert.deepEqual(T.keysForLayout(grid("columns", 3)).join(" "), "q w e");
+  assert.deepEqual(T.keysForLayout(grid("columns", 6)).join(" "), "q w e a s d");
+  assert.deepEqual(T.keysForLayout(grid("columns", 9)).join(" "), "q w e a s d z x c");
+});
+
+test("keysForLayout: a 3-column grid of exactly 4 rows starts at the number row", () => {
+  assert.deepEqual(T.keysForLayout(grid("columns", 12)).join(" "), "1 2 3 q w e a s d z x c");
+});
+
+test("keysForLayout: the Value grid (4 attribute rows of 3) keeps the number row", () => {
+  assert.deepEqual(T.keysForLayout({ lines: "columns", cols: 3, rows: T.ATTRIBUTES.length }).join(" "), "1 2 3 q w e a s d z x c");
 });
 
 test("keysForLayout: keys are unique for every Spread size, and growth keeps the first keys", () => {
