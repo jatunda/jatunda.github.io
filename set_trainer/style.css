@@ -237,22 +237,10 @@ h1,
   margin: 0 0 8px;
   font-size: 1.05rem;
 }
-/* The Settings popover's Stats button (phone only). */
+/* The Settings popover's Stats button (phone only): an icon button like
+   the sidebar's Stats. */
 .settings-stats {
-  min-height: 44px;
   margin: 0 0 10px;
-  padding: 0 16px;
-  font: inherit;
-  font-size: 0.9rem;
-  color: var(--text);
-  background: var(--card);
-  border: 2px solid var(--card-border);
-  border-radius: 8px;
-  cursor: pointer;
-}
-.settings-stats:focus-visible {
-  outline: 3px solid var(--select);
-  outline-offset: 2px;
 }
 .popover fieldset {
   display: flex;
