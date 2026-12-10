@@ -322,7 +322,7 @@ h1,
   display: flex;
   flex-direction: column;
 }
-/* The gameplay: the board and, under it, the status line and buttons. */
+/* The gameplay: the board and, under it, the buttons (and Complete the Card's Hint line). */
 .gameplay {
   flex: 1 1 0;
   min-height: 0;
@@ -781,20 +781,6 @@ h1,
   .toast {
     animation-name: toast-fade;
   }
-}
-/* The room the status line took (two lines, beside the buttons where they
-   fit, else a row of its own), only while page.js measures the board to
-   decide on scrolling (.deciding). The Hint line is out of the way then. */
-.status-room {
-  display: none;
-  flex: 1 1 14em;
-  height: 2.8rem;
-}
-.app.deciding .status-room {
-  display: block;
-}
-.app.deciding .hint-line {
-  display: none;
 }
 /* Complete the Card's Hint line (see .controls). Every message sits in the
    same grid cell, all but the shown one unseen, so the line is always the

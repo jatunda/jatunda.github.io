@@ -1226,15 +1226,6 @@ test("chooseLayoutOrScroll: cards 44px on their short side are big enough; 43px 
   assert.deepEqual([at(151).scroll, at(151).cardHeight], [true, 93]);
 });
 
-test("chooseLayoutOrScroll: with decideHeight, that height decides on scrolling and the board's own height lays the cards out", () => {
-  // As above: 152px gives 44px cards, 151px 43px.
-  const at = (decideHeight) => T.chooseLayoutOrScroll({ width: 1000, height: 200, decideHeight, scrollArea: { width: 1000, height: 300 }, count: 9, given: 0 });
-  assert.deepEqual([at(151).scroll, at(151).cardHeight], [true, 93]);
-  assert.equal(at(152).scroll, false);
-  assert.equal(at(152).cardHeight, T.chooseLayoutOrScroll({ width: 1000, height: 200, scrollArea: { width: 1000, height: 300 }, count: 9, given: 0 }).cardHeight);
-  assert.ok(at(152).cardHeight > 44);
-});
-
 test("chooseLayoutOrScroll: a Full Game decides on scrolling for planCount cards, so the page does not start scrolling as the table grows", () => {
   // 12 cards in 260 x 240 are 52 x 73, big enough; at 18 cards they
   // would be 35 x 49 (6 columns of 100k plus 5 gaps <= 260). Planned for

@@ -25,3 +25,7 @@ See the spec's "Feedback without text".
 - [ ] E2E: no visible text on a solve or Reveal; Hints show no sentence (but the live region gets it)
 - [ ] E2E: the Complete the Card Hint line fills on a Hint and keeps the same height from empty to filled
 - [ ] Existing tests that read the status line updated to the live region or the visible marks
+
+## Comments
+
+**2026-12-10, Eric's decision (implementation):** the criterion "each Drill's card size is at least today's" has one exception. With the status line gone, 16 states at 6 small windows (320x480, 568x320, 640x360, 280x400, 500x400, 400x480) used to scroll and now fit, with smaller cards (Spread cards at least 44 px, tray cards at least 33 px). The spec carries this. `_test/e2e/card-size.spec.js` allows exactly those states, and only when the page no longer scrolls (commit 4b8fe6e). The Hint line sits beside the buttons where both fit, and under them where they don't.

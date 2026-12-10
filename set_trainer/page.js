@@ -732,22 +732,16 @@
     return { width: Math.floor(r.width), height: Math.floor(r.height) };
   }
 
-  // The board's size as the page stands, as it was with the status line
-  // (decide: .deciding, see .status-room; the Spread's choice to scroll is
-  // made on it), and when the page scrolls (.app.scroll: the gameplay
-  // fills the window). Leaves the page
-  // scrolling: the caller sets the one it picks before
-  // anything is painted. Undoes any growth of the gameplay (setBoard)
-  // first.
+  // The board's size as the page stands, and when the page scrolls
+  // (.app.scroll: the gameplay fills the window). Leaves the page
+  // scrolling: the caller sets the one it picks before anything is
+  // painted. Undoes any growth of the gameplay (setBoard) first.
   function boardAreas() {
     gameplayEl.style.minHeight = "";
     appEl.classList.remove("scroll");
     const fit = boardArea();
-    appEl.classList.add("deciding");
-    const decide = boardArea();
-    appEl.classList.remove("deciding");
     appEl.classList.add("scroll");
-    return { fit, decide, scroll: boardArea() };
+    return { fit, scroll: boardArea() };
   }
 
   // Runs change (a new layout), keeping the page's scroll position:
@@ -814,7 +808,7 @@
     const scrollArea = before && change !== "new" ? { ...areas.scroll, height: Math.max(areas.scroll.height, state.area.height) } : areas.scroll;
     const count = state.puzzle.spread.length;
     const given = state.puzzle.given.length ? T.SET_SIZE : 0;
-    const chosen = T.chooseLayoutOrScroll({ ...areas.fit, decideHeight: areas.decide.height, scrollArea, count, given, ...fixed });
+    const chosen = T.chooseLayoutOrScroll({ ...areas.fit, scrollArea, count, given, ...fixed });
     const area = setBoard(chosen.scroll, chosen.boardHeight, areas);
     const layout = T.placeCards(chosen, area, change === "new" ? null : before);
     state.layout = layout;
