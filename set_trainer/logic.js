@@ -82,11 +82,14 @@
 
   const drillById = (id) => DRILLS.find((d) => d.id === id);
 
-  // Saved settings: last Drill and Level, mute, and the three settings that
+  // Saved settings: last Drill and Level, mute, the three settings that
   // can follow the device (Confetti, Shake, Key labels): "on", "off" or
-  // "device" (Device default).
+  // "device" (Device default), and Auto-advance.
   const CHOICES = ["on", "off", "device"];
-  const DEFAULT_SETTINGS = { drill: "find-a-set", level: "medium", muted: false, confetti: "device", shake: "device", keyLabels: "device" };
+  // Auto-advance: "off", "instant", or a delay in ms, stored as a string
+  // (the radio's value). The default, 1.5 s, was the only delay before.
+  const AUTO_ADVANCE_CHOICES = ["off", "instant", "1500", "2500"];
+  const DEFAULT_SETTINGS = { drill: "find-a-set", level: "medium", muted: false, confetti: "device", shake: "device", keyLabels: "device", autoAdvance: "1500" };
 
   // Reads stored settings (a JSON string, or null), keeping each valid field
   // and falling back to the default for anything missing or invalid.
@@ -106,18 +109,28 @@
       confetti: CHOICES.includes(saved.confetti) ? saved.confetti : DEFAULT_SETTINGS.confetti,
       shake: CHOICES.includes(saved.shake) ? saved.shake : DEFAULT_SETTINGS.shake,
       keyLabels: CHOICES.includes(saved.keyLabels) ? saved.keyLabels : DEFAULT_SETTINGS.keyLabels,
+      autoAdvance: AUTO_ADVANCE_CHOICES.includes(saved.autoAdvance) ? saved.autoAdvance : DEFAULT_SETTINGS.autoAdvance,
     };
   }
 
+  // Instant Auto-advance still waits a short beat, with no fill, so the
+  // solve's colour shows before the next Puzzle replaces it.
+  const INSTANT_ADVANCE_MS = 300;
+
   // The on/off answer for Confetti, Shake and Key labels, given what the
   // device asks for: { reducedMotion, finePointer } (a fine pointer that
-  // can hover, such as a mouse or trackpad).
+  // can hover, such as a mouse or trackpad). Auto-advance resolves to null
+  // (Off: Next waits) or { ms, fill }: the delay, and whether Next fills
+  // over it.
   function resolveSettings(settings, device) {
     const resolve = (choice, deviceAnswer) => (choice === "device" ? deviceAnswer : choice === "on");
+    const advance = settings.autoAdvance;
     return {
       confetti: resolve(settings.confetti, !device.reducedMotion),
       shake: resolve(settings.shake, !device.reducedMotion),
       keyLabels: resolve(settings.keyLabels, device.finePointer),
+      autoAdvance:
+        advance === "off" ? null : advance === "instant" ? { ms: INSTANT_ADVANCE_MS, fill: false } : { ms: Number(advance), fill: true },
     };
   }
 

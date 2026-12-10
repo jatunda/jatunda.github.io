@@ -11,7 +11,7 @@ with the existing integration branch `claude/focused-lovelace-g3o66m`, and read 
 | Ticket | State | Commit on integration branch |
 |---|---|---|
 | 01 key rows | integrated | 2650d84 |
-| 02 Auto-advance | in progress (worker) | |
+| 02 Auto-advance | integrated | 3ee9f44 (resolved settings give `autoAdvance` as null for Off or { ms, fill }) |
 | 03 toast, no status line | in progress (worker) | |
 | 04 strike-through | pending (needs 03) | |
 | 05 Next / New game slot | pending (needs 03) | |

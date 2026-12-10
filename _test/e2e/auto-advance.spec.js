@@ -12,6 +12,7 @@ async function solveSpread(page) {
   const trio = findTrio((await cardNames(page)).map(parse), true);
   for (const i of trio) await spreadCards(page).nth(i).click();
   await expect(page.getByRole("status")).toContainText("Set!");
+  return trio;
 }
 
 test("after a solve the Next button fills; Next skips the wait and the new Puzzle has no fill", async ({ page }) => {
@@ -162,3 +163,104 @@ for (const at of [0.5, 1]) {
     expect(results.passes.map((r) => r.id)).toContain("color-contrast");
   });
 }
+
+// --- The Auto-advance setting: Off / Instant / 1.5 s / 2.5 s ---
+
+const saveAutoAdvance = (page, value) =>
+  page.addInitScript((value) => localStorage.setItem("setTrainer.settings", JSON.stringify({ autoAdvance: value })), value);
+
+// Loads Find a Set with the page clock held still, so only runFor moves a
+// wait on.
+async function startHeld(page) {
+  await page.clock.install();
+  await page.goto("/set_trainer.html?seed=aa1");
+  await expect(spreadCards(page)).toHaveCount(9);
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+}
+
+test("Auto-advance Off: no fill, and Next waits however long you look", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await saveAutoAdvance(page, "off");
+  await startHeld(page);
+  const before = await cardNames(page);
+  await solveSpread(page);
+  await expect(nextButton(page)).toBeEnabled();
+  await expect(fill(page)).toHaveCount(0);
+  await page.clock.runFor(10000);
+  expect(await cardNames(page)).toEqual(before);
+  await nextButton(page).click();
+  expect(await cardNames(page)).not.toEqual(before);
+  expect(errors).toEqual([]);
+});
+
+test("Auto-advance Instant: no fill, and the next Puzzle appears after a short beat", async ({ page }) => {
+  await saveAutoAdvance(page, "instant");
+  await startHeld(page);
+  const before = await cardNames(page);
+  const trio = await solveSpread(page);
+  await expect(fill(page)).toHaveCount(0);
+  // The solve's colour still shows for a moment.
+  await page.clock.runFor(150);
+  expect(await cardNames(page)).toEqual(before);
+  for (const i of trio) await expect(spreadCards(page).nth(i)).toHaveClass(/correct/);
+  await page.clock.runFor(350);
+  expect(await cardNames(page)).not.toEqual(before);
+});
+
+test("Auto-advance 2.5 s: Next fills over 2.5 s, then the next Puzzle appears", async ({ page }) => {
+  await saveAutoAdvance(page, "2500");
+  await startHeld(page);
+  const before = await cardNames(page);
+  await solveSpread(page);
+  await expect(fill(page)).toHaveCount(1);
+  expect(await fill(page).evaluate((el) => el.getAnimations()[0].effect.getComputedTiming().duration)).toBe(2500);
+  await page.clock.runFor(2400);
+  expect(await cardNames(page)).toEqual(before);
+  await page.clock.runFor(200);
+  expect(await cardNames(page)).not.toEqual(before);
+});
+
+for (const value of ["off", "instant", "1500", "2500"]) {
+  test(`after a Reveal Next waits, with Auto-advance ${value}`, async ({ page }) => {
+    await saveAutoAdvance(page, value);
+    await startHeld(page);
+    const before = await cardNames(page);
+    await reveal(page);
+    await expect(nextButton(page)).toBeEnabled();
+    await expect(fill(page)).toHaveCount(0);
+    await page.clock.runFor(5000);
+    expect(await cardNames(page)).toEqual(before);
+  });
+}
+
+test("the Auto-advance choice made in Settings survives a reload", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=aa1");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const group = page.getByRole("dialog", { name: "Settings" }).getByRole("group", { name: "Auto-advance" });
+  // 1.5 s is the default.
+  await expect(group.getByRole("radio", { name: "1.5 s" })).toBeChecked();
+  await group.getByRole("radio", { name: "Off" }).check();
+  await page.reload();
+  await page.getByRole("button", { name: "Settings" }).click();
+  await expect(group.getByRole("radio", { name: "Off" })).toBeChecked();
+  await expect(group.getByRole("radio", { name: "1.5 s" })).not.toBeChecked();
+  await page.keyboard.press("Escape");
+  // And it acts as Off.
+  await page.clock.install();
+  await expect(spreadCards(page)).toHaveCount(9);
+  const before = await cardNames(page);
+  await solveSpread(page);
+  await expect(fill(page)).toHaveCount(0);
+  await page.clock.runFor(5000);
+  expect(await cardNames(page)).toEqual(before);
+});
+
+test("axe: the Settings popover with its Auto-advance group has no serious or critical violations", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=aa1");
+  await page.getByRole("button", { name: "Settings" }).click();
+  const group = page.getByRole("dialog", { name: "Settings" }).getByRole("group", { name: "Auto-advance" });
+  await expect(group.getByRole("radio")).toHaveCount(4);
+  await expect(group).toBeVisible();
+  await checkAxe(page, { include: "#settings" });
+});
