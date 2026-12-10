@@ -61,6 +61,14 @@ _Avoid_: give up
 The short text that explains how to play the current Drill. It can be collapsed.
 _Avoid_: hint, description
 
+**Auto-advance**:
+Moving on to the next Puzzle by itself after a solve, after a chosen delay (or never, if turned off).
+_Avoid_: autonext
+
+**Previous answer**:
+The answer to the last finished Puzzle, or in a Full Game the last Set taken. You can look back at it after moving on.
+_Avoid_: previous set, last puzzle
+
 ### Drills
 
 **Complete the Card**:
