@@ -16,7 +16,7 @@ with the existing integration branch `claude/focused-lovelace-g3o66m`, and read 
 | 04 strike-through | pending (needs 03) | |
 | 05 Next / New game slot | pending (needs 03) | |
 | 06 Previous answer | pending (needs 04, 05) | |
-| 07 deal animation | in progress (worker) | |
+| 07 deal animation | integrated | 13b180d (tests wait on helpers.js dealDone) |
 | 08 Stats icon phone bar | integrated | 5aa8f24 (Stats stays in Settings as an icon; see ticket comments) |
 | 09 icons | integrated | 2b6f12d |
 | 10 eye check + review | pending (needs all) | |
