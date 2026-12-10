@@ -405,7 +405,9 @@
     void spreadEl.offsetWidth; // reflow so the animation replays
     for (const el of els) el.classList.add("shake");
   }
-  document.addEventListener("animationend", (e) => e.animationName === "shake" && e.target.classList.remove("shake"));
+  // A card's glow from the deal (Full Game) is dropped when it ends, or it
+  // would outrank a later shake on that card.
+  document.addEventListener("animationend", (e) => ["shake", "dealt"].includes(e.animationName) && e.target.classList.remove(e.animationName));
 
   // A wrong answer, or a tap on a ruled-out option: its message as a toast
   // (which replaces any toast still showing) and in the live region.
@@ -1652,8 +1654,9 @@
 
   document.addEventListener("keydown", (e) => {
     if (openPopover) {
-      // Backspace toggles the Previous answer, so it closes it too.
-      if (e.key === "Escape" || (e.key === "Backspace" && openPopover === previousPopover)) openPopover.close();
+      // Backspace toggles the Previous answer, so it closes it too; a held
+      // key's repeats leave it as the first press put it.
+      if (e.key === "Escape" || (e.key === "Backspace" && !e.repeat && openPopover === previousPopover)) openPopover.close();
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1662,7 +1665,7 @@
     // Backspace opens the Previous answer, and closing it with Backspace
     // (or Esc) gives focus back to where it was, so game keys go on working.
     if (e.key === "Backspace") {
-      if (previous) previousPopover.open(previousBtn, document.activeElement || document.body);
+      if (previous && !e.repeat) previousPopover.open(previousBtn, document.activeElement || document.body);
       return;
     }
     if (e.key === " " || e.key === "Enter") {

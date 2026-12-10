@@ -50,6 +50,26 @@ test("the button appears after the first finished Puzzle; it and Backspace open 
   await expect.poll(() => cardNames(page)).not.toEqual(spread);
 });
 
+test("holding Backspace down opens or closes the popover once; the key's repeats change nothing", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=s1");
+  await takeSet(page);
+  // A second keydown before the keyup is the key's repeat.
+  await page.keyboard.down("Backspace");
+  await expect(popover(page)).toBeVisible();
+  for (let n = 0; n < 2; n++) {
+    await page.keyboard.down("Backspace");
+    await expect(popover(page)).toBeVisible();
+  }
+  await page.keyboard.up("Backspace");
+  await page.keyboard.down("Backspace");
+  await expect(popover(page)).toBeHidden();
+  for (let n = 0; n < 2; n++) {
+    await page.keyboard.down("Backspace");
+    await expect(popover(page)).toBeHidden();
+  }
+  await page.keyboard.up("Backspace");
+});
+
 // What the open popover shows: { given, answer } card names for a Puzzle,
 // or for a whole Spread or table { table, outlined, struck } (names, and
 // the names of the outlined and struck cards).
@@ -248,7 +268,7 @@ for (const [name, size] of [["phone", SIZES.phone], ["laptop", SIZES.laptop]]) {
     await openGame(page, { top: [...set, ...CAP_18.slice(2)] });
     const trio = findTrio((await cardNames(page)).map(parse), true);
     for (const i of trio) await pressCard(page, i);
-    await expect(spreadCards(page).locator(".dealt")).toHaveCount(0);
+    await expect(spreadCards(page).and(page.locator(".dealt"))).toHaveCount(0); // the deal's glow is over
     await page.keyboard.press("Backspace");
     await expect(popover(page)).toBeVisible();
     // Wholly inside the window.

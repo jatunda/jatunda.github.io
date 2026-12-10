@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { checkAxe, parse, wrongTrioText, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS } = require("./helpers");
+const { checkAxe, parse, isSet, wrongTrioText, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS } = require("./helpers");
 const { SIZES, BOUNDARIES, label } = require("./sizes");
 
 const status = (page) => page.getByRole("status");
@@ -70,6 +70,30 @@ test("a wrong pick and a wrong No Set call buzz and change nothing", async ({ pa
   await expect(page.locator("#no-set")).toHaveClass(/shake/);
   expect(await cardNames(page)).toEqual(names);
   expect(await deckCount(page)).toBe(69);
+});
+
+test("a card just dealt shakes on a wrong pick, and stops shaking after", async ({ page }) => {
+  await open(page, "f2");
+  const trio = findTrio((await cardNames(page)).map(parse), true);
+  for (const i of trio) await pressCard(page, i);
+  await expect(status(page)).toHaveText("Set! 1 found.");
+  await dealDone(page);
+  // A wrong trio with a card just dealt in it.
+  const values = (await cardNames(page)).map(parse);
+  const fresh = trio[0];
+  const others = [...values.keys()].filter((i) => i !== fresh);
+  let wrong;
+  for (let a = 0; !wrong && a < others.length; a++)
+    for (let b = a + 1; !wrong && b < others.length; b++)
+      if (!isSet(values[fresh], values[others[a]], values[others[b]])) wrong = [fresh, others[a], others[b]];
+  // Tapped from script, so the check comes before the short shake ends.
+  const animation = await page.evaluate((wrong) => {
+    const cards = [...document.querySelectorAll("#spread .card")];
+    for (const i of wrong) cards[i].click();
+    return getComputedStyle(cards[wrong[0]]).animationName;
+  }, wrong);
+  expect(animation).toBe("shake");
+  await expect(spreadCards(page).nth(fresh)).not.toHaveClass(/shake/);
 });
 
 test("a correct No Set call deals 3 more cards", async ({ page }) => {
