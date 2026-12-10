@@ -767,7 +767,8 @@
     const px = { "--card-w": layout.cardWidth, "--card-h": layout.cardHeight, "--lead-x": layout.leadX, "--lead-y": layout.leadY };
     for (const k in px) boardEl.style.setProperty(k, px[k] + "px");
     if (before && before.orientation !== layout.orientation) redrawCards();
-    // A new direction moves the keys (no-op before the cards are drawn).
+    // A new direction, or a change between 3 and 4 rows, moves the keys
+    // (no-op before the cards are drawn).
     const keys = answerUi().keys();
     spreadEl.querySelectorAll(".key").forEach((el, i) => (el.textContent = keys[i]));
   }
