@@ -15,8 +15,8 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
 | 02 Auto-advance | integrated | 3ee9f44 (resolved settings give `autoAdvance` as null for Off, or `{ ms, fill }`) |
 | 03 toast, no status line | integrated | 3d23c8b (merge 02d0b3b); decision 1 follow-up 4b8fe6e |
 | 04 strike-through | integrated | 7706c07 (merge 27ed1b0) |
-| 05 Next / New game slot | done, **held**: 32f3ca8 on local `claude/polish2-05` (`/home/user/wt/05`), waiting for the flaky-test fix; Eric approved its two deviations (ticket comments) | |
-| 06 Previous answer | pending (needs 04, 05) | |
+| 05 Next / New game slot | integrated | 23874ec, 32f3ca8 (merge edde15c); Eric approved its two deviations (ticket comments) |
+| 06 Previous answer | in progress (worker, `/home/user/wt/06`) | |
 | 07 deal animation | integrated | 13b180d (Full Game tests that read card boxes wait with `helpers.js` `dealDone`) |
 | 08 Stats icon phone bar | integrated | 5aa8f24 (Stats stays in Settings as the chart icon; measurement in the ticket's comments) |
 | 09 icons | integrated | 2b6f12d |
@@ -38,9 +38,9 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
    as on phones). This differs from the spec's "under all the buttons", which shrank the tray cards at 700x520
    from 86 to 74 px. Already as built in 03: update the spec wording only.
 
-## Flaky test being fixed
+## Flaky test: fixed
 
-`complete-the-card.spec.js` "keeps the scroll position and Next on screen" (very short windows) fails about 1 in 100 runs on the integration tip, with scrollY off by 2–12 px on the Next step. It never fails at BASE (150 of 150 runs pass), so something in this round introduced it. A worker is diagnosing it in `/home/user/wt/flake` (branch `claude/polish2-flake`). Ticket 05 merges after the fix.
+The test was at fault, not the page: under `page.clock`, `afterLayout` waited on fake frames, and Playwright's click retry scrolled the page. Fixed in af6def6 (`afterLayout` now waits for a real ResizeObserver report), with 1500 of 1500 runs passing.
 
 ## Notes for the next run
 
