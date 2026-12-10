@@ -126,10 +126,22 @@ const WRONG_FLASH_MS = 900;
 const TOAST_MS = 2500;
 const autoAdvance = (page) => page.clock.runFor(AUTO_ADVANCE_MS);
 
-// Resolves once the page has had the chance to lay out again: a
-// ResizeObserver callback runs before the frame it observed is painted,
-// so two frames on, any re-layout the last change caused has happened.
-const afterLayout = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+// Resolves once the page has laid out again: a new ResizeObserver first
+// reports in the next frame, after the page's own (made before it) have
+// run, so any re-layout the last change caused has happened, before that
+// frame is painted. Not requestAnimationFrame: page.clock fakes that, so
+// under page.clock it waits on the clock, not on a frame.
+const afterLayout = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((r) => {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          r();
+        });
+        observer.observe(document.documentElement);
+      }),
+  );
 
 // Resolves once nothing on the Spread is animating: a Full Game deal has
 // landed (and its new cards' glow ended), so card boxes read now are

@@ -328,6 +328,11 @@ for (const viewport of [SIZES.veryShort, SIZES.veryShortWide, SIZES.veryShortSma
         const [a, b] = (await names(givenCards(page))).map(parse);
         for (let r = 0; r < 4; r++) await page.keyboard.press(valueKey(r, (6 - a[r] - b[r]) % 3));
         await expect(page.locator("#status")).toHaveText("Set!");
+        // Hint has turned into Reveal answer, which can wrap the buttons:
+        // the next frame's layout grows the gameplay and moves Next down.
+        // Next is tapped where that frame shows it; clicked mid-move,
+        // Playwright would scroll it to the window's bottom edge first.
+        await afterLayout(page);
         return before;
       };
       for (const how of ["auto-advance", "Next"]) {
