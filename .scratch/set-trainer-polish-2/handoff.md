@@ -17,8 +17,8 @@ with the existing integration branch `claude/focused-lovelace-g3o66m`, and read 
 | 05 Next / New game slot | pending (needs 03) | |
 | 06 Previous answer | pending (needs 04, 05) | |
 | 07 deal animation | in progress (worker) | |
-| 08 Stats icon phone bar | pending (ready) | |
-| 09 icons | in progress (worker) | |
+| 08 Stats icon phone bar | in progress (worker) | |
+| 09 icons | integrated | 2b6f12d |
 | 10 eye check + review | pending (needs all) | |
 
 A ticket marked "in progress" with no commit here was not finished: start it again from the integration tip.
