@@ -787,7 +787,7 @@ h1,
    height of the longest at the current width. */
 .hint-line {
   order: -1;
-  flex: 1 1 14em;
+  flex: 1 1 10em;
   display: grid;
   font-size: 0.9rem;
   line-height: 1.25;
@@ -880,8 +880,12 @@ h1,
   .actions {
     flex: 1 1 auto;
   }
+  /* Its basis is 0, so a long label ("Next (Enter)") never puts the
+     buttons on two lines (wrapping goes by the basis): it takes the free
+     width, wrapping its label first. (The Previous answer button took
+     that room in some windows.) */
   .next-slot {
-    flex: 1 1 auto;
+    flex: 1 1 0;
   }
   .next-slot > button {
     min-width: 0;
@@ -896,6 +900,15 @@ h1,
   .next-slot:has(> .new-game:not([hidden])) {
     min-width: 44px;
     container-type: inline-size;
+  }
+}
+/* Under 360px wide, No Set leaves out its key's name ("(Space)"): with a
+   mouse, Full Game's row of the Previous answer, Hint, No Set and the
+   unseen New game would not fit on one line, taking a line of room from
+   the cards. */
+@media (max-width: 359px) {
+  #no-set .key-name {
+    display: none;
   }
 }
 @container (max-width: 120px) {
@@ -999,6 +1012,60 @@ h1,
 }
 .stats:focus {
   outline: none;
+}
+
+/* The Previous answer button: an icon button at the left of the action
+   row, invisible (and out of the accessibility tree) until there is a
+   Previous answer, but keeping its room, as the Next slot does. */
+.actions .previous {
+  flex: none;
+}
+.actions .previous:disabled {
+  visibility: hidden;
+}
+
+/* The Previous answer popover (page.js draws it and sets the card size,
+   --previous-w and --previous-h): a Puzzle's given cards in a tray, then
+   its answer cards; or a whole Spread or Full Game table, in the lines it
+   had on the board, with the Set outlined or every card struck through. */
+.previous-answer:focus {
+  outline: none;
+}
+.previous-cards {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.previous-given,
+.previous-answers {
+  display: flex;
+  gap: 8px;
+}
+.previous-given {
+  padding: 8px;
+  background: var(--tray);
+  border-radius: 12px;
+}
+.previous-cards .card {
+  width: var(--previous-w);
+  height: var(--previous-h);
+  padding: 4px;
+  cursor: default;
+}
+.previous-cards .card.revealed {
+  padding: 2px;
+}
+.previous-table {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(3, var(--previous-w));
+  grid-auto-rows: var(--previous-h);
+}
+.previous-table[data-lines="rows"] {
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  grid-template-rows: repeat(3, var(--previous-h));
+  grid-auto-columns: var(--previous-w);
 }
 
 /* Full Game: cards left in the deck, under the Instructions. */

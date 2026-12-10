@@ -80,6 +80,9 @@
   const controlsEl = document.querySelector(".controls");
   const actionsEl = document.querySelector(".actions");
   const nextSlotEl = document.getElementById("next-slot");
+  const previousBtn = document.getElementById("previous");
+  const previousEl = document.getElementById("previous-answer");
+  const previousCardsEl = previousEl.querySelector(".previous-cards");
   const endEls = {
     time: document.getElementById("end-time"),
     sets: document.getElementById("end-sets"),
@@ -178,22 +181,23 @@
   // A button's name with its key, as "No Set (Space)", when Key labels are on.
   const keyed = (name, key) => (resolved.keyLabels ? `${name} (${key})` : name);
 
-  // The Next slot's button label, as keyed() but with the key's name in a
-  // span of its own: a narrow slot leaves it out (see .next-slot).
-  function slotLabel(el, name) {
+  // A button's label as keyed(), but with the key's name in a span of its
+  // own: a narrow Next slot, or No Set on a very narrow window, leaves it
+  // out (see .key-name in style.css).
+  function keyedLabel(el, name, key) {
     el.textContent = name;
     if (!resolved.keyLabels) return;
-    const key = document.createElement("span");
-    key.className = "key-name";
-    key.textContent = " (Enter)";
-    el.appendChild(key);
+    const span = document.createElement("span");
+    span.className = "key-name";
+    span.textContent = ` (${key})`;
+    el.appendChild(span);
   }
 
   // The words that name keys: the buttons and the Instructions.
   function renderKeyWords() {
-    noSetBtn.textContent = keyed("No Set", "Space");
-    slotLabel(nextLabel, "Next");
-    slotLabel(newGameBtn, "New game");
+    keyedLabel(noSetBtn, "No Set", "Space");
+    keyedLabel(nextLabel, "Next", "Enter");
+    keyedLabel(newGameBtn, "New game", "Enter");
     const { instructions } = TEXT[settings.drill] || {};
     instructionsEl.textContent = instructions ? instructions(resolved.keyLabels) : "";
   }
@@ -483,12 +487,12 @@
   // can redraw it.
   const cardOf = new WeakMap();
 
-  // A card's picture, portrait or landscape as the layout says. A landscape
-  // card is the portrait one turned a quarter: its symbols stand side by
-  // side, like a real Set card.
-  function drawCard(card) {
+  // A card's picture, portrait or landscape as the layout says (or as
+  // orientation says). A landscape card is the portrait one turned a
+  // quarter: its symbols stand side by side, like a real Set card.
+  function drawCard(card, orientation = state.layout && state.layout.orientation) {
     const [n, shape, color, shading] = card;
-    const landscape = state.layout && state.layout.orientation === "landscape";
+    const landscape = orientation === "landscape";
     const svg = svgEl("svg", { viewBox: landscape ? "0 0 140 100" : "0 0 100 140", "aria-hidden": "true", focusable: "false" });
     const fill = shadingFill(shading, COLORS[color], "stripes-" + color);
     for (const at of STACKS[n]) {
@@ -655,6 +659,7 @@
       strikeOutOfPlay(r);
       if (state.rowsRight.every(Boolean)) {
         endPuzzle({ revealed: false });
+        keepPrevious(T.revealAnswer(state.puzzle));
         showCompleting(T.revealAnswer(state.puzzle).card);
         say("Set!");
         celebrate([givenEl.lastElementChild]);
@@ -699,6 +704,8 @@
   function newPuzzle() {
     cancelAutoAdvance();
     clearSelection();
+    // A new Full Game starts with no Previous answer.
+    if (T.drillById(settings.drill).game) clearPrevious();
     state.game = null;
     state.puzzle = play().start();
     state.over = false;
@@ -996,6 +1003,7 @@
     const result = T.checkAnswer(state.puzzle, { picks: state.selected });
     if (result.correct) {
       endPuzzle({ revealed: false });
+      keepPrevious({ picks: state.selected.slice() });
       buttons.forEach((b) => b.classList.add("correct"));
       statusEl.textContent = "Set!";
       celebrate(buttons);
@@ -1062,6 +1070,7 @@
       state.game = game;
       return wrongPick(reason);
     }
+    keepPrevious({ picks: state.selected.slice() });
     say(`Set! ${game.setsFound} found.`);
     // From the found cards, before new ones take their places.
     if (!game.over) celebrate(state.selected.map((i) => cardButtons()[i]));
@@ -1144,6 +1153,7 @@
     if (T.checkAnswer(state.puzzle, { noSet: true }).correct) {
       clearSelection();
       endPuzzle({ revealed: false });
+      keepPrevious({ noSet: true });
       strike(cardButtons(), T.noSetStrike(state.puzzle.spread));
       say("Right: no Set.");
       celebrate([noSetBtn]);
@@ -1164,6 +1174,7 @@
   function callNoSetInGame() {
     const { correct, game } = T.callNoSet(state.game);
     if (correct) {
+      keepPrevious({ noSet: true });
       say("Right: no Set. 3 more cards dealt.");
       if (!game.over) celebrate([noSetBtn]);
       playOn(game);
@@ -1253,7 +1264,9 @@
 
   function revealPuzzle() {
     endPuzzle({ revealed: true });
-    answerUi().reveal(T.revealAnswer(state.puzzle));
+    const answer = T.revealAnswer(state.puzzle);
+    keepPrevious(answer);
+    answerUi().reveal(answer);
   }
 
   // Full Game: show a Set (or that there is none); the game goes on.
@@ -1328,6 +1341,81 @@
     if (state.over) newPuzzle();
   }
 
+  // --- Previous answer ---
+
+  // The Previous answer (T.previousAnswer) with the layout of the board it
+  // was answered on (null for Complete the Card), or null: none yet, or
+  // cleared by a change of Drill or Level or a new Full Game. Its button
+  // shows while there is one.
+  let previous = null;
+  function keepPrevious(answer) {
+    previous = { ...T.previousAnswer(state.puzzle, answer), layout: state.layout };
+    previousBtn.disabled = false;
+  }
+  function clearPrevious() {
+    previousPopover.close({ refocus: false });
+    previous = null;
+    previousBtn.disabled = true;
+  }
+
+  // The popover's cards. A Puzzle's answer: the given cards in a tray, then
+  // the answer cards, at a fixed size. A whole Spread or Full Game table:
+  // laid out in the lines and orientation it had on the board, the cards as
+  // big as fit the window (T.chooseLayout), but no bigger than
+  // PREVIOUS_MAX_SHORT_SIDE and no smaller than PREVIOUS_MIN_SHORT_SIDE
+  // (the popover scrolls instead), with the Set marked (Reveal's outline)
+  // or every card struck through.
+  const PREVIOUS_MAX_SHORT_SIDE = 64;
+  const PREVIOUS_MIN_SHORT_SIDE = 36;
+  // Room the popover's padding, border and heading take from the window.
+  const PREVIOUS_CHROME = { width: 48, height: 96 };
+  function renderPrevious() {
+    if (!previous) return;
+    const { given, cards, outline, strike: struck, whole, layout } = previous;
+    const lines = layout ? layout.lines : "columns";
+    const orientation = whole && layout ? layout.orientation : "portrait";
+    const picture = (card, className, name) => {
+      const el = document.createElement("div");
+      el.className = className;
+      el.setAttribute("role", "img");
+      el.setAttribute("aria-label", name || T.cardName(card));
+      el.appendChild(drawCard(card, orientation));
+      return el;
+    };
+    const group = (className, label, els) => {
+      const el = document.createElement("div");
+      el.className = className;
+      el.setAttribute("role", "group");
+      el.setAttribute("aria-label", label);
+      el.append(...els);
+      return el;
+    };
+    let side = PREVIOUS_MAX_SHORT_SIDE;
+    const parts = [];
+    if (whole) {
+      const area = { width: innerWidth - PREVIOUS_CHROME.width, height: innerHeight - PREVIOUS_CHROME.height };
+      const fit = T.chooseLayout({ ...area, count: cards.length, lines, orientation });
+      side = Math.max(PREVIOUS_MIN_SHORT_SIDE, Math.min(side, fit.cardWidth, fit.cardHeight));
+      const els = cards.map((card, i) => {
+        const marked = outline.includes(i);
+        return picture(card, "card" + (marked ? " revealed" : ""), marked ? `${T.cardName(card)}, in the Set` : null);
+      });
+      for (const { index } of struck) els[index].classList.add("struck");
+      const label = struck.length ? "No Set" : "The Set, outlined";
+      const table = group("previous-table", label, els);
+      table.dataset.lines = lines;
+      parts.push(table);
+    } else {
+      if (given.length) parts.push(group("previous-given", "Given cards", given.map((card) => picture(card, "card given-card"))));
+      parts.push(group("previous-answers", "Answer", cards.map((card) => picture(card, "card"))));
+    }
+    const long = Math.floor((side * 140) / 100);
+    const [w, h] = orientation === "landscape" ? [long, side] : [side, long];
+    previousCardsEl.style.setProperty("--previous-w", w + "px");
+    previousCardsEl.style.setProperty("--previous-h", h + "px");
+    previousCardsEl.replaceChildren(...parts);
+  }
+
   // --- Popovers ---
 
   // A popover: a panel that its button opens and closes. Esc or a click
@@ -1338,16 +1426,24 @@
   // anchor instead.
   let openPopover = null;
   const popoverButtons = [];
-  function makePopover(button, panel) {
+  // Options: render, drawing the panel's content as it opens; above, placing it above its button (see placePopover).
+  function makePopover(button, panel, { render = () => {}, above = false } = {}) {
     popoverButtons.push(button);
     const pop = {
       button,
       panel,
       anchor: button,
-      open(anchor = button) {
+      above,
+      // returnTo: where focus goes back to on closing, if not the anchor
+      // (opened by a key: wherever focus was, or the page), and whether it
+      // had come there by the keyboard, so Space and Enter go back to
+      // whoever had them.
+      open(anchor = button, returnTo = null) {
         if (openPopover) openPopover.close({ refocus: false });
         openPopover = pop;
         pop.anchor = anchor;
+        pop.returnTo = returnTo && { el: returnTo, byKeyboard: focusByKeyboard };
+        render();
         panel.hidden = false;
         // The anchor too: Settings opened it, on a phone.
         for (const b of [button, anchor]) b.setAttribute("aria-expanded", "true");
@@ -1361,7 +1457,11 @@
         openPopover = null;
         panel.hidden = true;
         for (const b of [button, pop.anchor]) b.setAttribute("aria-expanded", "false");
-        if (refocus) pop.anchor.focus();
+        if (!refocus) return;
+        if (!pop.returnTo) return pop.anchor.focus();
+        // (Where it was the page, the panel's hiding already left focus there.)
+        pop.returnTo.el.focus();
+        focusByKeyboard = pop.returnTo.byKeyboard;
       },
     };
     // (While it is open, a click on the button is a click outside, below.)
@@ -1378,15 +1478,16 @@
   });
 
   // Beside its button where there is room (the sidebar), else below it,
-  // kept inside the window.
-  function placePopover({ anchor, panel }) {
+  // kept inside the window. A popover whose button is in the action row
+  // (above) goes above it, over the board, from its left edge.
+  function placePopover({ anchor, panel, above }) {
     const b = anchor.getBoundingClientRect();
     const w = panel.offsetWidth;
     const h = panel.offsetHeight;
     const gap = 8;
-    const beside = b.right + gap + w <= innerWidth - gap;
-    const left = beside ? b.right + gap : b.right - w;
-    const top = beside ? b.bottom - h : b.bottom + gap;
+    const beside = !above && b.right + gap + w <= innerWidth - gap;
+    const left = above ? b.left : beside ? b.right + gap : b.right - w;
+    const top = above ? b.top - gap - h : beside ? b.bottom - h : b.bottom + gap;
     panel.style.left = Math.max(gap, Math.min(left, innerWidth - w - gap)) + "px";
     panel.style.top = Math.max(gap, Math.min(top, innerHeight - h - gap)) + "px";
   }
@@ -1513,6 +1614,7 @@
     renderSettings();
     if (changed.includes("drill")) startInstructions();
     if (changed.includes("drill") || changed.includes("level")) {
+      clearPrevious();
       renderStats();
       newPuzzle();
     }
@@ -1527,6 +1629,7 @@
   // On a phone the Stats icon is hidden; the Settings popover's Stats
   // button opens Stats in its place, by the Settings icon.
   settingsStatsBtn.addEventListener("click", () => statsPopover.open(settingsBtn));
+  const previousPopover = makePopover(previousBtn, previousEl, { render: renderPrevious, above: true });
   // Each radio's name is its setting; Sound is the muted boolean.
   settingsEl.addEventListener("change", (e) => {
     const { name, value } = e.target;
@@ -1549,12 +1652,19 @@
 
   document.addEventListener("keydown", (e) => {
     if (openPopover) {
-      if (e.key === "Escape") openPopover.close();
+      // Backspace toggles the Previous answer, so it closes it too.
+      if (e.key === "Escape" || (e.key === "Backspace" && openPopover === previousPopover)) openPopover.close();
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     // Keys typed into the Drill select pick an option, not a card.
     if (e.target === selectEl) return;
+    // Backspace opens the Previous answer, and closing it with Backspace
+    // (or Esc) gives focus back to where it was, so game keys go on working.
+    if (e.key === "Backspace") {
+      if (previous) previousPopover.open(previousBtn, document.activeElement || document.body);
+      return;
+    }
     if (e.key === " " || e.key === "Enter") {
       // A control focused by the keyboard keeps its own Space and Enter.
       // Focus left by a mouse click (on a card, say) does not: the key is

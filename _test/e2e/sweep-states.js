@@ -93,8 +93,11 @@ const playState = (page, steps, veryShort, { reach = false } = {}) =>
       }
 
       const box = (el) => el.getBoundingClientRect().toJSON();
-      // The buttons, the Next slot for its button.
-      const CONTROLS = ".actions > button, #next-slot";
+      // The buttons, the Next slot for its button. The Previous answer
+      // button is left out while it is invisible (there is none yet): not
+      // drawn, it is never under the pointer and covers nothing. Shown (Full
+      // Game after a No Set call), it is checked like the others.
+      const CONTROLS = ".actions > button:not(#previous:disabled), #next-slot";
       const all = (selector) => [...document.querySelectorAll(selector)].filter(shown);
       // Next's place is its slot: Next is invisible until it can be used
       // (and so never under the pointer), and the slot holds New game in

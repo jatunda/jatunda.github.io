@@ -600,6 +600,23 @@
     return { picks: [] };
   }
 
+  // The Previous answer: what its popover shows, from a finished Puzzle and
+  // its answer (solved or Revealed: { picks }, { card } or { noSet: true },
+  // see ANSWERS), or from a Full Game table (a Puzzle whose Spread is the
+  // table, before the call) and the Set taken from it or a right No Set
+  // call. Returns { given, cards, outline, strike, whole }: the given
+  // cards, then the cards to show (a Puzzle's answer cards, or the whole
+  // Spread or table, whole: true, to lay out as it was); outline: indices
+  // of cards to mark as the Set (Reveal's outline); strike: the struck
+  // positions (see noSetStrike). Never any wrong pick.
+  function previousAnswer(puzzle, answer) {
+    const none = { given: [], cards: puzzle.spread, outline: [], strike: [], whole: true };
+    if (answer.noSet || (answer.picks && !answer.picks.length)) return { ...none, strike: noSetStrike(puzzle.spread) };
+    if (drillById(puzzle.drill).game) return { ...none, outline: answer.picks };
+    const cards = answer.card ? [answer.card] : answer.picks.map((i) => puzzle.spread[i]);
+    return { given: puzzle.given, cards, outline: [], strike: [], whole: false };
+  }
+
   // --- Full Game ---
   //
   // A game is a value: { deck, table, setsFound, wrongPicks, wrongNoSetCalls,
@@ -937,7 +954,7 @@
 
   return {
     ALL_CARDS, SET_SIZE, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, wrongTrioMessage, wrongNoSetMessage, wrongValueMessage, hintReasoning, cardName,
-    noSetStrike, valueStrike, ruledOutMessage,
+    noSetStrike, valueStrike, ruledOutMessage, previousAnswer,
     LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings, resolveSettings, instructionsOpen, parseInstructions,
     createRng, generatePuzzle, checkAnswer, revealAnswer, nextHint,
     statsKey, computeStats,

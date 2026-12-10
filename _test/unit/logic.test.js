@@ -1702,3 +1702,61 @@ test("ruledOutMessage: an out-of-play Value gives the row's reasoning", () => {
 test("ruledOutMessage: a no-Set strike says there is no Set", () => {
   assert.equal(T.ruledOutMessage({ kind: "noSet" }), "There is no Set here.");
 });
+
+// --- Previous answer ---
+
+// Cards by their four values, as worked examples (independent of the generators).
+const RED_DIAMOND = [0, 0, 0, 0]; // 1 red solid diamond
+const GREEN_OVALS = [1, 1, 1, 0]; // 2 green solid ovals
+const PURPLE_SQUIGGLES = [2, 2, 2, 0]; // 3 purple solid squiggles (completes the two above)
+const FILLER_A = [0, 1, 2, 1];
+const FILLER_B = [1, 2, 0, 2];
+const FILLER_C = [2, 0, 1, 1];
+
+test("previousAnswer: a Find a Set solve shows only the three picked cards", () => {
+  const puzzle = { drill: "find-a-set", level: "easy", given: [], spread: [FILLER_A, RED_DIAMOND, FILLER_B, GREEN_OVALS, FILLER_C, PURPLE_SQUIGGLES], hasSet: true };
+  assert.deepEqual(T.previousAnswer(puzzle, { picks: [1, 3, 5] }), {
+    given: [],
+    cards: [RED_DIAMOND, GREEN_OVALS, PURPLE_SQUIGGLES],
+    outline: [],
+    strike: [],
+    whole: false,
+  });
+});
+
+test("previousAnswer: a Pair Up or Pick the Completer solve shows the given cards and the answer cards", () => {
+  const pairUp = { drill: "pair-up", level: "easy", given: [RED_DIAMOND], spread: [FILLER_A, PURPLE_SQUIGGLES, FILLER_B, FILLER_C, GREEN_OVALS, [1, 1, 1, 1]], hasSet: true };
+  assert.deepEqual(T.previousAnswer(pairUp, { picks: [4, 1] }), { given: [RED_DIAMOND], cards: [GREEN_OVALS, PURPLE_SQUIGGLES], outline: [], strike: [], whole: false });
+  const completer = { drill: "pick-the-completer", level: "easy", given: [RED_DIAMOND, GREEN_OVALS], spread: [FILLER_A, PURPLE_SQUIGGLES, FILLER_B], hasSet: true };
+  assert.deepEqual(T.previousAnswer(completer, { picks: [1] }), { given: [RED_DIAMOND, GREEN_OVALS], cards: [PURPLE_SQUIGGLES], outline: [], strike: [], whole: false });
+});
+
+test("previousAnswer: Complete the Card shows the two given cards and the completing card", () => {
+  const puzzle = { drill: "complete-the-card", level: "medium", given: [RED_DIAMOND, GREEN_OVALS], spread: [], hasSet: true };
+  assert.deepEqual(T.previousAnswer(puzzle, { card: PURPLE_SQUIGGLES }), { given: [RED_DIAMOND, GREEN_OVALS], cards: [PURPLE_SQUIGGLES], outline: [], strike: [], whole: false });
+});
+
+// A 6-card Spread with no Set (checked below).
+const NO_SET_SPREAD = [[0, 0, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0], [0, 0, 1, 1], [0, 1, 0, 0], [0, 1, 0, 1]];
+
+test("previousAnswer: a no-Set answer shows that Spread with every card struck through, also when Revealed", () => {
+  assert.equal(containsSet(NO_SET_SPREAD), false);
+  const puzzle = { drill: "set-or-no-set", level: "easy", given: [], spread: NO_SET_SPREAD, hasSet: false };
+  const struck = NO_SET_SPREAD.map((x, index) => ({ index, reason: { kind: "noSet" } }));
+  const shown = { given: [], cards: NO_SET_SPREAD, outline: [], strike: struck, whole: true };
+  assert.deepEqual(T.previousAnswer(puzzle, { noSet: true }), shown);
+  // Reveal answer on a Spread with no Set reveals no picks.
+  assert.deepEqual(T.previousAnswer(puzzle, { picks: [] }), shown);
+});
+
+test("previousAnswer: a Full Game Set shows the whole table it was taken from, with the Set marked", () => {
+  const table = [FILLER_A, RED_DIAMOND, FILLER_B, GREEN_OVALS, FILLER_C, PURPLE_SQUIGGLES, ...NO_SET_SPREAD];
+  const puzzle = { drill: "full-game", level: "medium", given: [], spread: table, hasSet: null };
+  assert.deepEqual(T.previousAnswer(puzzle, { picks: [5, 1, 3] }), { given: [], cards: table, outline: [5, 1, 3], strike: [], whole: true });
+});
+
+test("previousAnswer: a right Full Game No Set call shows the whole table struck through", () => {
+  const puzzle = { drill: "full-game", level: "medium", given: [], spread: NO_SET_SPREAD, hasSet: null };
+  const struck = NO_SET_SPREAD.map((x, index) => ({ index, reason: { kind: "noSet" } }));
+  assert.deepEqual(T.previousAnswer(puzzle, { noSet: true }), { given: [], cards: NO_SET_SPREAD, outline: [], strike: struck, whole: true });
+});
