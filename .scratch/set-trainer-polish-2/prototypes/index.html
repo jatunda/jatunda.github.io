@@ -55,6 +55,9 @@ p{margin:0 0 16px;max-width:70ch;color:var(--muted)}
 .replay:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
 .pick{margin-top:8px;padding:14px;border-left:4px solid #1d4ed8;background:var(--tile);border-radius:0 8px 8px 0}
 code{font-size:14px}
+.check{background:repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/12px 12px;border-radius:8px;padding:6px}
+.tab.dark{background:#35363a;color:#e8eaed}
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -80,6 +83,12 @@ code{font-size:14px}
   <h2 id="h-prev">3 · Previous answer button</h2>
   <p>Each sits in a mock action row, the way it would on the page. <b>P1</b> is the ↶ I first proposed.</p>
   <div class="grid" id="prev"></div>
+</section>
+
+<section class="band" aria-labelledby="h-final">
+  <h2 id="h-final">5 · Your picks, as they would ship</h2>
+  <p>Transparent backgrounds. Each is shown in a light and a dark browser tab, on a checkerboard (to show what’s see-through), and as iOS shows it on the home screen (black behind the transparent parts). <b>F1</b> lets the back cards’ lines show through the front card; <b>F2</b> hides them behind it.</p>
+  <div class="grid" id="final"></div>
 </section>
 
 <section class="band" aria-labelledby="h-noset">
@@ -168,6 +177,21 @@ const run = (tile) => { const mock = tile.querySelector(".mock"), sp = mock.quer
   sp.classList.remove("dim", "strike", "play"); ns.classList.remove("hinted");
   setTimeout(() => { sp.classList.add(mock.dataset.look, "play"); if (ns.classList.contains("hl")) ns.classList.add("hinted"); }, 600); };
 document.querySelectorAll("#noset .tile").forEach((t) => { run(t); t.querySelector(".replay").addEventListener("click", () => run(t)); });
+
+// Section 5: the picks, transparent.
+let mid = 0;
+const fan = (through) => { const id = "m" + (++mid);
+  const card = (rot, extra = "") => `<rect x="10" y="4" width="12" height="17" rx="2.2" fill="none" stroke="${CY}" stroke-width="1.8" transform="rotate(${rot} 16 26)" ${extra}/>`;
+  const mask = through ? "" : `<mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="32" height="32"><rect width="32" height="32" fill="#fff"/><rect x="8.6" y="2.6" width="14.8" height="19.8" rx="3" fill="#000"/></mask>`;
+  return mask + `<g ${through ? "" : `mask="url(#${id})"`}>${card(-22)}${card(22)}</g>` + card(0) + diamond(16, 12.5, 6, 9, CY); };
+const tile = (k, name, mk, label = "Set Trainer") => `<div class="tile"><h3><b>${k}</b> ${name}</h3>
+  <div class="tabs"><div class="tab">${svg(mk(), 16)}${label}</div><div class="tab dark">${svg(mk(), 16)}${label}</div></div>
+  <div class="sizes" style="margin-top:10px"><figure><div class="check">${svg(mk(), 32)}</div>32</figure><figure><div class="check">${svg(mk(), 64)}</div>64</figure>
+  <figure><div class="home"><svg width="120" height="120" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#000"/><g transform="translate(3.2 3.2) scale(.8)">${mk()}</g></svg></div>iPhone home screen</figure></div></div>`;
+document.getElementById("final").innerHTML =
+  tile("F1", "Set Trainer · fanned cards, lines show through", () => fan(true)) +
+  tile("F2", "Set Trainer · fanned cards, front card hides the back lines", () => fan(false)) +
+  tile("S", "Site · clean redraw of today’s spiral", () => clean, "Main Page");
 }
 </script>
 </body>
