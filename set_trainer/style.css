@@ -738,7 +738,7 @@ h1,
   align-items: center;
   flex-wrap: wrap-reverse;
   gap: 6px 12px;
-  margin-top: 10px;
+  margin-top: 2px; /* see .next-slot */
 }
 /* The toast for a wrong answer: just above the buttons, over the board's
    bottom edge. It takes no room and ignores taps, so it never moves or
@@ -799,10 +799,13 @@ h1,
 .hint-line .sizer {
   visibility: hidden;
 }
-/* Wraps on a narrow screen when three buttons (Set or No Set) don't fit. */
+/* Wraps on a narrow screen when three buttons (Set or No Set) don't fit.
+   The buttons sit centred on their line, so Hint and No Set keep their
+   size beside a taller Next. */
 .actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
   max-width: 100%;
@@ -838,6 +841,95 @@ h1,
   color: var(--muted);
   border-color: var(--card-border);
   cursor: default;
+}
+/* The Next / New game slot (spec "Next and New game"): one button, Next or
+   in Full Game New game. While it can't be used it is invisible (and so
+   out of the accessibility tree) but keeps its room, so nothing moves when
+   it appears. With a mouse (and by default) it is big: about 52px tall and
+   at least 160px wide. The row is then taller than its other buttons'
+   44px; the extra comes out of the gap above the row (10px before), so the
+   board, and so the cards, keep their size (the status line's going freed
+   no height where it sat beside the buttons). */
+.next-slot {
+  display: flex;
+}
+.next-slot > button {
+  flex: 1 1 auto;
+  min-width: 160px;
+  min-height: 52px;
+  font-weight: 600;
+}
+.next-slot > button:disabled {
+  visibility: hidden;
+}
+.next-slot > button[hidden] {
+  display: none;
+}
+/* New game: green, dark enough for readable white text. */
+.new-game {
+  background: var(--correct);
+  border-color: var(--correct);
+}
+/* A phone-width window: the slot takes the row's free width (the buttons
+   beside it keep theirs). */
+@media (max-width: 699px) {
+  .actions {
+    flex: 1 1 auto;
+  }
+  .next-slot {
+    flex: 1 1 auto;
+  }
+  .next-slot > button {
+    min-width: 0;
+    padding: 0 8px;
+    line-height: 1.15;
+  }
+  /* Full Game's New game, unseen all game, must not put the buttons on two
+     lines where Hint and No Set fit on one (a whole line of room taken
+     from the cards): its label never widens the slot (inline-size
+     containment). A narrow slot leaves out the key's name and wraps the
+     label; only under its min-width does it go to a line of its own. */
+  .next-slot:has(> .new-game:not([hidden])) {
+    min-width: 44px;
+    container-type: inline-size;
+  }
+}
+@container (max-width: 120px) {
+  .next-slot .key-name {
+    display: none;
+  }
+}
+@container (max-width: 72px) {
+  .next-slot > button {
+    padding: 0 2px;
+    font-size: 0.8rem;
+  }
+}
+/* A phone-width touch screen: Next is 56px tall, and taller (up to 72px)
+   where the cards leave room under them. page.js sets that extra height,
+   --next-grow, from the room the card layout leaves below the cards; it
+   goes upward into that room (the negative margin), so the row, and so the
+   board, keep their size: the board is never laid out again for it. The
+   toast moves up with it. */
+@media (max-width: 699px) and (pointer: coarse) {
+  /* 12px over the row's 44px: the gap above the row and 2px of the play
+     area's bottom padding give it (see .next-slot). */
+  .controls {
+    margin-top: 0;
+  }
+  .play {
+    padding-bottom: 10px;
+  }
+  .app.scroll .gameplay {
+    padding-bottom: 10px;
+  }
+  .next-slot > button {
+    height: calc(56px + var(--next-grow, 0px));
+    margin-top: calc(-1 * var(--next-grow, 0px));
+  }
+  .toast {
+    bottom: calc(100% + 8px + var(--next-grow, 0px));
+  }
 }
 /* Auto-advance: after a solve a darker band fills the Next button left to
    right, then the next Puzzle appears. page.js sets the duration. It runs
@@ -927,7 +1019,7 @@ h1,
   }
 }
 
-/* Full Game end screen: the game's figures, then New game. */
+/* Full Game end screen: the game's figures (New game is in the Next slot). */
 .game-over {
   flex: none;
   margin-top: 10px;
@@ -947,7 +1039,7 @@ h1,
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 0;
 }
 @media (max-width: 420px) {
   .game-over dl {

@@ -532,8 +532,10 @@ for (const viewport of [SIZES.veryShortSmall, SIZES.veryShort, SIZES.veryShortWi
   test.describe(`a very short window, ${viewport.width}x${viewport.height}, the board grown`, () => {
     test.use({ viewport });
     const scrollY = (page) => page.evaluate(() => scrollY);
+    // Next's place, its slot, whole on screen and uncovered (Next is
+    // invisible, and so never under the pointer, until it can be used).
     const nextOnScreen = (page) =>
-      page.locator("#next").evaluate((el) => {
+      page.locator("#next-slot").evaluate((el) => {
         const r = el.getBoundingClientRect();
         return r.top >= 0 && r.bottom <= innerHeight && el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
       });

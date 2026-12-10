@@ -143,11 +143,12 @@ function summarize({ top, m, unreachable }) {
     smallestCard: smallest(m.spread),
     smallestTrayCard: smallest(m.tray),
     smallestValue: smallest(m.values),
-    // Next (null when it is not shown): uncovered where the page shows it
+    // Next's slot (null when it is not shown; Next itself is invisible
+    // until it can be used): uncovered where the page shows it
     // (the top, or scrolled past the header to the board when the page
     // scrolls), and whether scrolling to it shows it whole and uncovered.
     nextUncovered: m.nextHit,
-    nextReachable: m.nextHit === null ? null : !unreachable.includes("next"),
+    nextReachable: m.nextHit === null ? null : !unreachable.includes("next-slot"),
     // Cards, Values, the Hint line or buttons that scrolling to does not
     // show whole and uncovered (their id, label or text).
     unreachable,

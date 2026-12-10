@@ -93,9 +93,14 @@ const playState = (page, steps, veryShort, { reach = false } = {}) =>
       }
 
       const box = (el) => el.getBoundingClientRect().toJSON();
+      // The buttons, the Next slot for its button.
+      const CONTROLS = ".actions > button, #next-slot";
       const all = (selector) => [...document.querySelectorAll(selector)].filter(shown);
+      // Next's place is its slot: Next is invisible until it can be used
+      // (and so never under the pointer), and the slot holds New game in
+      // Full Game.
       const measure = () => {
-        const next = document.getElementById("next");
+        const next = document.getElementById("next-slot");
         return {
           scrolls: document.documentElement.scrollHeight > innerHeight,
           scrollHeight: document.documentElement.scrollHeight,
@@ -105,7 +110,7 @@ const playState = (page, steps, veryShort, { reach = false } = {}) =>
           spread: all("#spread .card").map(box),
           tray: all("#given .card").map(box),
           values: all("#values .value").map(box),
-          controls: [...all("#hint-line"), ...all(".actions button")].map(box),
+          controls: [...all("#hint-line"), ...all(CONTROLS)].map(box),
           board: box(document.getElementById("board")),
           nextHit: next && shown(next) ? uncovered(next) : null,
         };
@@ -117,7 +122,7 @@ const playState = (page, steps, veryShort, { reach = false } = {}) =>
         document.getElementById("board").scrollIntoView({ block: "start" });
         m = measure();
       }
-      const ITEMS = "#spread .card, #given .card, #values .value, #hint-line, .actions button";
+      const ITEMS = `#spread .card, #given .card, #values .value, #hint-line, ${CONTROLS}`;
       const reachable = (el) => {
         el.scrollIntoView({ block: "nearest" });
         return inWindow(el.getBoundingClientRect()) && uncovered(el);

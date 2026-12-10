@@ -77,6 +77,9 @@
   const deckEl = document.getElementById("deck");
   const gameOverEl = document.getElementById("game-over");
   const newGameBtn = document.getElementById("new-game");
+  const controlsEl = document.querySelector(".controls");
+  const actionsEl = document.querySelector(".actions");
+  const nextSlotEl = document.getElementById("next-slot");
   const endEls = {
     time: document.getElementById("end-time"),
     sets: document.getElementById("end-sets"),
@@ -175,11 +178,22 @@
   // A button's name with its key, as "No Set (Space)", when Key labels are on.
   const keyed = (name, key) => (resolved.keyLabels ? `${name} (${key})` : name);
 
+  // The Next slot's button label, as keyed() but with the key's name in a
+  // span of its own: a narrow slot leaves it out (see .next-slot).
+  function slotLabel(el, name) {
+    el.textContent = name;
+    if (!resolved.keyLabels) return;
+    const key = document.createElement("span");
+    key.className = "key-name";
+    key.textContent = " (Enter)";
+    el.appendChild(key);
+  }
+
   // The words that name keys: the buttons and the Instructions.
   function renderKeyWords() {
     noSetBtn.textContent = keyed("No Set", "Space");
-    nextLabel.textContent = keyed("Next", "Enter");
-    newGameBtn.textContent = keyed("New game", "Enter");
+    slotLabel(nextLabel, "Next");
+    slotLabel(newGameBtn, "New game");
     const { instructions } = TEXT[settings.drill] || {};
     instructionsEl.textContent = instructions ? instructions(resolved.keyLabels) : "";
   }
@@ -673,7 +687,7 @@
     state.startedAt = performance.now();
     state.wrongPicks = 0;
     state.rowsRight = T.ATTRIBUTES.map(() => false);
-    nextBtn.disabled = true;
+    setSlotUsable(false);
     hintBtn.disabled = false;
     noSetBtn.disabled = false;
     statusEl.textContent = "";
@@ -759,8 +773,8 @@
   function layOut(change) {
     keepingScroll(() => {
       const areas = boardAreas();
-      if (T.drillById(settings.drill).answerBy === "cards") layOutSpread(change, areas);
-      else layOutValues(areas);
+      const below = T.drillById(settings.drill).answerBy === "cards" ? layOutSpread(change, areas) : layOutValues(areas);
+      growNext(below);
       state.windowSize = windowSize();
     });
   }
@@ -773,6 +787,7 @@
     boardEl.dataset.tray = chosen.tray;
     boardEl.style.setProperty("--card-w", chosen.cardWidth + "px");
     boardEl.style.setProperty("--card-h", chosen.cardHeight + "px");
+    return state.area.height - chosen.usedHeight;
   }
 
   function layOutSpread(change, areas) {
@@ -802,6 +817,31 @@
     // (no-op before the cards are drawn).
     const keys = answerUi().keys();
     spreadEl.querySelectorAll(".key").forEach((el, i) => (el.textContent = keys[i]));
+    return area.height - layout.leadY - layout.usedHeight;
+  }
+
+  // The Next slot's button grows into the room the card layout leaves under
+  // the cards (below, in px), up to NEXT_GROW_MAX: on a phone-width touch
+  // screen (the stylesheet uses --next-grow only there) Next is 56px tall,
+  // and up to 72px with it. It grows upward, over the board's empty bottom,
+  // and takes no room in the row, so the board keeps its size and is not
+  // laid out again for it (no loop). It is decided after the layout, from
+  // the room the layout reports, so the cards' size never depends on it.
+  // Where the buttons wrap and the slot is on a lower line, the room above
+  // it is the line above's: no growth.
+  const NEXT_GROW_MAX = 16;
+  function growNext(below) {
+    controlsEl.style.setProperty("--next-grow", "0px");
+    const firstLine = nextSlotEl.getBoundingClientRect().top - actionsEl.getBoundingClientRect().top < 1;
+    const grow = firstLine ? Math.max(0, Math.min(NEXT_GROW_MAX, Math.floor(below))) : 0;
+    controlsEl.style.setProperty("--next-grow", grow + "px");
+  }
+
+  // The Next slot's button (Next, or New game in Full Game) shown and
+  // usable, or invisible (still keeping its room, see .next-slot).
+  function setSlotUsable(usable) {
+    nextBtn.disabled = !usable;
+    newGameBtn.disabled = !usable;
   }
 
   // Makes the page scroll or not, and gives the board its height: where
@@ -893,7 +933,7 @@
   // on only Next (or auto-advance) moves on.
   function endPuzzle({ revealed }) {
     state.over = true;
-    nextBtn.disabled = false;
+    setSlotUsable(true);
     hintBtn.disabled = true;
     noSetBtn.disabled = true;
     currentLog().push({ ms: performance.now() - state.startedAt, wrongPicks: state.wrongPicks, hints: state.hintsUsed, revealed });
@@ -1049,13 +1089,15 @@
   // The Game over panel goes under the gameplay. The table stays as it is
   // (no new layout while the game is over, see the ResizeObserver): the
   // panel takes the board's room below the cards, and where that is not
-  // enough, the page grows and scrolls.
+  // enough, the page grows and scrolls. New game grows only into what is
+  // left under the cards.
   function showGameOver() {
     const { leadY, usedHeight } = state.layout;
     const below = state.area.height - leadY - usedHeight;
     gameplayEl.style.minHeight = gameplayEl.getBoundingClientRect().height - below + "px";
     appEl.classList.add("over");
     gameOverEl.hidden = false;
+    growNext(boardEl.getBoundingClientRect().height - leadY - usedHeight);
   }
 
   function hideGameOver() {
@@ -1423,7 +1465,9 @@
     selectEl.value = drill.id;
     levelsEl.hidden = drill.levels.length === 0;
     noSetBtn.hidden = !drill.noSetCall;
+    // The Next slot holds New game in Full Game.
     nextBtn.hidden = drill.game;
+    newGameBtn.hidden = !drill.game;
     deckEl.hidden = !drill.game;
     for (const btn of levelsEl.querySelectorAll("button")) {
       btn.setAttribute("aria-pressed", String(btn.dataset.level === settings.level));

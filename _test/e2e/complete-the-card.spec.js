@@ -49,7 +49,7 @@ test("a wrong Value explains the rule in plain English; keep picking until the r
   const message = x === y ? `Wrong: both are ${x}, so it's ${x} too` : `Wrong: ${x} and ${y} are different, so it's the third color`;
   await expect(page.getByRole("status")).toHaveText(message);
   if (x !== y) await expect(page.getByRole("status")).not.toContainText(z);
-  await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
+  await expect(page.locator("#next"), "Next unseen: the Puzzle goes on").toBeHidden();
 
   // Still in play: the right Value now counts for that row.
   await valueButton(page, r, answer[r]).click();
@@ -265,7 +265,8 @@ for (const viewport of [SIZES.veryShort, SIZES.veryShortWide, SIZES.veryShortSma
           expect(hit, `${where}: item ${i} not covered`).toBe(true);
         }
       };
-      const atBottom = await check("#values .value-row:last-child .value, #next", false);
+      // Next's place: its slot (Next is unseen until the Puzzle ends).
+      const atBottom = await check("#values .value-row:last-child .value, #next-slot", false);
       expect(atBottom).toHaveLength(4);
       expectSeen(atBottom, "at the bottom");
       const values = await check("#values .value", true);

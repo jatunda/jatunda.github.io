@@ -236,7 +236,7 @@ for (const [labels, want] of [["on", true], ["off", false]]) {
     await chooseDrill(page, "Set or No Set");
     seen.push(...(await texts(page)));
     await expect(noSetButton(page)).toHaveText(want ? "No Set (Space)" : "No Set");
-    await expect(page.getByRole("button", { name: /^Next/ })).toHaveText(want ? "Next (Enter)" : "Next");
+    await expect(page.locator("#next")).toHaveText(want ? "Next (Enter)" : "Next");
     await expect(page.locator("#new-game")).toHaveText(want ? "New game (Enter)" : "New game");
     await expect(page.locator("#instructions")).toHaveText(
       `There is a 50% chance that the Spread has a Set. Tap three cards that form a Set, or press No Set${want ? " (Space)" : ""} if there is none.`

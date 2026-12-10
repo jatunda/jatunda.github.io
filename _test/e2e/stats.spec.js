@@ -249,7 +249,8 @@ for (const name of ["Stats", "Settings"]) {
 test("a click on a disabled control outside closes the popover, and the next click acts", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=s1");
   await expect(spreadCards(page)).toHaveCount(9);
-  const next = page.getByRole("button", { name: /^Next/ });
+  // Next, unusable (and so unseen), still takes its place.
+  const next = page.locator("#next");
   await expect(next).toBeDisabled();
   await statsButton(page).click();
   await expect(popover(page)).toBeVisible();

@@ -92,7 +92,14 @@
               <div class="actions">
                 <button id="hint" type="button" class="secondary">Hint</button>
                 <button id="no-set" type="button" class="action" hidden>No Set</button>
-                <button id="next" type="button" class="action" disabled><span class="label">Next</span></button>
+                <!-- The Next / New game slot: Next, or in Full Game New game.
+                     Its button is invisible while it can't be used (disabled:
+                     unseen, out of the accessibility tree) but keeps its room,
+                     so nothing moves when it appears. -->
+                <div id="next-slot" class="next-slot">
+                  <button id="next" type="button" class="action" disabled><span class="label">Next</span></button>
+                  <button id="new-game" type="button" class="action new-game" disabled hidden>New game</button>
+                </div>
               </div>
               <!-- Complete the Card: the latest Hint's reasoning, its room kept for
                    the longest one (page.js adds them all, unseen). -->
@@ -108,7 +115,6 @@
               <div><dt>Wrong picks</dt><dd id="end-wrong-picks"></dd></div>
               <div><dt>Wrong No Set calls</dt><dd id="end-wrong-calls"></dd></div>
             </dl>
-            <button id="new-game" type="button" class="action">New game</button>
           </section>
 
         </section>

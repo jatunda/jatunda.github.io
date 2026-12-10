@@ -39,20 +39,29 @@ test("every base window is still in sizes.js", () => {
   expect(ALL_SIZES.map(label)).toEqual(expect.arrayContaining(Object.keys(BASE.sizes)));
 });
 
-for (const size of ALL_SIZES.filter((s) => BASE.sizes[label(s)])) {
-  test(`at ${label(size)} no Drill's cards are smaller than before`, async ({ page }) => {
-    const base = BASE.sizes[label(size)];
-    await page.setViewportSize(size);
-    await openSweepPage(page);
-    for (const { name, steps } of STATES) {
-      const { top, m } = await playState(page, steps, VERY_SHORT.includes(size));
-      const now = { smallestCard: smallest(m.spread), smallestTrayCard: smallest(m.tray), smallestValue: smallest(m.values) };
-      for (const [key, was] of Object.entries(base[name])) {
-        if (key === "scrolls" || was === null) continue;
-        const least = floor(base[name], key, top.scrolls);
-        const why = least < was ? "44px cards: the page scrolled at the base and fits now" : "the base";
-        expect.soft(now[key], `${name}: ${key} at least ${why}`).toBeGreaterThanOrEqual(least - TOLERANCE);
-      }
+// Every window with a mouse, and the phone-width ones (under the sidebar's
+// 700px) with a touch screen too, where Next is taller (spec "Next and New
+// game").
+const PHONE_WIDTH = 700;
+for (const touch of [false, true]) {
+  test.describe(touch ? "touch" : "mouse", () => {
+    if (touch) test.use({ hasTouch: true, isMobile: true });
+    for (const size of ALL_SIZES.filter((s) => BASE.sizes[label(s)] && (!touch || s.width < PHONE_WIDTH))) {
+      test(`at ${label(size)} no Drill's cards are smaller than before`, async ({ page }) => {
+        const base = BASE.sizes[label(size)];
+        await page.setViewportSize(size);
+        await openSweepPage(page);
+        for (const { name, steps } of STATES) {
+          const { top, m } = await playState(page, steps, VERY_SHORT.includes(size));
+          const now = { smallestCard: smallest(m.spread), smallestTrayCard: smallest(m.tray), smallestValue: smallest(m.values) };
+          for (const [key, was] of Object.entries(base[name])) {
+            if (key === "scrolls" || was === null) continue;
+            const least = floor(base[name], key, top.scrolls);
+            const why = least < was ? "44px cards: the page scrolled at the base and fits now" : "the base";
+            expect.soft(now[key], `${name}: ${key} at least ${why}`).toBeGreaterThanOrEqual(least - TOLERANCE);
+          }
+        }
+      });
     }
   });
 }

@@ -63,7 +63,7 @@ test("Reveal answer shows a valid Set, then Next moves on", async ({ page }) => 
   await expect(spreadCards(page)).toHaveCount(9);
   const names = await cardNames(page);
   const nextBtn = page.getByRole("button", { name: /Next/ });
-  await expect(nextBtn).toBeDisabled();
+  await expect(page.locator("#next"), "Next unseen until the Puzzle ends").toBeHidden();
 
   await spreadCards(page).nth(0).click(); // a part-made pick is cleared by Reveal answer
   await reveal(page);
@@ -352,8 +352,10 @@ test("a solve, a Hint and a Reveal show no text; the live region says them", asy
   await reveal(page);
   await expect(spread(page).locator(".revealed")).toHaveCount(3);
   await expect(page.getByRole("status")).toContainText("Here is a Set");
-  // Hint reads Reveal answer now; nothing else changed.
-  expect((await visibleText(page)).filter((t) => t !== "Reveal answer"), "after a Reveal").toEqual(shown.filter((t) => t !== "Hint"));
+  // Hint reads Reveal answer now, and Next shows (in its slot, unseen
+  // until now); nothing else changed.
+  const nextText = await page.locator("#next").evaluate((el) => el.textContent.trim().split(/\s+(?=\()/));
+  expect((await visibleText(page)).filter((t) => t !== "Reveal answer"), "after a Reveal").toEqual([...shown.filter((t) => t !== "Hint"), ...nextText]);
 
   await page.getByRole("button", { name: /^Next/ }).click();
   await expect.poll(() => cardNames(page)).not.toEqual(values);
@@ -361,5 +363,5 @@ test("a solve, a Hint and a Reveal show no text; the live region says them", asy
   for (const i of findTrio((await cardNames(page)).map(parse), true)) await spreadCards(page).nth(i).click();
   await expect(page.getByRole("status")).toHaveText("Set!");
   await expect(toast(page)).toBeHidden();
-  expect(await visibleText(page), "after a solve").toEqual(fresh);
+  expect(await visibleText(page), "after a solve: only Next shows").toEqual([...fresh, ...nextText]);
 });

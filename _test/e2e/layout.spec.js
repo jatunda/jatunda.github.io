@@ -207,7 +207,7 @@ for (const viewport of [SIZES.landscape, SIZES.landscapeNotch]) {
         page.getByRole("group", { name: "Level" }),
         page.getByRole("button", { name: "Settings" }),
         page.getByRole("button", { name: "Hint" }),
-        page.getByRole("button", { name: /^Next/ }),
+        page.locator("#next-slot"), // Next's place: Next is unseen until the Puzzle ends
       ];
       for (const c of controls) {
         await expect(c).toBeInViewport({ ratio: 1 });

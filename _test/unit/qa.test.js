@@ -162,8 +162,8 @@ test("a page wider than the window scrolls sideways", () => {
 });
 
 test("Next that cannot be scrolled to is not reachable; Next not shown is null for both", () => {
-  const blocked = summarize(measured({ m: { nextHit: false }, unreachable: ["next", "card 3"] }));
-  assert.deepEqual([blocked.nextUncovered, blocked.nextReachable, blocked.unreachable], [false, false, ["next", "card 3"]]);
+  const blocked = summarize(measured({ m: { nextHit: false }, unreachable: ["next-slot", "card 3"] }));
+  assert.deepEqual([blocked.nextUncovered, blocked.nextReachable, blocked.unreachable], [false, false, ["next-slot", "card 3"]]);
   const hidden = summarize(measured({ m: { nextHit: null } }));
   assert.deepEqual([hidden.nextUncovered, hidden.nextReachable], [null, null]);
 });

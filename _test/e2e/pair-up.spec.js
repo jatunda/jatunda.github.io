@@ -54,7 +54,7 @@ test("a wrong pair explains which attribute broke the Set and keeps the Puzzle",
   await expect(spreadCards(page).nth(i)).toHaveAttribute("aria-pressed", "false");
   await expect(spreadCards(page).nth(j)).toHaveAttribute("aria-pressed", "false");
   expect(await cardNames(page)).toEqual(names);
-  await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
+  await expect(page.locator("#next"), "Next unseen: the Puzzle goes on").toBeHidden();
 });
 
 test("keys select a pair; a Hint names one card of a pair, then Reveal answer names a valid pair; stats count it", async ({ page }) => {

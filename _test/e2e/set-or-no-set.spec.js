@@ -62,7 +62,7 @@ test("Space makes the call; a wrong call buzzes and you keep looking", async ({ 
   await page.keyboard.press("Space");
   await expect(status(page)).toHaveText("Wrong: there is a Set");
   await expect(noSetButton(page)).toHaveClass(/shake/);
-  await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
+  await expect(page.locator("#next"), "Next unseen: the Puzzle goes on").toBeHidden();
   expect(await cardNames(page)).toEqual(names);
 
   // Then find the Set: solved, but not on the first try.
@@ -105,7 +105,7 @@ test("Space does nothing in a Drill without a No Set call", async ({ page }) => 
   await expect(spreadCards(page)).toHaveCount(9);
   await page.keyboard.press("Space");
   await expect(status(page)).toHaveText("");
-  await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
+  await expect(page.locator("#next"), "Next unseen: the Puzzle goes on").toBeHidden();
 });
 
 test("axe: no serious or critical violations, including after a wrong call", async ({ page }) => {

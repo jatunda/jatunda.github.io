@@ -46,7 +46,7 @@ test("a wrong tap buzzes and explains which attribute broke the Set", async ({ p
   await expect(spreadCards(page).nth(wrong)).toHaveAttribute("aria-pressed", "false");
   expect(await cardNames(page)).toEqual(names);
   await expect(page.getByRole("status")).toHaveText(message);
-  await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
+  await expect(page.locator("#next"), "Next unseen: the Puzzle goes on").toBeHidden();
 });
 
 test("keys select cards; Reveal answer names the completing card", async ({ page }) => {
