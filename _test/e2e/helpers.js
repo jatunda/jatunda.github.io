@@ -131,6 +131,11 @@ const autoAdvance = (page) => page.clock.runFor(AUTO_ADVANCE_MS);
 // so two frames on, any re-layout the last change caused has happened.
 const afterLayout = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
+// Resolves once nothing on the Spread is animating: a Full Game deal has
+// landed (and its new cards' glow ended), so card boxes read now are
+// where the layout put them, not on their way from the deck.
+const dealDone = (page) => page.waitForFunction(() => document.getElementById("spread").getAnimations({ subtree: true }).every((a) => a.playState === "finished"));
+
 // Whether the page scrolls (it is taller than the window).
 const pageScrolls = (page) => page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
 
@@ -184,4 +189,4 @@ async function checkAxe(page, { include } = {}) {
   return results;
 }
 
-module.exports = { checkAxe, CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, WRONG_FLASH_MS, TOAST_MS, autoAdvance };
+module.exports = { checkAxe, CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };

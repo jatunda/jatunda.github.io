@@ -3,7 +3,8 @@
 // spec a change reaches in some roundabout way (a Drill's code that another
 // Drill calls, say); the full gate (npm test) runs every spec before every
 // commit and catches that. The rules, by changed file:
-// - notes, the tracker, unit tests, tools the browser never loads: no spec;
+// - notes, the tracker, unit tests, tools the browser never loads (the
+//   icon generator too: specs see the icons it writes, not it): no spec;
 // - an e2e spec: itself; another e2e file: the specs that require it;
 // - set_trainer/style.css, set_trainer.html: the specs that measure the
 //   layout and look, and every axe test (colour, markup);
@@ -23,13 +24,14 @@ const isSpec = (name) => name.endsWith(".spec.js");
 
 // Files no spec can see: notes and the tracker (Markdown is not served as a
 // page in the tests), unit tests, and tools the browser never loads (the
-// simulation, the QA tools, this file).
+// simulation, the QA tools, the icon generator, this file).
 function seenByNoSpec(file) {
   return file.endsWith(".md")
     || file.startsWith(".scratch/")
     || file.startsWith("_test/unit/")
     || file.startsWith("_test/sim/")
     || file.startsWith("_test/qa/")
+    || file === "_test/build-icons.js"
     || file === "_test/quick.js";
 }
 

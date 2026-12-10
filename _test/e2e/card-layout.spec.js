@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, isSet, findTrio, hasSet, findPairs, spreadCards, givenCards, names, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout, autoAdvance } = require("./helpers");
+const { parse, isSet, findTrio, hasSet, findPairs, spreadCards, givenCards, names, cardNames, chooseDrill, levelButton, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout, dealDone, autoAdvance } = require("./helpers");
 const { SIZES, BOUNDARIES } = require("./sizes");
 
 // The page fits the window: no scroll either way.
@@ -27,9 +27,11 @@ async function expectCentred(page, where) {
 }
 
 // Each Spread card's place: its grid cell (column and row, counted from the
-// distinct left and top edges on screen), its key hint and its box.
-const places = (page) =>
-  spreadCards(page).evaluateAll((buttons) => {
+// distinct left and top edges on screen), its key hint and its box, once
+// a deal has landed.
+const places = async (page) => {
+  await dealDone(page);
+  return spreadCards(page).evaluateAll((buttons) => {
     const boxes = buttons.map((b) => b.getBoundingClientRect());
     const rank = (values) => {
       const distinct = [...new Set(values.map(Math.round))].sort((a, b) => a - b);
@@ -43,6 +45,7 @@ const places = (page) =>
       box: [boxes[i].left, boxes[i].top, boxes[i].width, boxes[i].height],
     }));
   });
+};
 
 // One Full Game move, as a user who reads the card names: take the first
 // Set, or make a No Set call when there is none. Waits for the table to change.
@@ -331,6 +334,7 @@ for (const viewport of [SIZES.laptopTall, SIZES.tablet, SIZES.phone]) {
 // buttons all fit the window. The cards never leave the board.
 const MIN_CARD_SIDE = 44;
 async function expectPlayableAfterScroll(page, where, minSide = MIN_CARD_SIDE) {
+  await dealDone(page);
   await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));
   const m = await page.evaluate(() => {
     const box = (el) => el.getBoundingClientRect().toJSON();

@@ -7,7 +7,6 @@
   const SVG_NS = "http://www.w3.org/2000/svg";
   const INK = { red: "#c8102e", green: "#1b7f3a", purple: "#6b2c91" };
   const COLORS = T.VALUES.color.map((name) => INK[name]);
-  const AUTO_ADVANCE_MS = 1500;
   const WRONG_FLASH_MS = 900;
   // How long a toast shows: its animation's length in style.css.
   const TOAST_MS = 2500;
@@ -163,8 +162,8 @@
   // also when they change while the page is open.
   const reducedMotionQuery = matchMedia("(prefers-reduced-motion: reduce)");
   const finePointerQuery = matchMedia("(hover: hover) and (pointer: fine)");
-  // Confetti, Shake and Key labels as on/off (booleans), from the settings
-  // and the device.
+  // Confetti, Shake and Key labels as on/off (booleans), and the
+  // Auto-advance delay, from the settings and the device.
   let resolved = {};
   function resolve() {
     resolved = T.resolveSettings(settings, { reducedMotion: reducedMotionQuery.matches, finePointer: finePointerQuery.matches });
@@ -639,16 +638,22 @@
     }
   }
 
-  // Auto-advance: the Next button fills over AUTO_ADVANCE_MS, then the next
-  // Puzzle appears. The fill (hidden from assistive tech, so the button keeps
-  // its name) and the timer go together: cancelAutoAdvance stops both.
+  // Auto-advance after a solve, as set: Off leaves Next waiting; otherwise
+  // the next Puzzle appears after the delay, with the Next button filling
+  // over it (not for Instant, a short beat). The fill (hidden from assistive
+  // tech, so the button keeps its name) and the timer go together:
+  // cancelAutoAdvance stops both.
   function autoAdvance() {
-    const fill = document.createElement("span");
-    fill.className = "advance-fill";
-    fill.setAttribute("aria-hidden", "true");
-    fill.style.animationDuration = `${AUTO_ADVANCE_MS}ms`;
-    nextBtn.prepend(fill);
-    state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
+    const advance = resolved.autoAdvance;
+    if (!advance) return;
+    if (advance.fill) {
+      const fill = document.createElement("span");
+      fill.className = "advance-fill";
+      fill.setAttribute("aria-hidden", "true");
+      fill.style.animationDuration = `${advance.ms}ms`;
+      nextBtn.prepend(fill);
+    }
+    state.advanceTimer = setTimeout(newPuzzle, advance.ms);
   }
 
   function cancelAutoAdvance() {
@@ -692,6 +697,7 @@
         ui.el.hidden = ui !== current;
       }
       current.render();
+      if (state.game) dealIn(cardButtons());
     });
   }
 
@@ -798,7 +804,8 @@
     const px = { "--card-w": layout.cardWidth, "--card-h": layout.cardHeight, "--lead-x": layout.leadX, "--lead-y": layout.leadY };
     for (const k in px) boardEl.style.setProperty(k, px[k] + "px");
     if (before && before.orientation !== layout.orientation) redrawCards();
-    // A new direction moves the keys (no-op before the cards are drawn).
+    // A new direction, or a change between 3 and 4 rows, moves the keys
+    // (no-op before the cards are drawn).
     const keys = answerUi().keys();
     spreadEl.querySelectorAll(".key").forEach((el, i) => (el.textContent = keys[i]));
   }
@@ -968,6 +975,30 @@
     deckEl.textContent = state.game ? `Cards left in the deck: ${state.game.deck.length}` : "";
   }
 
+  // The deal: each new card slides in from the deck count to its place, one
+  // after another, DEAL_MS in all (each card takes DEAL_CARD_MS, and their
+  // starts spread over the rest). Under reduced motion they fade in where
+  // they are. Call it once the cards are laid out and drawn: the animation
+  // only offsets each slot from its place (no fill after the end), so the
+  // cards end exactly where the layout put them, and keys and taps work
+  // from the start.
+  const DEAL_MS = 400;
+  const DEAL_CARD_MS = 250;
+  function dealIn(buttons) {
+    const deck = deckEl.getBoundingClientRect();
+    const step = buttons.length > 1 ? (DEAL_MS - DEAL_CARD_MS) / (buttons.length - 1) : 0;
+    buttons.forEach((btn, k) => {
+      const slot = btn.parentElement;
+      let from = { opacity: 0 };
+      if (!reducedMotionQuery.matches) {
+        const box = slot.getBoundingClientRect();
+        from = { ...from, transform: `translate(${deck.left - box.left}px, ${deck.top - box.top}px) scale(0.3)`, transformOrigin: "top left" };
+      }
+      // backwards: a card waiting for its turn waits at the deck, unseen.
+      slot.animate([from, { transformOrigin: "top left" }], { duration: DEAL_CARD_MS, delay: k * step, easing: "ease-out", fill: "backwards" });
+    });
+  }
+
   // A found Set: the table changes (new cards get a brief highlight).
   function checkGamePick() {
     const { correct, game, reason } = T.findSet(state.game, state.selected);
@@ -998,7 +1029,9 @@
     if (grew) layOut(grew > 0 ? "grow" : "shrink");
     if (followNoSet) scrollOnScreen(noSetBtn);
     renderSpread();
-    cardButtons().forEach((b, i) => before.has(String(game.table[i])) || b.classList.add("dealt"));
+    const dealt = cardButtons().filter((b, i) => !before.has(String(game.table[i])));
+    for (const b of dealt) b.classList.add("dealt");
+    dealIn(dealt);
     renderDeck();
     if (game.over) endGame();
   }

@@ -62,11 +62,11 @@ test("card keys do nothing while the Settings popover is open", async ({ page })
   await page.goto("/set_trainer.html?seed=s1");
   await expect(spreadCards(page)).toHaveCount(9);
   await openSettings(page);
-  await page.keyboard.press("1");
+  await page.keyboard.press("q");
   await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "false");
 
   await page.keyboard.press("Escape");
-  await page.keyboard.press("1");
+  await page.keyboard.press("q");
   await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "true");
 });
 

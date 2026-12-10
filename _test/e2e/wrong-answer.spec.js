@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { checkAxe, parse, isSet, findTrio, hasSet, wrongTrioText, spreadCards, cardNames, givenCards, names, levelButton, chooseDrill, reveal, afterLayout, WRONG_FLASH_MS, TOAST_MS } = require("./helpers");
+const { checkAxe, parse, isSet, findTrio, hasSet, wrongTrioText, spreadCards, cardNames, givenCards, names, levelButton, chooseDrill, reveal, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS } = require("./helpers");
 const { SIZES, label } = require("./sizes");
 
 const spread = (page) => page.getByRole("group", { name: "Spread" });
@@ -222,6 +222,8 @@ for (const size of [SIZES.phone, SIZES.laptop]) {
         await page.addInitScript(installMeasure);
         const selectors = await openForWrong(page, drill);
         await afterLayout(page);
+        // A Full Game's opening deal has landed (its cards slide in).
+        await dealDone(page);
         const before = await page.evaluate(() => measureLayout());
         const during = await tapAndMeasure(page, selectors);
         expect(during.toast, "the toast shows").toMatch(/^Wrong: .*, /);

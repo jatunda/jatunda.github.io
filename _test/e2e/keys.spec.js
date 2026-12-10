@@ -1,16 +1,19 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, chooseDrill, reveal, CAP_18, stackTheDeck } = require("./helpers");
+const { parse, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, chooseDrill, reveal, CAP_18, completer, stackTheDeck, afterLayout, dealDone } = require("./helpers");
 const { SIZES } = require("./sizes");
 
-// The keyboard rows, top to bottom, as the spec lays card keys on them.
+// The keyboard rows, top to bottom, as the spec lays card keys on them: a
+// grid of 4 or more rows starts at the number row, one of 3 or fewer at q.
 const KEY_ROWS = ["1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"];
+const Q_ROWS = KEY_ROWS.slice(1);
 const status = (page) => page.getByRole("status");
 const noSetButton = (page) => page.getByRole("button", { name: /^No Set/ });
 
 // Each Spread card's grid cell on screen: [column, row], counted from the
-// distinct left and top edges.
-const cells = (page) =>
-  spreadCards(page).evaluateAll((buttons) => {
+// distinct left and top edges, once a deal has landed.
+const cells = async (page) => {
+  await dealDone(page);
+  return spreadCards(page).evaluateAll((buttons) => {
     const boxes = buttons.map((b) => b.getBoundingClientRect());
     const rank = (values) => {
       const distinct = [...new Set(values.map(Math.round))].sort((a, b) => a - b);
@@ -20,6 +23,7 @@ const cells = (page) =>
     const row = rank(boxes.map((r) => r.top));
     return boxes.map((r) => [col(r.left), row(r.top)]);
   });
+};
 
 // Opens a Drill and Level with the first seed (from `prefix`0 on) whose
 // Spread has (or hasn't) a Set, as the user can check from the card names.
@@ -62,6 +66,10 @@ async function expectKeysFollowCells(page, keyForCell) {
   }
 }
 
+// A Full Game of 12 cards, nothing left in the deck, with two Sets (places
+// 0, 1, 10 and 2, 3, 11): taking one leaves 9 cards, so the table shrinks.
+const TWO_SETS_12 = { top: [...CAP_18.slice(0, 10), completer(CAP_18[0], CAP_18[1]), completer(CAP_18[2], CAP_18[3])], only: true };
+
 test.describe("a tall window: 3 columns", () => {
   test.use({ viewport: SIZES.phone });
 
@@ -70,15 +78,37 @@ test.describe("a tall window: 3 columns", () => {
     await expect(page.locator("#board")).toHaveAttribute("data-lines", "columns");
     await expectKeysFollowCells(page, (c, r) => KEY_ROWS[r % 4][3 * Math.floor(r / 4) + c]);
   });
+
+  test("a Spread of 3 rows has its keys on the q, a and z rows", async ({ page }) => {
+    await page.goto("/set_trainer.html?seed=kq");
+    await chooseDrill(page, "Pair Up");
+    await levelButton(page, "Medium").click();
+    await expect(spreadCards(page)).toHaveCount(9);
+    await expect(page.locator("#board")).toHaveAttribute("data-lines", "columns");
+    await expectKeysFollowCells(page, (c, r) => Q_ROWS[r][c]);
+  });
+
+  test("a Full Game of 4 rows starts its keys at the number row, and moves them to the q row when it shrinks to 3", async ({ page }) => {
+    await page.addInitScript(stackTheDeck, TWO_SETS_12);
+    await page.goto("/set_trainer.html?seed=kg");
+    await chooseDrill(page, "Full Game");
+    await expect(spreadCards(page)).toHaveCount(12);
+    await expect(page.locator("#board")).toHaveAttribute("data-lines", "columns");
+    await expectKeysFollowCells(page, (c, r) => KEY_ROWS[r][c]);
+    for (const i of [0, 1, 10]) await spreadCards(page).nth(i).click();
+    await expect(spreadCards(page)).toHaveCount(9);
+    await afterLayout(page);
+    await expectKeysFollowCells(page, (c, r) => Q_ROWS[r][c]);
+  });
 });
 
 test.describe("a wide window: 3 rows", () => {
   test.use({ viewport: SIZES.laptop });
 
-  test("a key picks the card it labels, each grid row on its keyboard row", async ({ page }) => {
+  test("a key picks the card it labels, each grid row on its keyboard row from q down", async ({ page }) => {
     await deal15(page);
     await expect(page.locator("#board")).toHaveAttribute("data-lines", "rows");
-    await expectKeysFollowCells(page, (c, r) => KEY_ROWS[r][c]);
+    await expectKeysFollowCells(page, (c, r) => Q_ROWS[r][c]);
   });
 });
 
@@ -88,7 +118,7 @@ test("when a resize turns the grid, the keys follow the new cells", async ({ pag
   await expect(page.locator("#board")).toHaveAttribute("data-lines", "columns");
   await page.setViewportSize(SIZES.laptop);
   await expect(page.locator("#board")).toHaveAttribute("data-lines", "rows");
-  await expectKeysFollowCells(page, (c, r) => KEY_ROWS[r][c]);
+  await expectKeysFollowCells(page, (c, r) => Q_ROWS[r][c]);
 });
 
 test("Space makes the No Set call", async ({ page }) => {

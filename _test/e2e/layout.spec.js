@@ -107,6 +107,31 @@ test.describe("phone: one compact row", () => {
     await expect(settingsButton).toBeFocused();
   });
 
+  // Spec "Stats on a phone": with a Stats icon in the bar, the Drill select
+  // at 360px wide had 74px for names up to 129px ("Pick the Completer"), so
+  // Stats stays inside Settings, as the sidebar's chart icon.
+  test("in the Settings popover, Stats is the sidebar's chart icon, not the word, and opens Stats", async ({ page }) => {
+    await page.setViewportSize(SIZES.phoneNarrow);
+    await page.goto("/set_trainer.html?seed=l2");
+    await expect(page.locator("#stats-button")).toBeHidden(); // not in the bar
+    await page.getByRole("button", { name: "Settings" }).click();
+    const statsButton = page.getByRole("dialog", { name: "Settings" }).getByRole("button", { name: "Stats" });
+    await expect(statsButton).toBeVisible();
+    await expect(statsButton).toHaveText("", { useInnerText: true });
+    const chart = await page.locator("#stats-button path").getAttribute("d");
+    await expect(statsButton.locator("svg path")).toHaveAttribute("d", chart);
+    // The same size as the bar's Settings icon, its chart the same size too.
+    const b = await box(statsButton);
+    const gear = await box(page.getByRole("button", { name: "Settings" }));
+    expect([b.width, b.height]).toEqual([gear.width, gear.height]);
+    const drawn = await box(statsButton.locator("svg"));
+    const gearDrawn = await box(page.getByRole("button", { name: "Settings" }).locator("svg"));
+    expect([drawn.width, drawn.height]).toEqual([gearDrawn.width, gearDrawn.height]);
+    await statsButton.click();
+    await expect(page.getByRole("dialog", { name: "Stats" })).toBeVisible();
+    await checkAxe(page);
+  });
+
   test("the page keeps its h1 for screen readers, but shows no heading", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=l2");
     const h1 = page.getByRole("heading", { level: 1, name: "Set Trainer" });
@@ -143,7 +168,7 @@ test.describe("phone: one compact row", () => {
   test("typing in the Drill select does not pick cards", async ({ page }) => {
     await page.goto("/set_trainer.html?seed=l5");
     await page.getByRole("combobox", { name: "Drill" }).focus();
-    await page.keyboard.press("1");
+    await page.keyboard.press("q");
     await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -217,7 +242,7 @@ test.describe(`a window just too narrow for the sidebar (${label(BOUNDARIES.belo
     await select.selectOption({ label: "Pair Up" });
     await expect(spreadCards(page)).toHaveCount(9);
     await expect(select).not.toBeFocused();
-    await page.keyboard.press("1");
+    await page.keyboard.press("q");
     await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "true");
   });
 

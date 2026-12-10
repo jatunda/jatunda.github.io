@@ -164,7 +164,7 @@ test("pick size: a Find a Set pick is three cards", () => {
   assert.equal(T.drillById("nope"), undefined);
 });
 
-const DEFAULTS = { drill: "find-a-set", level: "medium", muted: false, confetti: "device", shake: "device", keyLabels: "device" };
+const DEFAULTS = { drill: "find-a-set", level: "medium", muted: false, confetti: "device", shake: "device", keyLabels: "device", autoAdvance: "1500" };
 
 test("parseSettings: defaults when storage is empty or garbage", () => {
   assert.deepEqual(T.DEFAULT_SETTINGS, DEFAULTS);
@@ -209,9 +209,26 @@ test("parseSettings: an invalid Confetti, Shake or Key labels value falls back t
   }
 });
 
+test("parseSettings: Auto-advance keeps off, instant, 1500 or 2500 and leaves the rest alone", () => {
+  for (const v of ["off", "instant", "1500", "2500"]) {
+    assert.deepEqual(T.parseSettings(JSON.stringify({ autoAdvance: v, level: "hard", shake: "on" })), { ...DEFAULTS, level: "hard", shake: "on", autoAdvance: v });
+  }
+});
+
+test("parseSettings: a missing or invalid Auto-advance falls back to 1.5 s", () => {
+  assert.equal(T.parseSettings(JSON.stringify({ level: "easy" })).autoAdvance, "1500");
+  for (const bad of [1500, 2500, 0, "0", "3000", "Off", "", true, null, {}]) {
+    const s = T.parseSettings(JSON.stringify({ autoAdvance: bad, muted: true, keyLabels: "off" }));
+    assert.deepEqual(s, { ...DEFAULTS, muted: true, keyLabels: "off" }, JSON.stringify(bad));
+  }
+});
+
+// The on/off part of the resolved settings: Confetti, Shake and Key labels.
+const onOff = ({ confetti, shake, keyLabels }) => ({ confetti, shake, keyLabels });
+
 // Every choice, under both answers from the device.
 test("resolveSettings: on and off ignore the device; device follows it", () => {
-  const resolve = (choice, device) => T.resolveSettings({ confetti: choice, shake: choice, keyLabels: choice }, device);
+  const resolve = (choice, device) => onOff(T.resolveSettings({ confetti: choice, shake: choice, keyLabels: choice, autoAdvance: "1500" }, device));
   for (const reducedMotion of [false, true]) {
     for (const finePointer of [false, true]) {
       const device = { reducedMotion, finePointer };
@@ -226,13 +243,27 @@ test("resolveSettings: on and off ignore the device; device follows it", () => {
 
 test("resolveSettings: each setting resolves on its own", () => {
   assert.deepEqual(
-    T.resolveSettings({ confetti: "on", shake: "device", keyLabels: "off" }, { reducedMotion: true, finePointer: true }),
+    onOff(T.resolveSettings({ confetti: "on", shake: "device", keyLabels: "off", autoAdvance: "1500" }, { reducedMotion: true, finePointer: true })),
     { confetti: true, shake: false, keyLabels: false }
   );
   assert.deepEqual(
-    T.resolveSettings({ confetti: "device", shake: "off", keyLabels: "device" }, { reducedMotion: false, finePointer: true }),
+    onOff(T.resolveSettings({ confetti: "device", shake: "off", keyLabels: "device", autoAdvance: "1500" }, { reducedMotion: false, finePointer: true })),
     { confetti: true, shake: false, keyLabels: true }
   );
+});
+
+// Auto-advance resolves to none (Off) or a delay and whether Next fills
+// over it. Instant is a short beat, not 0 ms, so the solve's colour shows.
+test("resolveSettings: Auto-advance gives no delay for Off, a short beat with no fill for Instant, and a filled delay otherwise", () => {
+  const advance = (choice) => T.resolveSettings({ ...T.DEFAULT_SETTINGS, autoAdvance: choice }, { reducedMotion: false, finePointer: true }).autoAdvance;
+  assert.equal(advance("off"), null);
+  assert.deepEqual(advance("1500"), { ms: 1500, fill: true });
+  assert.deepEqual(advance("2500"), { ms: 2500, fill: true });
+  const instant = advance("instant");
+  assert.equal(instant.fill, false);
+  assert.ok(instant.ms >= 200 && instant.ms <= 500, `about 300 ms, got ${instant.ms}`);
+  // The device doesn't change it.
+  assert.deepEqual(T.resolveSettings({ ...T.DEFAULT_SETTINGS, autoAdvance: "2500" }, { reducedMotion: true, finePointer: false }).autoAdvance, { ms: 2500, fill: true });
 });
 
 // --- Instructions: open or collapsed ---
@@ -1419,12 +1450,27 @@ test("keysForLayout: a 3-column grid uses blocks of 3 keys, 4 keyboard rows deep
   const keys = T.keysForLayout(grid("columns", 21));
   // Table order is row by row: rows 1-4 on the left block, rows 5-7 one block right.
   assert.deepEqual(keys.join(" "), "1 2 3 q w e a s d z x c 4 5 6 r t y f g h");
+  assert.deepEqual(T.keysForLayout(grid("columns", 15)).join(" "), "1 2 3 q w e a s d z x c 4 5 6");
 });
 
-test("keysForLayout: a 3-row grid gives each grid row a keyboard row, filled column by column", () => {
-  const keys = T.keysForLayout(grid("rows", 21));
-  // Table order is column by column: 1 q a, 2 w s, ...
-  assert.deepEqual(keys.join(""), "1qa2ws3ed4rf5tg6yh7uj");
+test("keysForLayout: a 3-row grid gives each grid row a keyboard row from q down, filled column by column", () => {
+  // Table order is column by column: q a z, w s x, ...
+  assert.deepEqual(T.keysForLayout(grid("rows", 9)).join(""), "qazwsxedc");
+  assert.deepEqual(T.keysForLayout(grid("rows", 21)).join(""), "qazwsxedcrfvtgbyhnujm");
+});
+
+test("keysForLayout: a 3-column grid of 3 or fewer rows starts at the q row", () => {
+  assert.deepEqual(T.keysForLayout(grid("columns", 3)).join(" "), "q w e");
+  assert.deepEqual(T.keysForLayout(grid("columns", 6)).join(" "), "q w e a s d");
+  assert.deepEqual(T.keysForLayout(grid("columns", 9)).join(" "), "q w e a s d z x c");
+});
+
+test("keysForLayout: a 3-column grid of exactly 4 rows starts at the number row", () => {
+  assert.deepEqual(T.keysForLayout(grid("columns", 12)).join(" "), "1 2 3 q w e a s d z x c");
+});
+
+test("keysForLayout: the Value grid (4 attribute rows of 3) keeps the number row", () => {
+  assert.deepEqual(T.keysForLayout({ lines: "columns", cols: 3, rows: T.ATTRIBUTES.length }).join(" "), "1 2 3 q w e a s d z x c");
 });
 
 test("keysForLayout: keys are unique for every Spread size, and growth keeps the first keys", () => {

@@ -82,11 +82,14 @@
 
   const drillById = (id) => DRILLS.find((d) => d.id === id);
 
-  // Saved settings: last Drill and Level, mute, and the three settings that
+  // Saved settings: last Drill and Level, mute, the three settings that
   // can follow the device (Confetti, Shake, Key labels): "on", "off" or
-  // "device" (Device default).
+  // "device" (Device default), and Auto-advance.
   const CHOICES = ["on", "off", "device"];
-  const DEFAULT_SETTINGS = { drill: "find-a-set", level: "medium", muted: false, confetti: "device", shake: "device", keyLabels: "device" };
+  // Auto-advance: "off", "instant", or a delay in ms, stored as a string
+  // (the radio's value). The default, 1.5 s, was the only delay before.
+  const AUTO_ADVANCE_CHOICES = ["off", "instant", "1500", "2500"];
+  const DEFAULT_SETTINGS = { drill: "find-a-set", level: "medium", muted: false, confetti: "device", shake: "device", keyLabels: "device", autoAdvance: "1500" };
 
   // Reads stored settings (a JSON string, or null), keeping each valid field
   // and falling back to the default for anything missing or invalid.
@@ -106,18 +109,28 @@
       confetti: CHOICES.includes(saved.confetti) ? saved.confetti : DEFAULT_SETTINGS.confetti,
       shake: CHOICES.includes(saved.shake) ? saved.shake : DEFAULT_SETTINGS.shake,
       keyLabels: CHOICES.includes(saved.keyLabels) ? saved.keyLabels : DEFAULT_SETTINGS.keyLabels,
+      autoAdvance: AUTO_ADVANCE_CHOICES.includes(saved.autoAdvance) ? saved.autoAdvance : DEFAULT_SETTINGS.autoAdvance,
     };
   }
 
+  // Instant Auto-advance still waits a short beat, with no fill, so the
+  // solve's colour shows before the next Puzzle replaces it.
+  const INSTANT_ADVANCE_MS = 300;
+
   // The on/off answer for Confetti, Shake and Key labels, given what the
   // device asks for: { reducedMotion, finePointer } (a fine pointer that
-  // can hover, such as a mouse or trackpad).
+  // can hover, such as a mouse or trackpad). Auto-advance resolves to null
+  // (Off: Next waits) or { ms, fill }: the delay, and whether Next fills
+  // over it.
   function resolveSettings(settings, device) {
     const resolve = (choice, deviceAnswer) => (choice === "device" ? deviceAnswer : choice === "on");
+    const advance = settings.autoAdvance;
     return {
       confetti: resolve(settings.confetti, !device.reducedMotion),
       shake: resolve(settings.shake, !device.reducedMotion),
       keyLabels: resolve(settings.keyLabels, device.finePointer),
+      autoAdvance:
+        advance === "off" ? null : advance === "instant" ? { ms: INSTANT_ADVANCE_MS, fill: false } : { ms: Number(advance), fill: true },
     };
   }
 
@@ -863,15 +876,19 @@
 
   // One key per Spread position of a layout ({ lines, cols, rows }), in
   // table order (row by row in 3 columns, column by column in 3 rows), so
-  // the keys sit on the keyboard as the cards sit on the table. 3 columns:
-  // grid row i uses keyboard row i % 4, a block of 3 keys that moves 3
-  // keys right every 4 rows. 3 rows: grid row r uses keyboard row r, grid
-  // column j keyboard column j. New lines go at the end, so growth never
-  // moves a key.
+  // the keys sit on the keyboard as the cards sit on the table. With 3 or
+  // fewer grid rows the keys start at the q row, where the fingers rest;
+  // with 4 or more they start at the number row. 3 columns: grid row i
+  // uses keyboard row i % 4 (counted from the start row), a block of 3
+  // keys that moves 3 keys right every 4 rows. 3 rows: grid row r uses
+  // keyboard row r, grid column j keyboard column j. New lines go at the
+  // end, so growth moves no key, except from 3 rows to 4, when the keys
+  // move up to the number row (and back when a Full Game shrinks to 3).
   function keysForLayout({ lines, cols, rows }) {
+    const top = rows <= 3 ? 1 : 0;
     const keys = [];
-    if (lines === "rows") for (let j = 0; j < cols; j++) for (let r = 0; r < rows; r++) keys.push(KEY_ROWS[r][j]);
-    else for (let i = 0; i < rows; i++) for (let c = 0; c < cols; c++) keys.push(KEY_ROWS[i % 4][3 * Math.floor(i / 4) + c]);
+    if (lines === "rows") for (let j = 0; j < cols; j++) for (let r = 0; r < rows; r++) keys.push(KEY_ROWS[top + r][j]);
+    else for (let i = 0; i < rows; i++) for (let c = 0; c < cols; c++) keys.push(KEY_ROWS[top + (i % 4)][3 * Math.floor(i / 4) + c]);
     return keys;
   }
 
