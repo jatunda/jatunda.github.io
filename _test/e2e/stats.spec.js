@@ -139,7 +139,7 @@ test("Tabbing out of the Settings popover closes it; focus stays where it went a
   await expect(settingsButton).toHaveAttribute("aria-expanded", "false");
   await expect(settingsButton).not.toBeFocused();
   expect(await page.evaluate(() => document.activeElement !== document.body && !document.getElementById("settings").contains(document.activeElement))).toBe(true);
-  await page.keyboard.press("1");
+  await page.keyboard.press("q");
   await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "true");
 });
 
