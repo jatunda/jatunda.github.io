@@ -164,7 +164,7 @@ test("pick size: a Find a Set pick is three cards", () => {
   assert.equal(T.drillById("nope"), undefined);
 });
 
-const DEFAULTS = { drill: "find-a-set", level: "medium", muted: false, confetti: "device", shake: "device", keyLabels: "device" };
+const DEFAULTS = { drill: "find-a-set", level: "medium", muted: false, confetti: "device", shake: "device", keyLabels: "device", autoAdvance: "1500" };
 
 test("parseSettings: defaults when storage is empty or garbage", () => {
   assert.deepEqual(T.DEFAULT_SETTINGS, DEFAULTS);
@@ -209,9 +209,26 @@ test("parseSettings: an invalid Confetti, Shake or Key labels value falls back t
   }
 });
 
+test("parseSettings: Auto-advance keeps off, instant, 1500 or 2500 and leaves the rest alone", () => {
+  for (const v of ["off", "instant", "1500", "2500"]) {
+    assert.deepEqual(T.parseSettings(JSON.stringify({ autoAdvance: v, level: "hard", shake: "on" })), { ...DEFAULTS, level: "hard", shake: "on", autoAdvance: v });
+  }
+});
+
+test("parseSettings: a missing or invalid Auto-advance falls back to 1.5 s", () => {
+  assert.equal(T.parseSettings(JSON.stringify({ level: "easy" })).autoAdvance, "1500");
+  for (const bad of [1500, 2500, 0, "0", "3000", "Off", "", true, null, {}]) {
+    const s = T.parseSettings(JSON.stringify({ autoAdvance: bad, muted: true, keyLabels: "off" }));
+    assert.deepEqual(s, { ...DEFAULTS, muted: true, keyLabels: "off" }, JSON.stringify(bad));
+  }
+});
+
+// The on/off part of the resolved settings: Confetti, Shake and Key labels.
+const onOff = ({ confetti, shake, keyLabels }) => ({ confetti, shake, keyLabels });
+
 // Every choice, under both answers from the device.
 test("resolveSettings: on and off ignore the device; device follows it", () => {
-  const resolve = (choice, device) => T.resolveSettings({ confetti: choice, shake: choice, keyLabels: choice }, device);
+  const resolve = (choice, device) => onOff(T.resolveSettings({ confetti: choice, shake: choice, keyLabels: choice, autoAdvance: "1500" }, device));
   for (const reducedMotion of [false, true]) {
     for (const finePointer of [false, true]) {
       const device = { reducedMotion, finePointer };
@@ -226,13 +243,27 @@ test("resolveSettings: on and off ignore the device; device follows it", () => {
 
 test("resolveSettings: each setting resolves on its own", () => {
   assert.deepEqual(
-    T.resolveSettings({ confetti: "on", shake: "device", keyLabels: "off" }, { reducedMotion: true, finePointer: true }),
+    onOff(T.resolveSettings({ confetti: "on", shake: "device", keyLabels: "off", autoAdvance: "1500" }, { reducedMotion: true, finePointer: true })),
     { confetti: true, shake: false, keyLabels: false }
   );
   assert.deepEqual(
-    T.resolveSettings({ confetti: "device", shake: "off", keyLabels: "device" }, { reducedMotion: false, finePointer: true }),
+    onOff(T.resolveSettings({ confetti: "device", shake: "off", keyLabels: "device", autoAdvance: "1500" }, { reducedMotion: false, finePointer: true })),
     { confetti: true, shake: false, keyLabels: true }
   );
+});
+
+// Auto-advance resolves to none (Off) or a delay and whether Next fills
+// over it. Instant is a short beat, not 0 ms, so the solve's colour shows.
+test("resolveSettings: Auto-advance gives no delay for Off, a short beat with no fill for Instant, and a filled delay otherwise", () => {
+  const advance = (choice) => T.resolveSettings({ ...T.DEFAULT_SETTINGS, autoAdvance: choice }, { reducedMotion: false, finePointer: true }).autoAdvance;
+  assert.equal(advance("off"), null);
+  assert.deepEqual(advance("1500"), { ms: 1500, fill: true });
+  assert.deepEqual(advance("2500"), { ms: 2500, fill: true });
+  const instant = advance("instant");
+  assert.equal(instant.fill, false);
+  assert.ok(instant.ms >= 200 && instant.ms <= 500, `about 300 ms, got ${instant.ms}`);
+  // The device doesn't change it.
+  assert.deepEqual(T.resolveSettings({ ...T.DEFAULT_SETTINGS, autoAdvance: "2500" }, { reducedMotion: true, finePointer: false }).autoAdvance, { ms: 2500, fill: true });
 });
 
 // --- Instructions: open or collapsed ---

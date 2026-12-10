@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- The site icon (option S of the Set Trainer polish-2 prototype): the
+       old pixel spiral redrawn as clean lines, three nested cut-corner
+       outlines around an aqua centre. Transparent background. Regenerate
+       favicon.ico and apple-touch-icon.png beside it with
+       `cd _test && npm run icons`. -->
+  <g fill="none" stroke="#00bfff" stroke-width="2.2" stroke-linejoin="round">
+    <path d="M1 1H25L31 7V31H7L1 25Z"/>
+    <path d="M5 5H22.2L27 9.8V27H9.8L5 22.2Z"/>
+    <path d="M9 9H19.4L23 12.6V23H12.6L9 19.4Z"/>
+  </g>
+  <path d="M12.5 12.5H16L19.5 16V19.5H16L12.5 16Z" fill="#00ffea" stroke="#00bfff" stroke-width="1.2" stroke-linejoin="round"/>
+</svg>

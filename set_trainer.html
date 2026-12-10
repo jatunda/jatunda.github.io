@@ -4,7 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Set Trainer</title>
-    <link rel="shortcut icon" href="favicon.ico" type="image/x-icon" />
+    <!-- Its own icons; every other page uses the site's (sources and how to
+         regenerate: set_trainer/icon.svg). -->
+    <link rel="icon" href="set_trainer/icon.ico" sizes="16x16 32x32" />
+    <link rel="apple-touch-icon" href="set_trainer/apple-touch-icon.png" />
     <link rel="stylesheet" href="set_trainer/style.css" />
   </head>
   <body>
@@ -123,8 +126,14 @@
          saved settings. -->
     <div id="settings" class="popover" role="dialog" aria-labelledby="settings-title" hidden>
       <h2 id="settings-title">Settings</h2>
-      <!-- On a phone, where the bar has only the Settings icon, Stats opens from here. -->
-      <button type="button" id="settings-stats" class="settings-stats" aria-controls="stats">Stats</button>
+      <!-- On a phone, where the bar has only the Settings icon, Stats opens
+           from here, as the sidebar's chart icon. (A Stats icon in the bar
+           would cut Drill names short at 360px wide.) -->
+      <button type="button" id="settings-stats" class="icon settings-stats" aria-label="Stats" aria-controls="stats">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 20 H20 M7 16 V11 M12 16 V5 M17 16 V8" />
+        </svg>
+      </button>
       <fieldset data-setting="muted">
         <legend>Sound</legend>
         <label><input type="radio" name="muted" value="false" /> On</label>
@@ -147,6 +156,13 @@
         <label><input type="radio" name="keyLabels" value="on" /> On</label>
         <label><input type="radio" name="keyLabels" value="off" /> Off</label>
         <label><input type="radio" name="keyLabels" value="device" /> Device default</label>
+      </fieldset>
+      <fieldset data-setting="autoAdvance">
+        <legend>Auto-advance</legend>
+        <label><input type="radio" name="autoAdvance" value="off" /> Off</label>
+        <label><input type="radio" name="autoAdvance" value="instant" /> Instant</label>
+        <label><input type="radio" name="autoAdvance" value="1500" /> 1.5 s</label>
+        <label><input type="radio" name="autoAdvance" value="2500" /> 2.5 s</label>
       </fieldset>
     </div>
 

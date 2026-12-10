@@ -11,14 +11,14 @@ with the existing integration branch `claude/focused-lovelace-g3o66m`, and read 
 | Ticket | State | Commit on integration branch |
 |---|---|---|
 | 01 key rows | integrated | 2650d84 |
-| 02 Auto-advance | in progress (worker) | |
+| 02 Auto-advance | integrated | 3ee9f44 (resolved settings give `autoAdvance` as null for Off or { ms, fill }) |
 | 03 toast, no status line | in progress (worker) | |
 | 04 strike-through | pending (needs 03) | |
 | 05 Next / New game slot | pending (needs 03) | |
 | 06 Previous answer | pending (needs 04, 05) | |
 | 07 deal animation | in progress (worker) | |
-| 08 Stats icon phone bar | pending (ready) | |
-| 09 icons | in progress (worker) | |
+| 08 Stats icon phone bar | integrated | 5aa8f24 (Stats stays in Settings as an icon; see ticket comments) |
+| 09 icons | integrated | 2b6f12d |
 | 10 eye check + review | pending (needs all) | |
 
 A ticket marked "in progress" with no commit here was not finished: start it again from the integration tip.

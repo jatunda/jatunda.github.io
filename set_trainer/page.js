@@ -7,7 +7,6 @@
   const SVG_NS = "http://www.w3.org/2000/svg";
   const INK = { red: "#c8102e", green: "#1b7f3a", purple: "#6b2c91" };
   const COLORS = T.VALUES.color.map((name) => INK[name]);
-  const AUTO_ADVANCE_MS = 1500;
   const WRONG_FLASH_MS = 900;
   // Complete the Card's Value keys: one keyboard row per attribute row.
   const VALUE_KEYS = T.keysForLayout({ lines: "columns", cols: 3, rows: T.ATTRIBUTES.length });
@@ -158,8 +157,8 @@
   // also when they change while the page is open.
   const reducedMotionQuery = matchMedia("(prefers-reduced-motion: reduce)");
   const finePointerQuery = matchMedia("(hover: hover) and (pointer: fine)");
-  // Confetti, Shake and Key labels as on/off (booleans), from the settings
-  // and the device.
+  // Confetti, Shake and Key labels as on/off (booleans), and the
+  // Auto-advance delay, from the settings and the device.
   let resolved = {};
   function resolve() {
     resolved = T.resolveSettings(settings, { reducedMotion: reducedMotionQuery.matches, finePointer: finePointerQuery.matches });
@@ -617,16 +616,22 @@
     }
   }
 
-  // Auto-advance: the Next button fills over AUTO_ADVANCE_MS, then the next
-  // Puzzle appears. The fill (hidden from assistive tech, so the button keeps
-  // its name) and the timer go together: cancelAutoAdvance stops both.
+  // Auto-advance after a solve, as set: Off leaves Next waiting; otherwise
+  // the next Puzzle appears after the delay, with the Next button filling
+  // over it (not for Instant, a short beat). The fill (hidden from assistive
+  // tech, so the button keeps its name) and the timer go together:
+  // cancelAutoAdvance stops both.
   function autoAdvance() {
-    const fill = document.createElement("span");
-    fill.className = "advance-fill";
-    fill.setAttribute("aria-hidden", "true");
-    fill.style.animationDuration = `${AUTO_ADVANCE_MS}ms`;
-    nextBtn.prepend(fill);
-    state.advanceTimer = setTimeout(newPuzzle, AUTO_ADVANCE_MS);
+    const advance = resolved.autoAdvance;
+    if (!advance) return;
+    if (advance.fill) {
+      const fill = document.createElement("span");
+      fill.className = "advance-fill";
+      fill.setAttribute("aria-hidden", "true");
+      fill.style.animationDuration = `${advance.ms}ms`;
+      nextBtn.prepend(fill);
+    }
+    state.advanceTimer = setTimeout(newPuzzle, advance.ms);
   }
 
   function cancelAutoAdvance() {
