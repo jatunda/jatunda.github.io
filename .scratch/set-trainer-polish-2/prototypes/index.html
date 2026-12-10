@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set Trainer prototypes</title>
+<meta name="claude:search" content="A throwaway comparison page of numbered design options for a card-game practice page: tab icons at three sizes in two colour sets, two versions of a site home-screen icon, six icons for a Previous answer button shown in a mock action row, and three ways to show that a spread of cards holds no Set. You pick options by number.">
+<style>
+/* VOICE: a workbench sheet — calm, every option numbered, nothing competing with the samples.
+   IDEA: a printer's proof sheet: each candidate shown at its real sizes side by side.
+   PICTURE: the candidates themselves, large tiles in a grid.
+   COLOUR and TYPE: the trainer's own warm paper #f6f5f1 and ink; Inter; numbers bold.
+   LAYOUT: four numbered sections, each a wrapping grid of option tiles. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#17171a);--ink:light-dark(#1d1d1f,#ececec);--muted:light-dark(#55555a,#a8a8ae);--tile:light-dark(#fff,#232327);--line:light-dark(#d8d5cc,#3a3a40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 8px;text-wrap:balance}
+h2{font-size:22px;margin:0 0 4px}
+p{margin:0 0 16px;max-width:70ch;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.tile{background:var(--tile);border:1px solid var(--line);border-radius:12px;padding:14px}
+.tile h3{font-size:15px;margin:0 0 10px}
+.tile h3 b{display:inline-block;min-width:2.2em}
+.sizes{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.sizes figure{margin:0;text-align:center;font-size:13px;color:var(--muted)}
+.sizes svg{display:block;margin:0 auto 4px}
+.home{border-radius:22.5%;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.tab{display:flex;align-items:center;gap:6px;background:#dee1e6;color:#202124;border-radius:8px 8px 0 0;padding:6px 10px;font-size:13px;width:fit-content;margin-top:10px}
+.pal{font-size:13px;color:var(--muted);margin:6px 0 0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* mock app pieces: always the trainer's light look */
+.mock{background:#f6f5f1;color:#1d1d1f;border-radius:10px;padding:12px;border:1px solid #c9c6bd}
+.actions{display:flex;gap:8px;align-items:center}
+.ibtn{width:44px;height:44px;display:grid;place-items:center;border:1px solid #c9c6bd;border-radius:8px;background:#fff;color:#1d1d1f;flex:none}
+.ibtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sec{min-height:44px;padding:0 14px;border:1px solid #c9c6bd;border-radius:8px;background:#fff;font:inherit;color:#1d1d1f}
+.next{flex:1;min-height:52px;border:0;border-radius:8px;background:#1d4ed8;color:#fff;font:inherit;font-weight:600}
+.spread{position:relative;display:grid;grid-template-columns:repeat(3,58px);gap:8px;justify-content:center;padding:8px}
+.card{position:relative;width:58px;height:81px;background:#fff;border:1px solid #c9c6bd;border-radius:7px;box-shadow:0 2px 0 #c9c6bd;display:grid;place-items:center}
+.card svg{width:100%;height:100%}
+.dim .card svg{opacity:.3}
+.strike .card svg{opacity:.55}
+.strike .card::after{content:"";position:absolute;inset:6px;background:linear-gradient(to top right,transparent calc(50% - 1.5px),#4a4a4f calc(50% - 1.5px),#4a4a4f calc(50% + 1.5px),transparent calc(50% + 1.5px))}
+.bigx{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0}
+.bigx svg{width:70%;height:70%;stroke:#4a4a4f;stroke-width:10;stroke-linecap:round;fill:none}
+.play .bigx{animation:x 1.6s ease-out forwards}
+@keyframes x{0%{opacity:0;transform:scale(.7)}20%{opacity:.85;transform:scale(1)}70%{opacity:.85}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.play .bigx{animation:xr 1.6s linear forwards}@keyframes xr{0%,100%{opacity:0}20%,70%{opacity:.85}}}
+.noset{position:relative;min-height:44px;padding:0 16px;border:2px solid #1d4ed8;border-radius:8px;background:#1d4ed8;color:#fff;font:inherit}
+.hinted::after{content:"";position:absolute;inset:-7px;border:3px dotted #1d1d1f;border-radius:13px}
+.ctrl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+.replay{min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}
+.replay:focus-visible{outline:3px solid #1d4ed8;outline-offset:2px}
+.pick{margin-top:8px;padding:14px;border-left:4px solid #1d4ed8;background:var(--tile);border-radius:0 8px 8px 0}
+code{font-size:14px}
+</style>
+</head>
+<body>
+<div class="band">
+  <h1>Set Trainer prototypes</h1>
+  <p>Every option has a number. Reply with something like “Favicon 3 game, Home a black, Previous P4, No Set b”. Nothing here is built yet. These are throwaway samples.</p>
+  <div class="pick">Sizes: <b>16</b> and <b>32</b> are the browser tab (shown at CSS pixels, so sharper on a retina screen than a real 16 px tab). <b>180</b> is the iPhone home-screen icon, shown with iOS’s rounded mask.</div>
+</div>
+
+<section class="band" aria-labelledby="h-fav">
+  <h2 id="h-fav">1 · Set Trainer favicon</h2>
+  <p>1–4 keep the current icon’s outer line (a square with the top-right and bottom-left corners cut) and change what’s inside. 5–8 are redesigns. Each comes in <b>cyan</b> (today’s icon colours) and <b>game</b> (the cards’ red, green and purple).</p>
+  <div class="grid" id="fav"></div>
+</section>
+
+<section class="band" aria-labelledby="h-home">
+  <h2 id="h-home">2 · Site home-screen icon (all other pages)</h2>
+  <p>Today’s 16×16 favicon at 180 px. <b>a</b> is redrawn as clean lines; <b>b</b> keeps the pixels, blocky on purpose. iOS fills transparent areas black, so each is shown on three backgrounds.</p>
+  <div class="grid" id="home"></div>
+</section>
+
+<section class="band" aria-labelledby="h-prev">
+  <h2 id="h-prev">3 · Previous answer button</h2>
+  <p>Each sits in a mock action row, the way it would on the page. <b>P1</b> is the ↶ I first proposed.</p>
+  <div class="grid" id="prev"></div>
+</section>
+
+<section class="band" aria-labelledby="h-noset">
+  <h2 id="h-noset">4 · Showing “no Set here” without text</h2>
+  <p>Used for a No Set Hint, a Reveal of a Spread with no Set, and a correct No Set call. Press Replay to see each one appear.</p>
+  <div class="grid" id="noset"></div>
+</section>
+
+<script>
+{
+const INK = { red: "#c8102e", green: "#1b7f3a", purple: "#6b2c91" };
+const CY = "#00bfff", AQ = "#00d8c8", DARK = "#1d1d1f";
+const FRAME = (c, w = 2.6) => `<path d="M3 3H23L29 9V29H9L3 23Z" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"/>`;
+const diamond = (x, y, w, h, c, fill = c) => `<path d="M${x - w / 2} ${y}L${x} ${y - h / 2}L${x + w / 2} ${y}L${x} ${y + h / 2}Z" fill="${fill}" stroke="${c}" stroke-width="1.4"/>`;
+const oval = (x, y, w, h, c, fill = c) => `<rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="${fill}" stroke="${c}" stroke-width="1.4"/>`;
+const squig = (x, y, w, h, c, fill = c) => { const l = x - w / 2, r = x + w / 2, t = y - h / 2, b = y + h / 2;
+  return `<path d="M${l} ${b}C${l} ${t - 1} ${x - w / 6} ${t} ${x} ${y}S${r - w / 6} ${t - 1} ${r} ${t}C${r} ${b + 1} ${x + w / 6} ${b} ${x} ${y}S${l + w / 6} ${b + 1} ${l} ${b}Z" fill="${fill}" stroke="${c}" stroke-width="1.4"/>`; };
+const cardR = (x, y, w, h, stroke, rot = 0, fill = "#fff") => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2.2" fill="${fill}" stroke="${stroke}" stroke-width="1.8" transform="rotate(${rot} 16 26)"/>`;
+
+// Each design: (palette) => inner SVG in a 32x32 box. pal = {frame, a, b, c}
+const DESIGNS = [
+  { n: 1, name: "Frame + three shapes", draw: (p) => FRAME(p.frame) + diamond(16, 10.5, 12, 5, p.a) + oval(16, 16.5, 12, 4.6, p.b) + squig(16, 22.5, 12, 4.4, p.c) },
+  { n: 2, name: "Frame + three dots", draw: (p) => FRAME(p.frame) + `<circle cx="10" cy="16" r="2.8" fill="${p.a}"/><circle cx="16" cy="16" r="2.8" fill="${p.b}"/><circle cx="22" cy="16" r="2.8" fill="${p.c}"/>` },
+  { n: 3, name: "Frame + small card", draw: (p) => FRAME(p.frame) + `<rect x="10.5" y="8.5" width="11" height="15" rx="2" fill="none" stroke="${p.frame}" stroke-width="1.8"/>` + diamond(16, 16, 6.5, 9, p.a) },
+  { n: 4, name: "Frame + three stacked cards", draw: (p) => FRAME(p.frame) + `<rect x="12.5" y="7.5" width="10" height="13" rx="1.8" fill="${p.c}"/><rect x="10.5" y="9.5" width="10" height="13" rx="1.8" fill="${p.b}" stroke="#fff" stroke-width="1"/><rect x="8.5" y="11.5" width="10" height="13" rx="1.8" fill="${p.a}" stroke="#fff" stroke-width="1"/>` },
+  { n: 5, name: "Redesign: three fanned cards", draw: (p) => cardR(10, 4, 12, 17, p.c, -22) + cardR(10, 4, 12, 17, p.b, 22) + cardR(10, 4, 12, 17, p.dark, 0) + diamond(16, 12.5, 6, 9, p.a) },
+  { n: 6, name: "Redesign: one card, three shapes", draw: (p) => `<rect x="6.5" y="2.5" width="19" height="27" rx="3" fill="#fff" stroke="${p.dark}" stroke-width="2"/>` + diamond(16, 9, 12, 5, p.a) + oval(16, 16, 12, 4.6, p.b) + squig(16, 23, 12, 4.4, p.c) },
+  { n: 7, name: "Redesign: three rings", draw: (p) => `<g fill="none" stroke-width="2.6"><circle cx="11.5" cy="12" r="7.5" stroke="${p.a}"/><circle cx="20.5" cy="12" r="7.5" stroke="${p.b}"/><circle cx="16" cy="20" r="7.5" stroke="${p.c}"/></g>` },
+  { n: 8, name: "Redesign: an S in the frame’s line", draw: (p) => `<path d="M26 5H9L4 10V14L8 17H24L28 20V24L23 29H6" fill="none" stroke="${p.frame}" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/>` + `<circle cx="16" cy="17" r="2.6" fill="${p.a}"/>` },
+];
+const PALS = {
+  cyan: { frame: CY, a: CY, b: AQ, c: CY, dark: CY },
+  game: { frame: CY, a: INK.red, b: INK.green, c: INK.purple, dark: DARK },
+};
+const svg = (inner, px, bg) => `<svg width="${px}" height="${px}" viewBox="0 0 32 32" aria-hidden="true">${bg ? `<rect width="32" height="32" fill="${bg}"/>` : ""}${bg ? `<g transform="translate(3.2 3.2) scale(.8)">${inner}</g>` : inner}</svg>`;
+const sizes = (inner) => `<div class="sizes">
+  <figure>${svg(inner, 16)}16</figure><figure>${svg(inner, 32)}32</figure>
+  <figure><div class="home">${svg(inner, 120, "#ffffff")}</div>180 (shown at 120)</figure></div>
+  <div class="tab">${svg(inner, 16)}Set Trainer</div>`;
+document.getElementById("fav").innerHTML = DESIGNS.flatMap((d) =>
+  Object.entries(PALS).map(([k, p]) => `<div class="tile"><h3><b>${d.n} ${k}</b> ${d.name}</h3>${sizes(d.draw(p))}</div>`)).join("");
+
+// The site's favicon.ico, pixel for pixel (A = #00bfff, C = #00ffea, B = transparent).
+const PIX = ["AAAAAAAAAAAAABBB","ABBBBBBBBBBBAABB","ABAAAAAAAAABBAAB","ABABBBBBBBAABBAA","ABABAAAAABBAABBA","ABABABBBAABBAABA","ABABABCCBAABBABA","ABABABCCCBAABABA","ABABAABCCCBABABA","ABABBAABCCBABABA","ABAABBAABBBABABA","ABBAABBAAAAABABA","AABBAABBBBBBBABA","BAABBAAAAAAAAABA","BBAABBBBBBBBBBBA","BBBAAAAAAAAAAAAA"];
+const pixel = PIX.flatMap((row, y) => [...row].map((ch, x) => ch === "B" ? "" : `<rect x="${x * 2}" y="${y * 2}" width="2" height="2" fill="${ch === "A" ? "#00bfff" : "#00ffea"}"/>`)).join("");
+// Clean redraw: the same three nested cut-corner lines and the aqua centre.
+const ring = (i) => { const a = 1 + i * 4, b = 31 - i * 4, c = 6 - i * 1.2;
+  return `<path d="M${a} ${a}H${b - c}L${b} ${a + c}V${b}H${a + c}L${a} ${b - c}Z" fill="none" stroke="#00bfff" stroke-width="2.2" stroke-linejoin="round"/>`; };
+const clean = ring(0) + ring(1) + ring(2) + `<path d="M12.5 12.5H16L19.5 16V19.5H16L12.5 16Z" fill="#00ffea" stroke="#00bfff" stroke-width="1.2" stroke-linejoin="round"/>`;
+const BGS = { white: "#ffffff", black: "#000000", navy: "#0b1f33" };
+const homeSvg = (inner, bg, crisp) => `<svg width="120" height="120" viewBox="0 0 32 32" ${crisp ? 'shape-rendering="crispEdges"' : ""} aria-hidden="true"><rect width="32" height="32" fill="${bg}"/><g transform="translate(4 4) scale(.75)">${inner}</g></svg>`;
+document.getElementById("home").innerHTML = [["a", "Clean redraw", clean, false], ["b", "Pixel art", pixel, true]].map(([k, name, inner, crisp]) =>
+  `<div class="tile"><h3><b>${k}</b> ${name}</h3><div class="sizes">${Object.entries(BGS).map(([bn, bg]) => `<figure><div class="home">${homeSvg(inner, bg, crisp)}</div>${k} ${bn}</figure>`).join("")}</div></div>`).join("");
+
+const PREV = [
+  ["P1", "Undo arrow ↶", '<path d="M9 14L4 9L9 4"/><path d="M4 9H14A6 6 0 0 1 14 21H10"/>'],
+  ["P2", "Clock with arrow (history)", '<path d="M3.5 12A8.5 8.5 0 1 0 6 6"/><path d="M3 3.5V8.5H8"/><path d="M12 7.5V12L15 14"/>'],
+  ["P3", "Stacked cards", '<rect x="8" y="3" width="12" height="16" rx="2"/><path d="M5 7V19A2 2 0 0 0 7 21H16"/>'],
+  ["P4", "Eye (look back)", '<path d="M2 12S5.5 5.5 12 5.5 22 12 22 12 18.5 18.5 12 18.5 2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'],
+  ["P5", "Left chevron", '<path d="M15 5L8 12L15 19"/>'],
+  ["P6", "Card with back arrow", '<rect x="10" y="3" width="11" height="16" rx="2"/><path d="M8 12H2M5 9L2 12L5 15"/>'],
+];
+document.getElementById("prev").innerHTML = PREV.map(([k, name, path]) =>
+  `<div class="tile"><h3><b>${k}</b> ${name}</h3><div class="mock"><div class="actions"><span class="ibtn"><svg viewBox="0 0 24 24">${path}</svg></span><button class="sec" tabindex="-1">Hint</button><button class="next" tabindex="-1">Next</button></div></div></div>`).join("");
+
+// A 9-card Spread with no Set (anySet checks it).
+const SHAPE = [diamond, oval, squig], COL = [INK.red, INK.green, INK.purple];
+const CARDS = [[0,0,1,0],[2,0,0,2],[0,2,1,1],[0,2,2,2],[1,1,1,0],[1,0,2,2],[1,1,2,2],[1,2,2,1],[2,1,1,0]];
+const isSet = (a, b, c) => a.every((_, i) => (a[i] + b[i] + c[i]) % 3 === 0);
+const anySet = CARDS.some((a, i) => CARDS.some((b, j) => j > i && CARDS.some((c, k) => k > j && isSet(a, b, c))));
+const cardSvg = ([n, s, c, h]) => { const col = COL[c]; const fill = h === 0 ? col : h === 1 ? "url(#st" + c + ")" : "none";
+  const ys = [[70], [54, 86], [40, 70, 100]][n];
+  return `<svg viewBox="0 0 100 140"><defs><pattern id="st${c}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="2" height="6" fill="${col}"/></pattern></defs>${ys.map((y) => SHAPE[s](50, y, 62, 22, col, fill).replace(/stroke-width="1.4"/, 'stroke-width="5"')).join("")}</svg>`; };
+const spread = CARDS.map((c) => `<div class="card">${cardSvg(c)}</div>`).join("");
+const X = '<div class="bigx"><svg viewBox="0 0 100 100"><path d="M20 20L80 80M80 20L20 80"/></svg></div>';
+const LOOKS = [
+  ["a", "Cards dim, No Set outlined", "dim", true, ""],
+  ["b", "Faint strike-through on every card", "strike", false, ""],
+  ["c", "Cards dim, a big ✕ shows briefly", "dim", false, X],
+];
+document.getElementById("noset").innerHTML = (anySet ? "<p>(sample spread has a Set – bug)</p>" : "") + LOOKS.map(([k, name, cls, outline, extra]) =>
+  `<div class="tile"><h3><b>${k}</b> ${name}</h3><div class="mock" data-look="${cls}"><div class="spread">${spread}${extra}</div>
+   <div class="actions" style="justify-content:flex-end"><button class="noset${outline ? " hl" : ""}" tabindex="-1">No Set</button></div></div>
+   <div class="ctrl"><span class="pal">Before → after</span><button class="replay" data-k="${k}">Replay</button></div></div>`).join("");
+const run = (tile) => { const mock = tile.querySelector(".mock"), sp = mock.querySelector(".spread"), ns = mock.querySelector(".noset");
+  sp.classList.remove("dim", "strike", "play"); ns.classList.remove("hinted");
+  setTimeout(() => { sp.classList.add(mock.dataset.look, "play"); if (ns.classList.contains("hl")) ns.classList.add("hinted"); }, 600); };
+document.querySelectorAll("#noset .tile").forEach((t) => { run(t); t.querySelector(".replay").addEventListener("click", () => run(t)); });
+}
+</script>
+</body>
+</html>
