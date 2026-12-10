@@ -17,3 +17,13 @@ See the spec's "Previous answer" and the glossary's **Previous answer**.
 - [ ] E2E: it clears on a Drill change, a Level change and a new Full Game
 - [ ] E2E: opening it mid-Puzzle doesn't stop the time Stats records
 - [ ] Axe scan of the popover passes
+
+## Comments
+
+**Implementation choices (e4335e9), for Eric to confirm in the eye check:**
+- When Backspace opens the popover, closing it returns focus to where it was before. Returning focus to the button, as Stats does, would make the next Space press the button instead of making a No Set call. Esc and the button behave as in Stats.
+- To give the button its 52 px without shrinking cards:
+  - At phone width the Next slot's flex basis is 0, so its label no longer wraps the row.
+  - Under 360 px wide, No Set drops "(Space)". This only matters with Key labels on, just as New game drops "(Enter)".
+  - The Hint line's basis went from 14em to 10em.
+- The popover's cards are 36–64 px on their short side; below 36 px the popover scrolls.

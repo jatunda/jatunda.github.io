@@ -16,11 +16,11 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
 | 03 toast, no status line | integrated | 3d23c8b (merge 02d0b3b); decision 1 follow-up 4b8fe6e |
 | 04 strike-through | integrated | 7706c07 (merge 27ed1b0) |
 | 05 Next / New game slot | integrated | 23874ec, 32f3ca8 (merge edde15c); Eric approved its two deviations (ticket comments) |
-| 06 Previous answer | in progress (worker, `/home/user/wt/06`) | |
+| 06 Previous answer | integrated | e4335e9 (choices for Eric in the ticket comments) |
 | 07 deal animation | integrated | 13b180d (Full Game tests that read card boxes wait with `helpers.js` `dealDone`) |
 | 08 Stats icon phone bar | integrated | 5aa8f24 (Stats stays in Settings as the chart icon; measurement in the ticket's comments) |
 | 09 icons | integrated | 2b6f12d |
-| 10 eye check + code review | pending (needs all) | |
+| 10 eye check + code review | in progress: whole-spec QA (fresh helper, `supermatt:qa`) against BASE, then `supermatt:code-review` | |
 
 ## Decisions Eric made (2026-12-10): both applied (4b8fe6e, spec updated)
 
