@@ -1,6 +1,7 @@
 # Spec: Set Trainer polish 2
 
-Status: ready-for-agent
+Tickets: `issues/01`–`issues/10`.
+
 
 Follows `.scratch/set-trainer-polish/spec.md` (polish round 1, tickets 01–14). Vocabulary follows the root `CONTEXT.md`. This round already added two terms there: **Auto-advance** and **Previous answer**. The design picks (icons, the Previous answer icon, the no-Set look) were made on the throwaway prototype page in `.scratch/set-trainer-polish-2/prototypes/index.html` (section numbers below refer to it).
 
