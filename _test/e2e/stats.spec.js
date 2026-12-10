@@ -157,12 +157,13 @@ test("a click outside that closes a popover does nothing else", async ({ page })
   await expect(spreadCards(page).nth(0)).toHaveAttribute("aria-pressed", "true");
 
   // A Level button while Settings is open: the Level does not change.
-  const hard = page.getByRole("group", { name: "Level" }).getByRole("button", { name: "Hard" });
+  // (Easy, at the far left: the open popover can reach over Hard.)
+  const easy = page.getByRole("group", { name: "Level" }).getByRole("button", { name: "Easy" });
   await page.getByRole("button", { name: "Settings" }).click();
   await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
-  await hard.click();
+  await easy.click();
   await expect(page.getByRole("dialog", { name: "Settings" })).toBeHidden();
-  await expect(hard).toHaveAttribute("aria-pressed", "false");
+  await expect(easy).toHaveAttribute("aria-pressed", "false");
 
   // A link: the page stays. The click on it is cancelled (a cancelled
   // link click never navigates), which the page can say at once. Should
