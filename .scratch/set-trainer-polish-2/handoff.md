@@ -12,8 +12,8 @@ with the existing integration branch `claude/focused-lovelace-g3o66m`, and read 
 |---|---|---|
 | 01 key rows | integrated | 2650d84 |
 | 02 Auto-advance | integrated | 3ee9f44 (resolved settings give `autoAdvance` as null for Off or { ms, fill }) |
-| 03 toast, no status line | in progress (worker) | |
-| 04 strike-through | pending (needs 03) | |
+| 03 toast, no status line | integrated | 3d23c8b (merge 02d0b3b); scroll decision still counts the old status line height (`.status-room`); Hint line beside the buttons on wide windows |
+| 04 strike-through | in progress (worker) | |
 | 05 Next / New game slot | pending (needs 03) | |
 | 06 Previous answer | pending (needs 04, 05) | |
 | 07 deal animation | integrated | 13b180d (tests wait on helpers.js dealDone) |
