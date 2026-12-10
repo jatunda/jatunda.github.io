@@ -66,7 +66,7 @@ Moving on to the next Puzzle by itself after a solve, after a chosen delay (or n
 _Avoid_: autonext
 
 **Previous answer**:
-The answer to the last finished Puzzle, or in a Full Game the last Set taken. You can look back at it after moving on.
+The answer to the last finished Puzzle, or in a Full Game the table before your last Set or No Set call, with its answer marked. You can look back at it after moving on.
 _Avoid_: previous set, last puzzle
 
 ### Drills

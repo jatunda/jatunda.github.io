@@ -41,11 +41,17 @@ The Set Trainer works, but daily use shows rough edges:
 - A **Previous answer** button (clock-with-arrow icon, prototype option P2) sits at the left of the action row. It appears once there is a previous answer, and **Backspace** toggles it too.
 - It opens a popover like Stats. Esc, Backspace or a click outside closes it. Backspace has to be let through the rule that ignores keys while a popover is open. The popover shows:
   - **Puzzle Drills:** the last finished Puzzle's given cards (if any) plus its answer cards, whether it was solved or Revealed. Complete the Card shows the two given cards and the completing card.
-  - **Full Game:** the last Set taken.
+  - **Full Game:** the whole table as it was before your last Set or correct No Set call. If you took a Set, that Set is marked (the Reveal outline). If it was a No Set call, every card has the no-Set strike-through.
   - **A Puzzle whose answer was "no Set"** (Set or No Set): that Puzzle's Spread with the no-Set strike-through on every card.
-- It only shows the answer: no wrong picks, and no full Spread in other cases.
+- It shows no wrong picks. Apart from Full Game and a no-Set answer, it shows no full Spread.
 - It clears when you change Drill or Level, and when a new Full Game starts.
 - It can be opened mid-Puzzle. The current Puzzle's time keeps counting.
+
+### Full Game deal animation
+- New cards in a Full Game slide in from the deck count (where the deck sits) to their places, a few at a time with a short stagger, taking about 0.4 s in all.
+- This applies to every deal: the opening 12, the 3 that refill a gap after a Set, and the 3 extra after a correct No Set call.
+- With reduced motion they fade in without moving.
+- Keys and taps work as soon as the deal starts, and the cards' final places and sizes are the same as without the animation.
 
 ### Key rows
 - **3 or fewer rows of cards:** keys start at the `q` row. For a 3-column grid that is `q w e` / `a s d` / `z x c`. For a 3-row grid it is `q w e r…` / `a s d f…` / `z x c v…`.
@@ -74,7 +80,7 @@ The Set Trainer works, but daily use shows rough edges:
 - **Strike-through replaces dimming everywhere** (prototype option b): a faint diagonal line across the card or Value, with the content a little faded. It is used for:
   - Cards a Pick the Completer Hint rules out.
   - Complete the Card's Values that are out of play (the two others in a row you solved).
-  - **"No Set here":** every card in the Spread, for a Full Game Hint on a table with no Set, a Reveal in Set or No Set when there was no Set, and a correct No Set call.
+  - **"No Set here":** every card in the Spread, for a Full Game Hint on a table with no Set, a Reveal in Set or No Set when there was no Set, and a correct No Set call in Set or No Set. In Full Game, a correct No Set call deals its 3 new cards right away, with no strike-through first.
 - **Ruled-out options explain themselves.** Tapping a struck-through option, or pressing its key, shows a toast and does nothing else: no pick, no wrong-pick count, no shake. The wording is:
   - **Card ruled out by a Hint:** "Not this one: it's green, but the third card is red." This names the attribute of the Hint that first ruled it out.
   - **Value out of play:** "Not this one: red and green are different, so the third is purple." This is the same reasoning as the Hint line.
@@ -109,37 +115,38 @@ The Set Trainer works, but daily use shows rough edges:
 13. As a keyboard player, I want Enter to start a new Full Game, as it moves on in other Drills.
 14. As a player, I want to look back at the previous answer after the page has moved on, so that Auto-advance never hides something I wanted to see.
 15. As a player, I want the previous answer to show only the given and answer cards, so that I can read it at a glance.
-16. As a Full Game player, I want to see the last Set I took, since the table refills right away.
-17. As a Set or No Set player, I want a previous "no Set" answer shown as that Spread struck through, so that I can check it myself.
-18. As a keyboard player, I want Backspace to open and close the previous answer.
-19. As a player, I want the previous answer cleared when I change Drill or Level, so that it never shows a Puzzle from another Drill.
-20. As a player, I want a recognisable icon for the previous answer (clock with arrow).
-21. As a keyboard player with a Spread of 3 rows, I want the keys on the `q`, `a` and `z` rows, so that my fingers rest on the home rows.
-22. As a keyboard player with 4 rows, I want the number row as the top row, as today.
-23. As a keyboard player, I want keys to follow the rows shown when a Full Game table shrinks, so that a key always matches the card in that place.
-24. As a player, I want a wrong pick never to resize or move the cards, so that I don't lose my place.
-25. As a player, I want a wrong-answer explanation as a short toast, so that it never pushes the layout around.
-26. As a player, I want the toast to say plainly what broke the Set ("Wrong: 2 are red, 2 are diamonds"), so that I learn from it in a second.
-27. As a Find a Set, Set or No Set or Full Game player, I want wrong trios explained too, so that every Drill teaches.
-28. As a Complete the Card player, I want a wrong Value explained in one short toast.
-29. As a player making a wrong No Set call, I want a toast saying there is a Set.
-30. As a player, I want the toast never to block a button or card, so that I can keep playing while it fades.
-31. As a player who makes several wrong picks quickly, I want each new toast to replace the last, so that toasts don't pile up.
-32. As a player who prefers reduced motion, I want the toast to fade without drifting.
-33. As a player, I want only the cards or button I got wrong to shake, so that I can see which ones they were.
-34. As a player, I want the shake small and quick, so that it signals without being jarring.
-35. As a player, I want solves shown by colour, chime and confetti without a "Set!" text, so that the screen stays calm.
-36. As a player, I want a Reveal shown only by its marks on the cards.
-37. As a player, I want Hints shown only as highlights, so that I read the cards rather than sentences.
-38. As a player, I want one consistent "ruled out" look (a faint strike-through) wherever something is ruled out.
-39. As a player, I want a table with no Set shown by striking through every card, so that I understand it without text.
-40. As a player, I want tapping a struck-through card or Value to explain why it's wrong, without counting as a wrong pick.
-41. As a Complete the Card player, I want a Hint to explain its reasoning ("Red and green are different, so the third is purple") in a fixed line under the buttons, so that I learn the rule and nothing jumps.
-42. As a screen reader user, I want every toast, Hint, solve and Reveal announced, since much of it is now visual only.
-43. As a phone user, I want Stats as a chart icon, in the top bar if it fits at 360 px wide, otherwise inside Settings, so that it looks like the Stats icon everywhere else.
-44. As a player who saves the Set Trainer to my iPhone home screen, I want its own icon (three fanned cards).
-45. As a visitor to any page of the site, I want a clean version of the site's icon in the tab and on the home screen.
-46. As a player on a desktop browser, I want the Set Trainer tab to show its own icon, so that I can find it among tabs.
+16. As a Full Game player, I want to see the whole previous table with the Set I took marked (or struck through if I called No Set), since the table changes right away.
+17. As a Full Game player, I want new cards to be dealt with a short animation, so that I can see which cards are new.
+18. As a Set or No Set player, I want a previous "no Set" answer shown as that Spread struck through, so that I can check it myself.
+19. As a keyboard player, I want Backspace to open and close the previous answer.
+20. As a player, I want the previous answer cleared when I change Drill or Level, so that it never shows a Puzzle from another Drill.
+21. As a player, I want a recognisable icon for the previous answer (clock with arrow).
+22. As a keyboard player with a Spread of 3 rows, I want the keys on the `q`, `a` and `z` rows, so that my fingers rest on the home rows.
+23. As a keyboard player with 4 rows, I want the number row as the top row, as today.
+24. As a keyboard player, I want keys to follow the rows shown when a Full Game table shrinks, so that a key always matches the card in that place.
+25. As a player, I want a wrong pick never to resize or move the cards, so that I don't lose my place.
+26. As a player, I want a wrong-answer explanation as a short toast, so that it never pushes the layout around.
+27. As a player, I want the toast to say plainly what broke the Set ("Wrong: 2 are red, 2 are diamonds"), so that I learn from it in a second.
+28. As a Find a Set, Set or No Set or Full Game player, I want wrong trios explained too, so that every Drill teaches.
+29. As a Complete the Card player, I want a wrong Value explained in one short toast.
+30. As a player making a wrong No Set call, I want a toast saying there is a Set.
+31. As a player, I want the toast never to block a button or card, so that I can keep playing while it fades.
+32. As a player who makes several wrong picks quickly, I want each new toast to replace the last, so that toasts don't pile up.
+33. As a player who prefers reduced motion, I want the toast to fade without drifting.
+34. As a player, I want only the cards or button I got wrong to shake, so that I can see which ones they were.
+35. As a player, I want the shake small and quick, so that it signals without being jarring.
+36. As a player, I want solves shown by colour, chime and confetti without a "Set!" text, so that the screen stays calm.
+37. As a player, I want a Reveal shown only by its marks on the cards.
+38. As a player, I want Hints shown only as highlights, so that I read the cards rather than sentences.
+39. As a player, I want one consistent "ruled out" look (a faint strike-through) wherever something is ruled out.
+40. As a player, I want a table with no Set shown by striking through every card, so that I understand it without text.
+41. As a player, I want tapping a struck-through card or Value to explain why it's wrong, without counting as a wrong pick.
+42. As a Complete the Card player, I want a Hint to explain its reasoning ("Red and green are different, so the third is purple") in a fixed line under the buttons, so that I learn the rule and nothing jumps.
+43. As a screen reader user, I want every toast, Hint, solve and Reveal announced, since much of it is now visual only.
+44. As a phone user, I want Stats as a chart icon, in the top bar if it fits at 360 px wide, otherwise inside Settings, so that it looks like the Stats icon everywhere else.
+45. As a player who saves the Set Trainer to my iPhone home screen, I want its own icon (three fanned cards).
+46. As a visitor to any page of the site, I want a clean version of the site's icon in the tab and on the home screen.
+47. As a player on a desktop browser, I want the Set Trainer tab to show its own icon, so that I can find it among tabs.
 
 ## Implementation Decisions
 
@@ -157,7 +164,7 @@ The Set Trainer works, but daily use shows rough edges:
     - The Full Game no-Set Hint returns `strike` for every card instead of a text-only Hint.
   - **Complete the Card's Hint reasoning:** a function from the two given cards and an attribute to the reasoning sentence ("Both cards are red, so the third is red too." etc.). The same function words the explanation for an out-of-play Value.
   - **Ruled-out explanation:** a function from a reason to the toast text, for a card ruled out by a Hint, an out-of-play Value, or "no Set".
-  - **Previous answer:** a function from a finished Puzzle (or a Set taken in a Full Game) to what the popover shows. That is the given cards plus the answer cards; for a no-Set answer, the Spread marked all struck.
+  - **Previous answer:** a function from a finished Puzzle, or from a Full Game table before a Set or correct No Set call, to what the popover shows. For a Puzzle that is the given cards plus the answer cards. For a no-Set answer it is the Spread marked all struck. For a Full Game it is the whole table with the Set's positions marked, or all struck after a No Set call.
 - **The page module:**
   - **Remove** the status line. Keep a visually hidden live region for screen readers.
   - **Add** one toast element (a single instance, replaced on each new message, never taking layout space), the Previous answer button and popover, the Auto-advance fieldset in Settings, Complete the Card's reserved Hint line, and the Stats icon in the phone bar.
@@ -168,6 +175,7 @@ The Set Trainer works, but daily use shows rough edges:
     - Next's growth into slack is decided after the card layout and must not change the board's size. Otherwise the board's resize watcher would lay the cards out again and could loop. Next's extra height comes out of the leftover space the layout reports, not out of the board's box.
   - **Auto-advance** reads the resolved delay. Off never starts the timer. Instant moves on after a short beat so the solve's colour shows (about 300 ms, with no fill).
   - **Shake** targets the elements that were wrong, not the Spread or Value grid container.
+  - **Deal animation:** it animates each new card from the deck count's position to its final box. The layout is computed first, as today, so the animation never changes where a card ends up.
   - **Strike-through** is one look shared by cards and Value buttons, replacing every use of the dimmed look. A tap or key on a struck option goes to the explanation toast before any pick logic runs.
 - **Icons:**
   - **Set Trainer:** an SVG source (the prototype's F2 drawing), a tab icon and a 180 px transparent PNG. They are linked from the Set Trainer page only.
@@ -201,6 +209,7 @@ The Set Trainer works, but daily use shows rough edges:
   - **Shake:** only the wrong elements get it.
   - **Strike-through:** a tap or key on a struck option shows the explanation and changes no pick, wrong-pick count or Stats. A no-Set Full Game Hint strikes every card.
   - **Previous answer:** it opens by button and by Backspace, Backspace and Esc close it, it shows the right cards, and it clears when Drill or Level changes and when a new Full Game starts. Opening it mid-Puzzle doesn't stop the Puzzle's time: the time Stats records includes the time it was open.
+  - **Deal animation:** after a Full Game deal, each card ends in the same box as without the animation, and its key works during the animation. Under reduced motion the cards don't move.
   - **Complete the Card's Hint line:** a Hint fills it, and its box keeps the same height from empty to filled.
   - **Keys:** shown on 3-row and 4-row Spreads, and as a Full Game shrinks.
   - **Stats icon:** shown in the phone bar at 360 px wide, with Drill names not cut short (or, if they don't fit, Stats in Settings as an icon).
@@ -213,6 +222,7 @@ The Set Trainer works, but daily use shows rough edges:
   - The strike-through on cards and Values.
   - The smaller shake.
   - The Previous answer popover.
+  - The Full Game deal animation.
   - The phone bar with the Stats icon at 360 px.
   - Both icons: in a light and a dark browser tab, at 16 and 32 px, and as a 180 px home-screen icon on black.
 
