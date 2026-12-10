@@ -79,12 +79,25 @@
             </div>
 
             <div class="controls">
-              <p id="status" class="status" role="status"></p>
+              <!-- No status line on screen: a visually hidden live region tells
+                   screen readers every message (wrong answers, Hints, solves,
+                   Reveals, No Set results). The toast shows wrong answers over
+                   the board's bottom edge, taking no room (the live region
+                   already says them). -->
+              <p id="status" class="visually-hidden" role="status"></p>
+              <p id="toast" class="toast" aria-hidden="true" hidden></p>
               <div class="actions">
                 <button id="hint" type="button" class="secondary">Hint</button>
                 <button id="no-set" type="button" class="action" hidden>No Set</button>
                 <button id="next" type="button" class="action" disabled><span class="label">Next</span></button>
               </div>
+              <!-- Complete the Card: the latest Hint's reasoning, its room kept for
+                   the longest one (page.js adds them all, unseen). -->
+              <div id="hint-line" class="hint-line" hidden><p class="hint-text"></p></div>
+              <!-- The room the status line took before it went, never shown: page.js
+                   measures the board with it to decide whether the page scrolls, as
+                   it did then, so no window's cards get smaller. -->
+              <div class="status-room" aria-hidden="true"></div>
             </div>
           </div>
 

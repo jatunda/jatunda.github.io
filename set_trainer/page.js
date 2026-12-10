@@ -9,6 +9,8 @@
   const COLORS = T.VALUES.color.map((name) => INK[name]);
   const AUTO_ADVANCE_MS = 1500;
   const WRONG_FLASH_MS = 900;
+  // How long a toast shows: its animation's length in style.css.
+  const TOAST_MS = 2500;
   // Complete the Card's Value keys: one keyboard row per attribute row.
   const VALUE_KEYS = T.keysForLayout({ lines: "columns", cols: 3, rows: T.ATTRIBUTES.length });
   const STORAGE_KEY = "setTrainer.settings";
@@ -66,6 +68,9 @@
   const spreadEl = document.getElementById("spread");
   const valuesEl = document.getElementById("values");
   const statusEl = document.getElementById("status");
+  const toastEl = document.getElementById("toast");
+  const hintLineEl = document.getElementById("hint-line");
+  const hintTextEl = hintLineEl.querySelector(".hint-text");
   const nextBtn = document.getElementById("next");
   const nextLabel = nextBtn.querySelector(".label");
   const hintBtn = document.getElementById("hint");
@@ -198,6 +203,7 @@
     flashing: false, // a wrong pick is showing: taps wait
     advanceTimer: null,
     wrongTimer: null,
+    toastTimer: null,
     // The Spread's card layout (see T.chooseLayout), or null for Complete
     // the Card; area: the board size it was chosen for.
     layout: null,
@@ -374,15 +380,31 @@
     throwConfetti(fromEls);
   }
 
-  // Restart the shake on the answer area only (the Spread or the Value
-  // rows), when Shake is on.
-  function shake(el) {
+  // Restart the shake on what was wrong only (picked cards, a Value, No
+  // Set), when Shake is on.
+  function shake(els) {
     if (!resolved.shake) return;
-    el.classList.remove("shake");
-    void el.offsetWidth; // reflow so the animation replays
-    el.classList.add("shake");
+    for (const el of els) el.classList.remove("shake");
+    void spreadEl.offsetWidth; // reflow so the animation replays
+    for (const el of els) el.classList.add("shake");
   }
-  for (const el of [spreadEl, valuesEl]) el.addEventListener("animationend", () => el.classList.remove("shake"));
+  document.addEventListener("animationend", (e) => e.animationName === "shake" && e.target.classList.remove("shake"));
+
+  // A wrong answer: its message as a toast (which replaces any toast still
+  // showing) and in the live region.
+  function sayWrong(text) {
+    say(text);
+    clearTimeout(state.toastTimer);
+    toastEl.textContent = text;
+    toastEl.hidden = true;
+    void toastEl.offsetWidth; // reflow so the animation replays
+    toastEl.hidden = false;
+    state.toastTimer = setTimeout(hideToast, TOAST_MS);
+  }
+  function hideToast() {
+    clearTimeout(state.toastTimer);
+    toastEl.hidden = true;
+  }
 
   // Sets the live-region text. A message that repeats is cleared first and
   // set a moment later, so screen readers announce it again.
@@ -611,9 +633,9 @@
       state.wrongPicks++;
       btn.classList.add("wrong");
       setTimeout(() => btn.classList.remove("wrong"), WRONG_FLASH_MS);
-      say(T.wrongValueMessage(result.reason));
+      sayWrong(T.wrongValueMessage(result.reason));
       buzz();
-      shake(valuesEl);
+      shake([btn]);
     }
   }
 
@@ -650,37 +672,43 @@
     hintBtn.disabled = false;
     noSetBtn.disabled = false;
     statusEl.textContent = "";
+    hideToast();
+    hintTextEl.textContent = "";
     // Hiding the Game over panel undoes the gameplay's growth, and the
     // page is short until the new layout grows it again: keep the scroll
     // position from before both.
     keepingScroll(() => {
       hideGameOver();
       renderDeck();
+      // Before the layout, the Hint line and the Hint button's label (a
+      // longer one can wrap the buttons): they take room from the board.
+      hintLineEl.hidden = answerUi() !== ANSWER_UI.values;
+      renderHintButton();
       layOut("new");
       renderGiven();
       const current = answerUi();
       for (const ui of Object.values(ANSWER_UI)) {
         ui.el.replaceChildren();
-        ui.el.classList.remove("shake");
         ui.el.hidden = ui !== current;
       }
       current.render();
-      renderHintButton();
     });
   }
 
   // --- Card layout ---
 
   // The board is the part of the play area left for the cards, after the
-  // Instructions, the status line and the buttons. Its size comes from the
-  // page around it, never from the cards in it.
+  // Instructions, the buttons and Complete the Card's Hint line. Its size
+  // comes from the page around it, never from the cards in it.
   function boardArea() {
     const r = boardEl.getBoundingClientRect();
     return { width: Math.floor(r.width), height: Math.floor(r.height) };
   }
 
-  // The board's size as the page stands, and when the page scrolls
-  // (.app.scroll: the gameplay fills the window). Leaves the page
+  // The board's size as the page stands, as it was with the status line
+  // (decide: .deciding, see .status-room; the Spread's choice to scroll is
+  // made on it), and when the page scrolls (.app.scroll: the gameplay
+  // fills the window). Leaves the page
   // scrolling: the caller sets the one it picks before
   // anything is painted. Undoes any growth of the gameplay (setBoard)
   // first.
@@ -688,8 +716,11 @@
     gameplayEl.style.minHeight = "";
     appEl.classList.remove("scroll");
     const fit = boardArea();
+    appEl.classList.add("deciding");
+    const decide = boardArea();
+    appEl.classList.remove("deciding");
     appEl.classList.add("scroll");
-    return { fit, scroll: boardArea() };
+    return { fit, decide, scroll: boardArea() };
   }
 
   // Runs change (a new layout), keeping the page's scroll position:
@@ -756,7 +787,7 @@
     const scrollArea = before && change !== "new" ? { ...areas.scroll, height: Math.max(areas.scroll.height, state.area.height) } : areas.scroll;
     const count = state.puzzle.spread.length;
     const given = state.puzzle.given.length ? T.SET_SIZE : 0;
-    const chosen = T.chooseLayoutOrScroll({ ...areas.fit, scrollArea, count, given, ...fixed });
+    const chosen = T.chooseLayoutOrScroll({ ...areas.fit, decideHeight: areas.decide.height, scrollArea, count, given, ...fixed });
     const area = setBoard(chosen.scroll, chosen.boardHeight, areas);
     const layout = T.placeCards(chosen, area, change === "new" ? null : before);
     state.layout = layout;
@@ -774,7 +805,7 @@
 
   // Makes the page scroll or not, and gives the board its height: where
   // it must be taller than the room it gets (too short even scrolled), the
-  // gameplay grows, so the status line and buttons cover nothing. Returns
+  // gameplay grows, so the buttons cover nothing. Returns
   // the board's area ({ width, height }), kept as state.area.
   function setBoard(scroll, height, areas) {
     appEl.classList.toggle("scroll", scroll);
@@ -797,8 +828,8 @@
   const windowSize = () => `${innerWidth}x${innerHeight}`;
 
   // The board's size changes with the window, a rotation, or the page
-  // around it: choose the layout afresh. (Selection and status text never
-  // change it: the status line has a fixed height.)
+  // around it: choose the layout afresh. (Nothing during play changes it:
+  // the toast takes no room, and the Hint line keeps its longest message's.)
   // While a Full Game is over, the table stays as it is (showGameOver),
   // unless the window itself changed size: then it is laid out for the
   // new window, with the Game over panel under it again.
@@ -833,16 +864,29 @@
     boardEl.style.setProperty("--tray-scale", String(trayScale));
   }
 
-  // The status line has room for two lines. A longer message gets a
-  // smaller font until it fits, so it never pushes the cards.
-  function fitStatus() {
-    delete statusEl.dataset.fit;
-    for (const fit of ["small", "smaller"]) {
-      if (statusEl.scrollHeight <= statusEl.clientHeight) return;
-      statusEl.dataset.fit = fit;
+  // Complete the Card's Hint line keeps the room of its longest message:
+  // every Hint reasoning there can be sits unseen in the line's one grid
+  // cell (see .hint-line), so the line's height is the tallest of them at
+  // the current width, whichever Hint shows.
+  function buildHintLine() {
+    const texts = new Set();
+    T.ATTRIBUTES.forEach((attribute, i) => {
+      for (const x of [0, 1, 2])
+        for (const y of [0, 1, 2]) {
+          const [a, b] = [[0, 0, 0, 0], [0, 0, 0, 0]];
+          [a[i], b[i]] = [x, y];
+          texts.add(T.hintReasoning(T.ruleReason(a, b, i)));
+        }
+    });
+    for (const text of texts) {
+      const sizer = document.createElement("p");
+      sizer.className = "sizer";
+      sizer.setAttribute("aria-hidden", "true");
+      sizer.textContent = text;
+      hintLineEl.appendChild(sizer);
     }
   }
-  new MutationObserver(fitStatus).observe(statusEl, { childList: true, characterData: true, subtree: true });
+  buildHintLine();
 
   // Ends the Puzzle, solved or Revealed, and logs it for the stats: from now
   // on only Next (or auto-advance) moves on.
@@ -899,14 +943,15 @@
     }
   }
 
-  // A wrong pick: the selection flashes red, the Spread shakes, then the
-  // selection clears so you can try again.
+  // A wrong pick: the picked cards flash red and shake, the toast says
+  // why, then the selection clears so you can try again.
   function wrongPick(reason) {
     state.flashing = true;
-    state.selected.forEach((i) => cardButtons()[i].classList.add("wrong"));
-    statusEl.textContent = reason ? T.wrongTrioMessage(reason) : "Not a Set. Try again.";
+    const picked = state.selected.map((i) => cardButtons()[i]);
+    picked.forEach((b) => b.classList.add("wrong"));
+    sayWrong(T.wrongTrioMessage(reason));
     buzz();
-    shake(spreadEl);
+    shake(picked);
     state.wrongTimer = setTimeout(clearSelection, WRONG_FLASH_MS);
   }
 
@@ -925,10 +970,10 @@
 
   // A found Set: the table changes (new cards get a brief highlight).
   function checkGamePick() {
-    const { correct, game } = T.findSet(state.game, state.selected);
+    const { correct, game, reason } = T.findSet(state.game, state.selected);
     if (!correct) {
       state.game = game;
-      return wrongPick(null);
+      return wrongPick(reason);
     }
     say(`Set! ${game.setsFound} found.`);
     // From the found cards, before new ones take their places.
@@ -1009,7 +1054,7 @@
       clearSelection();
       endPuzzle({ revealed: false });
       say("Right: no Set.");
-      celebrate([statusEl]);
+      celebrate([noSetBtn]);
       autoAdvance();
     } else {
       state.wrongPicks++;
@@ -1018,9 +1063,9 @@
   }
 
   function wrongNoSetCall() {
-    say("There is a Set here. Keep looking.");
+    sayWrong(T.wrongNoSetMessage());
     buzz();
-    shake(spreadEl);
+    shake([noSetBtn]);
   }
 
   // Full Game: a right call deals 3 more cards; a wrong one buzzes.
@@ -1028,7 +1073,7 @@
     const { correct, game } = T.callNoSet(state.game);
     if (correct) {
       say("Right: no Set. 3 more cards dealt.");
-      if (!game.over) celebrate([statusEl]);
+      if (!game.over) celebrate([noSetBtn]);
       playOn(game);
     } else {
       state.game = game;
@@ -1090,12 +1135,14 @@
 
   // A Hint's cards are outlined (not selected: you still pick them) or
   // dimmed (still tappable); a Hinted Value is filled in, marked as
-  // revealed, and its row counts as right.
-  function showHint({ outline, dim, fill }) {
+  // revealed, and its row counts as right, and the Hint line shows the
+  // reasoning. (The live region says every Hint.)
+  function showHint({ outline, dim, fill, message }) {
     const buttons = cardButtons();
     outline.forEach((i) => buttons[i].classList.add("hinted"));
     dim.forEach((i) => buttons[i].classList.add("dimmed"));
     if (fill) {
+      hintTextEl.textContent = message;
       state.rowsRight[fill.row] = true;
       valueButtons(fill.row).forEach((b, j) => {
         b.disabled = j !== fill.value;

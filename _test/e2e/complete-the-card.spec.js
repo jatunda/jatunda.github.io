@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const { checkAxe, WORDS, parse, givenCards, names, readStats, hintButton, revealButton, chooseDrill, pageScrolls, afterLayout, autoAdvance } = require("./helpers");
-const { SIZES } = require("./sizes");
+const { SIZES, label } = require("./sizes");
 
 const ATTRIBUTES = ["number", "shape", "color", "shading"];
 // The key for attribute row r, Value v: one keyboard row per attribute.
@@ -45,10 +45,8 @@ test("a wrong Value explains the rule in plain English; keep picking until the r
   await valueButton(page, r, wrong).click();
 
   const [x, y, z] = [a[r], b[r], answer[r]].map((v) => WORDS[r][v]);
-  // Plain English, and the right Value is never named.
-  const message = x === y
-    ? "Not that one: both cards have the same color, so the third card does too."
-    : `Not that one: ${x} and ${y} are different, so the third card is the other color.`;
+  // Plain English, and where the given Values differ, the right Value is never named.
+  const message = x === y ? `Wrong: both are ${x}, so it's ${x} too` : `Wrong: ${x} and ${y} are different, so it's the third color`;
   await expect(page.getByRole("status")).toHaveText(message);
   if (x !== y) await expect(page.getByRole("status")).not.toContainText(z);
   await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
@@ -92,20 +90,12 @@ test("Values are on keys; Reveal answer fills in the answer and counts in the st
   await expect(page.getByRole("status")).toContainText("Here is the completing card: ");
 });
 
-// "It has 3 symbols.", "It is an oval.", "It is purple." for attribute row r.
-function hintText(r, v) {
-  const w = WORDS[r][v];
-  if (r === 0) return `It has ${w} symbol${w === "1" ? "" : "s"}.`;
-  if (r === 1) return `It is ${w === "oval" ? "an" : "a"} ${w}.`;
-  return `It is ${w}.`;
-}
-
 test("each Hint fills in the next row and says it; with one row left the button is Reveal answer", async ({ page }) => {
-  const { answer } = await open(page, "c5");
+  const { a, b, answer } = await open(page, "c5");
   for (let r = 0; r < 3; r++) {
     await hintButton(page).click();
     await expect(valueButton(page, r, answer[r])).toHaveClass(/revealed/);
-    await expect(page.getByRole("status")).toHaveText(hintText(r, answer[r]));
+    await expect(page.getByRole("status")).toHaveText(reasoning(r, WORDS[r][a[r]], WORDS[r][b[r]], WORDS[r][answer[r]]));
     // A Hinted row is done: its other Values are out of play.
     await expect(valueButton(page, r, (answer[r] + 1) % 3)).toBeDisabled();
   }
@@ -115,6 +105,54 @@ test("each Hint fills in the next row and says it; with one row left the button 
   await expect(valueButton(page, 3, answer[3])).toHaveClass(/revealed/);
   expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "0%", Streak: "0" });
 });
+
+// The Hint line's reasoning for attribute row r, given Values x and y and
+// the answer z (as words), e.g. "Red and green are different, so the third
+// is purple." or "Both cards have 2 symbols, so the third has 2 symbols too."
+function reasoning(r, x, y, z) {
+  const phrase = (w) => [`${w} symbol${w === "1" ? "" : "s"}`, `${w === "oval" ? "an" : "a"} ${w}`, w, w][r];
+  const verb = r === 0 ? "has" : "is";
+  if (x === y) return `Both cards ${r === 0 ? "have" : "are"} ${r === 0 ? phrase(x) : x}, so the third ${verb} ${r === 0 ? phrase(x) : x} too.`;
+  return `${x[0].toUpperCase() + x.slice(1)} and ${y} are different, so the third ${verb} ${phrase(z)}.`;
+}
+
+// On a phone the Hint line has a row of its own under the buttons; on a
+// laptop it sits beside them.
+for (const size of [SIZES.phone, SIZES.laptop]) {
+  test(`at ${label(size)}, the Hint line shows the latest Hint's reasoning in a room that keeps its height; a right Value leaves it, the next Puzzle clears it`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const { a, b, answer } = await open(page, "c5");
+    const line = page.locator("#hint-line");
+    const text = line.locator(".hint-text");
+    // The Hint line's height (its width follows the buttons beside it) and the board's box.
+    const boxes = () => page.evaluate(() => [document.getElementById("hint-line").getBoundingClientRect().height, JSON.stringify(document.getElementById("board").getBoundingClientRect())]);
+    await expect(line).toBeVisible();
+    await expect(text).toHaveText("");
+    const empty = await boxes();
+
+    await valueButton(page, 3, answer[3]).click(); // a right Value: nothing to say
+    await expect(text).toHaveText("");
+    for (const r of [0, 1]) {
+      await hintButton(page).click();
+      const [x, y, z] = [a[r], b[r], answer[r]].map((v) => WORDS[r][v]);
+      await expect(text).toHaveText(reasoning(r, x, y, z));
+      // The live region says it too.
+      await expect(page.getByRole("status")).toHaveText(reasoning(r, x, y, z));
+      expect(await boxes(), "the Hint line keeps its height, the board its box").toEqual(empty);
+    }
+    await valueButton(page, 2, answer[2]).click();
+    await expect(text).toHaveText(reasoning(1, ...[a[1], b[1], answer[1]].map((v) => WORDS[1][v])));
+
+    await page.getByRole("button", { name: /^Next/ }).click();
+    await expect(valueButton(page, 0, 0)).toHaveAttribute("aria-pressed", "false");
+    await expect(text).toHaveText("");
+    expect(await boxes()).toEqual(empty);
+
+    // Only Complete the Card has it.
+    await chooseDrill(page, "Find a Set");
+    await expect(line).toBeHidden();
+  });
+}
 
 test("a Hinted solve is solved, but not first-try", async ({ page }) => {
   const { answer } = await open(page, "c6");
@@ -131,7 +169,7 @@ test("axe: no serious or critical violations, including after a wrong Value", as
   const { answer } = await open(page, "c4");
   await checkAxe(page);
   await valueButton(page, 3, (answer[3] + 2) % 3).click();
-  await expect(page.getByRole("status")).toContainText("Not that one");
+  await expect(page.getByRole("status")).toContainText("Wrong: ");
   await valueButton(page, 0, answer[0]).click();
   await checkAxe(page);
 });
@@ -139,7 +177,7 @@ test("axe: no serious or critical violations, including after a wrong Value", as
 // The board shows the tray and the Value grid whole: no scroll box inside
 // it. On a window too short for that (Value buttons under 44px, Eric's
 // rule for every Drill), the page scrolls, and scrolled down to the board
-// the given cards, the Values, the status line and the buttons all fit.
+// the given cards, the Values, the buttons and the Hint line all fit.
 const EVIDENCE = process.env.EVIDENCE_DIR;
 async function expectAllOnScreen(page, where) {
   const m = await page.evaluate(() => {
@@ -148,7 +186,7 @@ async function expectAllOnScreen(page, where) {
     const board = document.getElementById("board");
     return {
       inner: board.scrollHeight - board.clientHeight,
-      items: [...document.querySelectorAll("#given .card, #values .value, #status"), ...document.querySelectorAll(".actions button")].filter(shown).map(box),
+      items: [...document.querySelectorAll("#given .card, #values .value, #hint-line"), ...document.querySelectorAll(".actions button")].filter(shown).map(box),
       values: [...document.querySelectorAll("#values .value")].map(box),
       given: [...document.querySelectorAll("#given .card")].map(box),
       innerWidth,
@@ -196,7 +234,7 @@ for (const viewport of [SIZES.phoneShort, SIZES.phone, SIZES.laptopShort, SIZES.
 // A window so short that even the scrolled board has no room for the tray
 // and the Value grid together: the gameplay grows to hold them, so nothing
 // is covered (the Hint and Next row covered the last Values), and the page
-// scrolls further. Under about 300px tall the Value grid, status line and
+// scrolls further. Under about 300px tall the Value grid, Hint line and
 // buttons cannot all be on screen at once: each Value, scrolled to, is
 // whole and uncovered, and at the bottom so are the last row and Next.
 // The tray's cards stay at least 33px wide (3/4 of 44px).

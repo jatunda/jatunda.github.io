@@ -60,7 +60,7 @@
   // - answerBy: "cards" (pick Spread cards) or "values" (name each Value of
   //   the completing card). See ANSWERS.
   // - pickSize: how many Spread cards make one answer ("cards" Drills).
-  // - explains: a wrong answer comes with a reason (Drills 1-3).
+  // - explains: a wrong answer comes with a reason (every Drill).
   // - noSetCall: you may also answer with a No Set call ({ noSet: true }).
   // - generate(level, size, rng): returns { given, spread, hasSet }; null
   //   for a Drill that doesn't serve Puzzles.
@@ -71,9 +71,9 @@
     { id: "complete-the-card", name: "Complete the Card", spreadSizes: null, answerBy: "values", pickSize: null, explains: true, noSetCall: false, generate: completeTheCard, game: false, hint: valueHint },
     { id: "pick-the-completer", name: "Pick the Completer", spreadSizes: { easy: 3, medium: 6, hard: 9 }, answerBy: "cards", pickSize: 1, explains: true, noSetCall: false, generate: pickTheCompleter, game: false, hint: completerHint },
     { id: "pair-up", name: "Pair Up", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 2, explains: true, noSetCall: false, generate: pairUp, game: false, hint: pairHint },
-    { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: false, generate: findASet, game: false, hint: setHint },
-    { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: setOrNoSet, game: false, hint: noHints },
-    { id: "full-game", name: "Full Game", spreadSizes: null, answerBy: "cards", pickSize: 3, explains: false, noSetCall: true, generate: null, game: true, hint: gameHint },
+    { id: "find-a-set", name: "Find a Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: true, noSetCall: false, generate: findASet, game: false, hint: setHint },
+    { id: "set-or-no-set", name: "Set or No Set", spreadSizes: { easy: 6, medium: 9, hard: 12 }, answerBy: "cards", pickSize: 3, explains: true, noSetCall: true, generate: setOrNoSet, game: false, hint: noHints },
+    { id: "full-game", name: "Full Game", spreadSizes: null, answerBy: "cards", pickSize: 3, explains: true, noSetCall: true, generate: null, game: true, hint: gameHint },
   ];
   for (const d of DRILLS) {
     d.levels = d.spreadSizes ? LEVELS.filter((l) => l in d.spreadSizes) : [];
@@ -171,12 +171,16 @@
     );
   }
 
-  // The message for a wrong trio, from its failureReason, e.g. "Not a Set:
-  // two are green but one is red. Try again."
+  // The toast for a wrong trio, from its failureReason: one short part per
+  // broken attribute, naming the Value two of the cards share, e.g.
+  // "Wrong: 2 are red, 2 are diamonds" or "Wrong: 2 have 3 symbols".
   function wrongTrioMessage(reason) {
-    const parts = reason.map(twoButOne);
-    const last = parts.pop();
-    return `Not a Set: ${parts.length ? `${parts.join(", ")}, and ${last}` : last}. Try again.`;
+    return `Wrong: ${reason.map(twoAre).join(", ")}`;
+  }
+
+  // The toast for a wrong No Set call.
+  function wrongNoSetMessage() {
+    return "Wrong: there is a Set";
   }
 
   // A Value in words after "has" (a number: "1 symbol", "2 symbols") or
@@ -188,14 +192,14 @@
     return String(value);
   }
 
-  // "two are green but one is red" for one broken attribute.
-  function twoButOne({ attribute, values }) {
-    const [x, y, z] = values;
-    const two = x === y || x === z ? x : y;
-    const one = values.find((v) => v !== two);
-    if (attribute === "number") return `two have ${valuePhrase(attribute, two)} but one has ${one}`;
-    if (attribute === "shape") return `two are ${two}s but one is ${valuePhrase(attribute, one)}`;
-    return `two are ${two} but one is ${one}`;
+  // "2 are green" for one broken attribute: the Value two cards share
+  // ("2 have 3 symbols", "2 are diamonds").
+  function twoAre({ attribute, values }) {
+    const [x, y] = values;
+    const two = x === y || x === values[2] ? x : y;
+    if (attribute === "number") return `2 have ${valuePhrase(attribute, two)}`;
+    if (attribute === "shape") return `2 are ${two}s`;
+    return `2 are ${two}`;
   }
 
   // Cards that differ from `card` on exactly one attribute: its 8 near misses.
@@ -367,14 +371,30 @@
     return { attribute, values: [name(a[i]), name(b[i])], answer: name(completingCard(a, b)[i]) };
   }
 
-  // The message for a wrong Value, from its ruleReason. It never names the
-  // right Value, e.g. "Not that one: red and green are different, so the
-  // third card is the other color."
+  // The toast for a wrong Value, from its ruleReason. Where the two given
+  // Values differ it never names the right Value: "Wrong: red and green are
+  // different, so it's the third color". Where they match it is the same
+  // Value: "Wrong: both are oval, so it's oval too".
   function wrongValueMessage({ attribute, values }) {
     const [x, y] = values;
-    if (x === y) return `Not that one: both cards have the same ${attribute}, so the third card does too.`;
-    const verb = attribute === "color" ? "is" : "has";
-    return `Not that one: ${x} and ${y} are different, so the third card ${verb} the other ${attribute}.`;
+    if (x !== y) return `Wrong: ${x} and ${y} are different, so it's the third ${attribute}`;
+    if (attribute === "number") return `Wrong: both have ${valuePhrase(attribute, x)}, so it has ${valuePhrase(attribute, x)} too`;
+    return `Wrong: both are ${x}, so it's ${x} too`;
+  }
+
+  // Complete the Card's Hint reasoning for one attribute, from its
+  // ruleReason: "Both cards are red, so the third is red too." / "Red and
+  // green are different, so the third is purple." / "1 and 2 are
+  // different, so the third has 3 symbols."
+  function hintReasoning({ attribute, values, answer }) {
+    const [x, y] = values;
+    const verb = attribute === "number" ? "has" : "is";
+    if (x === y) {
+      const same = attribute === "number" ? valuePhrase(attribute, x) : x;
+      return `Both cards ${attribute === "number" ? "have" : "are"} ${same}, so the third ${verb} ${same} too.`;
+    }
+    const capital = x.charAt(0).toUpperCase() + x.slice(1);
+    return `${capital} and ${y} are different, so the third ${verb} ${valuePhrase(attribute, answer)}.`;
   }
 
   // How each kind of answer (a Drill's answerBy) is checked and revealed.
@@ -444,7 +464,8 @@
     const row = unsolved[0];
     const attribute = ATTRIBUTES[row];
     const value = completingCard(puzzle.given[0], puzzle.given[1])[row];
-    return hintOf({ fill: { row, attribute, value }, message: attributeHint(attribute, value) });
+    const [a, b] = puzzle.given;
+    return hintOf({ fill: { row, attribute, value }, message: hintReasoning(ruleReason(a, b, row)) });
   }
 
   // Pick the Completer, Medium and Hard: name one attribute of the
@@ -528,7 +549,8 @@
   // A game is a value: { deck, table, setsFound, wrongPicks, wrongNoSetCalls,
   // over }. deck is the undealt cards, top first; table is the cards in play,
   // in their places on screen. findSet and callNoSet return
-  // { correct, game } with a new game value and never change the old one.
+  // { correct, game } with a new game value and never change the old one;
+  // a wrong trio from findSet also comes with its { reason } (failureReason).
   const TABLE_SIZE = 12;
 
   function newGame(rng) {
@@ -553,7 +575,10 @@
   function findSet(game, picks) {
     refuseIfOver(game);
     const cards = pickedCards(game.table, picks, SET_SIZE);
-    if (!cards || !isSet(...cards)) return { correct: false, game: { ...game, wrongPicks: game.wrongPicks + 1 } };
+    if (!cards || !isSet(...cards)) {
+      const wrong = { correct: false, game: { ...game, wrongPicks: game.wrongPicks + 1 } };
+      return cards ? { ...wrong, reason: failureReason(...cards) } : wrong;
+    }
     const refill = game.table.length - SET_SIZE < TABLE_SIZE && game.deck.length >= SET_SIZE;
     const deck = game.deck.slice();
     const table = refill
@@ -711,6 +736,9 @@
   // planCount (a Full Game), the cards' size at planCount cards decides,
   // so the page does not start scrolling as the table grows. Passing
   // scroll (true or false) keeps the page as it is (a Full Game's growth).
+  // decideHeight, where given, is the board's height that decides on
+  // scrolling in place of height (the page passes the room the board had
+  // with the status line, so no window's cards get smaller than then).
   // Where even scrollArea makes the cards too small (a very short window),
   // the board grows (see growLayout), and the page makes it boardHeight
   // tall. With planCount, it grows at the deal for planCount cards, so
@@ -720,10 +748,11 @@
   // Takes chooseLayout's options and returns its layout with scroll: true
   // or false, and boardHeight: the height of the board it is for (height,
   // scrollArea's height, or taller where the board grows).
-  function chooseLayoutOrScroll({ scrollArea, scroll, ...options }) {
+  function chooseLayoutOrScroll({ scrollArea, scroll, decideHeight, ...options }) {
     const fit = chooseLayout(options);
     if (scroll === undefined) {
-      const planned = options.planCount ? chooseLayout({ ...options, count: options.planCount }) : fit;
+      const decide = decideHeight === undefined ? options : { ...options, height: decideHeight };
+      const planned = chooseLayout(options.planCount ? { ...decide, count: options.planCount } : decide);
       scroll = tooSmall(planned);
     }
     if (!scroll) return { ...fit, scroll: false, boardHeight: options.height };
@@ -854,7 +883,7 @@
   }
 
   return {
-    ALL_CARDS, SET_SIZE, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, wrongTrioMessage, wrongValueMessage, cardName,
+    ALL_CARDS, SET_SIZE, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, wrongTrioMessage, wrongNoSetMessage, wrongValueMessage, hintReasoning, cardName,
     LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings, resolveSettings, instructionsOpen, parseInstructions,
     createRng, generatePuzzle, checkAnswer, revealAnswer, nextHint,
     statsKey, computeStats,

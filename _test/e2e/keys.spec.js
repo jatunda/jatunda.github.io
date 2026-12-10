@@ -124,7 +124,7 @@ test("after a mouse click on a card, Space is the No Set call and does not toggl
   await expect(card).toBeFocused();
   await expect(card).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Space");
-  await expect(status(page)).toHaveText("There is a Set here. Keep looking.");
+  await expect(status(page)).toHaveText("Wrong: there is a Set");
   await expect(card).toHaveAttribute("aria-pressed", "true");
 });
 

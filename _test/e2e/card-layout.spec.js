@@ -160,7 +160,6 @@ test("a long wrong-answer message and a selection do not move the cards", async 
   await expect(spreadCards(page)).toHaveCount(9);
   const before = await places(page);
   const status = page.getByRole("status");
-  const statusBox = await status.boundingBox();
   // A wrong card: the message names every attribute that is off.
   const given = await page.getByRole("group", { name: "Given cards" }).getByRole("img").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   const [a, b] = given.map(parse);
@@ -168,10 +167,8 @@ test("a long wrong-answer message and a selection do not move the cards", async 
   const offBy = (c) => [0, 1, 2, 3].filter((i) => (a[i] + b[i] + c[i]) % 3 !== 0).length;
   const worst = values.reduce((best, c, i) => (offBy(c) > offBy(values[best]) ? i : best), 0);
   await spreadCards(page).nth(worst).click();
-  await expect(status).toHaveText(/^Not a Set: .*, and .*\. Try again\.$/);
-  // The message fits its two-line room, and nothing moved.
-  expect(await status.evaluate((e) => e.scrollHeight <= e.clientHeight)).toBe(true);
-  expect(await status.boundingBox()).toEqual(statusBox);
+  await expect(status).toHaveText(/^Wrong: .*, /);
+  await expect(page.locator("#toast")).toBeVisible();
   await expect(spreadCards(page).and(page.locator(".wrong"))).toHaveCount(0); // the flash ends
   // and the picked card has slid back down (its lift is a short transition).
   await expect.poll(() => spreadCards(page).evaluateAll((bs) => bs.some((b) => b.getAnimations().length))).toBe(false);
@@ -330,8 +327,8 @@ for (const viewport of [SIZES.laptopTall, SIZES.tablet, SIZES.phone]) {
 
 // A window too short for cards of a usable size (Eric's decision): the
 // page scrolls, so the header, Instructions and deck count can go off the
-// top, and the board is sized so that, scrolled to it, the cards, status
-// line and buttons all fit the window. The cards never leave the board.
+// top, and the board is sized so that, scrolled to it, the cards and
+// buttons all fit the window. The cards never leave the board.
 const MIN_CARD_SIDE = 44;
 async function expectPlayableAfterScroll(page, where, minSide = MIN_CARD_SIDE) {
   await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));
@@ -341,7 +338,7 @@ async function expectPlayableAfterScroll(page, where, minSide = MIN_CARD_SIDE) {
     return {
       board: box(document.getElementById("board")),
       cards: [...document.querySelectorAll("#board .card")].filter(shown).map(box),
-      controls: [document.getElementById("status"), ...document.querySelectorAll(".actions button")].filter(shown).map(box),
+      controls: [...document.querySelectorAll(".actions button")].filter(shown).map(box),
       innerWidth,
       innerHeight,
     };
@@ -592,7 +589,7 @@ for (const viewport of [SIZES.veryShortSmall, SIZES.veryShort, SIZES.veryShortWi
 
 // A Full Game on a window where 18 cards of 44px need a grown board: the
 // board grows at the deal for 18 cards, so scrolled to the bottom, new
-// lines keep the status line and No Set on screen (QA: at 280x400 the
+// lines keep the buttons on screen (QA: at 280x400 the
 // board grew at 18 cards and pushed them below the window); where 21
 // cards grow it further, the page follows No Set.
 for (const viewport of [SIZES.phoneSmall, SIZES.tiny, SIZES.veryShort]) {
@@ -604,7 +601,7 @@ for (const viewport of [SIZES.phoneSmall, SIZES.tiny, SIZES.veryShort]) {
         return r.top >= 0 && r.bottom <= innerHeight;
       });
 
-    test("scrolled to the bottom, No Set calls up to 21 cards keep the status line and No Set on screen", async ({ page }) => {
+    test("scrolled to the bottom, No Set calls up to 21 cards keep the buttons on screen", async ({ page }) => {
       await page.addInitScript(stackTheDeck, { top: CAP_18 });
       await page.goto("/set_trainer.html?seed=c4");
       await chooseDrill(page, "Full Game");
@@ -612,16 +609,15 @@ for (const viewport of [SIZES.phoneSmall, SIZES.tiny, SIZES.veryShort]) {
       await afterLayout(page);
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
       expect(await page.evaluate(() => scrollY), "the page is scrolled").toBeGreaterThan(0);
-      const statusTop = () => page.locator("#status").evaluate((el) => el.getBoundingClientRect().top);
-      const atDeal = await statusTop();
+      const buttonsTop = () => page.locator("#no-set").evaluate((el) => el.getBoundingClientRect().top);
+      const atDeal = await buttonsTop();
       for (const count of [15, 18, 21]) {
         // Clicked from script: Playwright's click would scroll to it.
         await page.locator("#no-set").evaluate((el) => el.click());
         await expect(spreadCards(page)).toHaveCount(count);
         await afterLayout(page);
         // Up to 18 cards the board neither grows nor shrinks.
-        if (count <= 18) expect(await statusTop(), `${count} cards: the status line where it was at the deal`).toBe(atDeal);
-        expect(await onScreen(page, "#status"), `${count} cards: the status line on screen`).toBe(true);
+        if (count <= 18) expect(await buttonsTop(), `${count} cards: the buttons where they were at the deal`).toBe(atDeal);
         expect(await onScreen(page, "#no-set"), `${count} cards: No Set on screen`).toBe(true);
         if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/p1-${viewport.width}x${viewport.height}-full-game-${count}-bottom.png` });
       }

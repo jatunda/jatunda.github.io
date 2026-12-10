@@ -22,24 +22,18 @@ function parse(name) {
 
 const isSet = (a, b, c) => [0, 1, 2, 3].every((i) => (a[i] + b[i] + c[i]) % 3 === 0);
 
-// The message for a trio of card values that is not a Set, e.g. "Not a Set:
-// two are green but one is red, and two are solid but one is empty. Try again."
+// The toast for a trio of card values that is not a Set: for each broken
+// attribute, the Value two cards share, e.g. "Wrong: 2 are green, 2 are
+// solid" or "Wrong: 2 have 3 symbols, 2 are ovals".
 function wrongTrioText(trio) {
   const parts = [];
   for (let i = 0; i < 4; i++) {
     const vs = trio.map((c) => c[i]);
     if (new Set(vs).size !== 2) continue;
-    const two = vs.find((v) => vs.filter((w) => w === v).length === 2);
-    const [t, o] = [WORDS[i][two], WORDS[i][vs.find((v) => v !== two)]];
-    parts.push([
-      `two have ${t} ${t === "1" ? "symbol" : "symbols"} but one has ${o}`,
-      `two are ${t}s but one is ${o === "oval" ? "an" : "a"} ${o}`,
-      `two are ${t} but one is ${o}`,
-      `two are ${t} but one is ${o}`,
-    ][i]);
+    const t = WORDS[i][vs.find((v) => vs.filter((w) => w === v).length === 2)];
+    parts.push([`2 have ${t} ${t === "1" ? "symbol" : "symbols"}`, `2 are ${t}s`, `2 are ${t}`, `2 are ${t}`][i]);
   }
-  const last = parts.pop();
-  return `Not a Set: ${parts.length ? parts.join(", ") + ", and " + last : last}. Try again.`;
+  return `Wrong: ${parts.join(", ")}`;
 }
 
 // Indices of the first trio that is (or isn't) a Set.
@@ -129,6 +123,7 @@ function stackTheDeck({ top, only = false }) {
 // waiting in real time.
 const AUTO_ADVANCE_MS = 1500;
 const WRONG_FLASH_MS = 900;
+const TOAST_MS = 2500;
 const autoAdvance = (page) => page.clock.runFor(AUTO_ADVANCE_MS);
 
 // Resolves once the page has had the chance to lay out again: a
@@ -178,7 +173,10 @@ async function readStats(page) {
 // axe.runPartial and then axe.finishRun in a new blank page, which takes
 // about as long again. The page has no frames, so the results are the same.
 async function checkAxe(page, { include } = {}) {
-  const builder = new AxeBuilder({ page }).setLegacyMode();
+  // The toast is left out: it says again what the live region says, and
+  // while it fades its contrast drops by design (white on --wrong, 6.5:1,
+  // when it shows in full).
+  const builder = new AxeBuilder({ page }).setLegacyMode().exclude("#toast");
   if (include) builder.include(include);
   const results = await builder.analyze();
   const bad = results.violations.filter((v) => ["serious", "critical"].includes(v.impact));
@@ -186,4 +184,4 @@ async function checkAxe(page, { include } = {}) {
   return results;
 }
 
-module.exports = { checkAxe, CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, WRONG_FLASH_MS, autoAdvance };
+module.exports = { checkAxe, CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, WRONG_FLASH_MS, TOAST_MS, autoAdvance };

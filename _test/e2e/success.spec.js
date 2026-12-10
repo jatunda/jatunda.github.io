@@ -87,12 +87,22 @@ test("Confetti On: a wrong pick never adds the confetti layer", async ({ page })
   await page.goto("/set_trainer.html?seed=c1");
   await setChoice(page, "Confetti", "On");
   await pick(page, false);
-  await expect(page.getByRole("status")).toContainText("Not a Set");
+  await expect(page.getByRole("status")).toContainText("Wrong: ");
   await page.clock.runFor(300);
   expect(await page.evaluate(() => window.__confetti)).toBe(false);
 });
 
-test("Confetti On: a correct No Set call adds the confetti layer", async ({ page }) => {
+test("Confetti On: a correct No Set call adds the confetti layer, starting at the No Set button", async ({ page }) => {
+  // Records where the first pieces are drawn (each piece is drawn at its
+  // place with translate).
+  await page.addInitScript(() => {
+    window.__pieces = [];
+    const translate = CanvasRenderingContext2D.prototype.translate;
+    CanvasRenderingContext2D.prototype.translate = function (x, y) {
+      if (window.__pieces.length < 14) window.__pieces.push([x, y]);
+      return translate.call(this, x, y);
+    };
+  });
   for (let n = 0; ; n++) {
     expect(n, "a seed with no Set").toBeLessThan(30);
     await page.goto(`/set_trainer.html?seed=c2-${n}`);
@@ -103,6 +113,15 @@ test("Confetti On: a correct No Set call adds the confetti layer", async ({ page
   await setChoice(page, "Confetti", "On");
   await page.getByRole("button", { name: /^No Set/ }).click();
   await expect(confetti(page)).toHaveCount(1);
+  await expect.poll(() => page.evaluate(() => window.__pieces.length)).toBe(14);
+  // In its first frame a piece moves at most 30px from where it starts.
+  const box = await page.getByRole("button", { name: /^No Set/ }).boundingBox();
+  for (const [x, y] of await page.evaluate(() => window.__pieces)) {
+    expect(x, "a piece starts across the No Set button").toBeGreaterThanOrEqual(box.x - 30);
+    expect(x).toBeLessThanOrEqual(box.x + box.width + 30);
+    expect(y, "a piece starts on the No Set button").toBeGreaterThanOrEqual(box.y - 30);
+    expect(y).toBeLessThanOrEqual(box.y + box.height + 30);
+  }
 });
 
 test("Sound On: a solve chimes", async ({ page }) => {

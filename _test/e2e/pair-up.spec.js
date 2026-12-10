@@ -104,6 +104,6 @@ test("axe: no serious or critical violations, including after a wrong pair", asy
   await checkAxe(page);
   await spreadCards(page).nth(wrong[0]).click();
   await spreadCards(page).nth(wrong[1]).click();
-  await expect(page.getByRole("status")).toContainText("Not a Set");
+  await expect(page.getByRole("status")).toContainText("Wrong: ");
   await checkAxe(page);
 });

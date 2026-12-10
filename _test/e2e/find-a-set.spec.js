@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { checkAxe, parse, isSet, findTrio, pressCard, hintButton, revealButton, autoAdvance, WRONG_FLASH_MS } = require("./helpers");
+const { checkAxe, parse, isSet, findTrio, wrongTrioText, pressCard, hintButton, revealButton, autoAdvance, WRONG_FLASH_MS } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 async function readSpread(page) {
@@ -35,8 +35,8 @@ test("a wrong pick flashes red and the Puzzle stays up", async ({ page }) => {
   for (const i of trio) await cards.nth(i).click();
 
   for (const i of trio) await expect(cards.nth(i)).toHaveClass(/wrong/);
-  // Find a Set gives no explanation, only "Not a Set".
-  await expect(page.getByRole("status")).toHaveText("Not a Set. Try again.");
+  // Find a Set explains too (polish 2): what broke the Set.
+  await expect(page.getByRole("status")).toHaveText(wrongTrioText(trio.map((i) => values[i])));
   // Selection clears for a retry; the same Spread is still shown.
   await page.clock.runFor(WRONG_FLASH_MS);
   for (const i of trio) await expect(cards.nth(i)).toHaveAttribute("aria-pressed", "false");

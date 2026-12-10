@@ -4,7 +4,6 @@ const { SIZES } = require("./sizes");
 
 const settingsButton = (page) => page.getByRole("button", { name: "Settings" });
 const popover = (page) => page.getByRole("dialog", { name: "Settings" });
-const spread = (page) => page.getByRole("group", { name: "Spread" });
 // The radio for one choice of one setting, e.g. choice(page, "Shake", "On").
 const choice = (page, setting, label) => popover(page).getByRole("group", { name: setting }).getByRole("radio", { name: label });
 
@@ -14,18 +13,21 @@ async function openSettings(page) {
 }
 
 // Picks three cards that are not a Set (Find a Set, 9 cards).
+// Picks a wrong trio and returns each picked card's animation, read at
+// once (tapped from script, so before the short shake ends).
 async function pickWrong(page) {
   await expect(spreadCards(page)).toHaveCount(9);
   const trio = findTrio((await cardNames(page)).map(parse), false);
-  for (const i of trio) await spreadCards(page).nth(i).click();
+  return page.evaluate((trio) => {
+    const cards = [...document.querySelectorAll("#spread .card")];
+    for (const i of trio) cards[i].click();
+    return trio.map((i) => {
+      const s = getComputedStyle(cards[i]);
+      return { name: s.animationName, duration: s.animationDuration };
+    });
+  }, trio);
 }
-
-// The Spread's running animation, read while a wrong pick shows.
-const spreadAnimation = (page) =>
-  spread(page).evaluate((el) => {
-    const s = getComputedStyle(el);
-    return { name: s.animationName, duration: s.animationDuration };
-  });
+const shaking = { name: "shake", duration: "0.3s" };
 
 test("the Settings button opens a popover; Esc closes it and focus returns to the button", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=s1");
@@ -159,17 +161,14 @@ test("Shake On still shakes with reduced motion", async ({ page }) => {
   await openSettings(page);
   await choice(page, "Shake", "On").check();
   await page.keyboard.press("Escape");
-  await pickWrong(page);
-  await expect(spread(page)).toHaveClass(/shake/);
-  expect(await spreadAnimation(page)).toEqual({ name: "shake", duration: "0.4s" });
+  expect(await pickWrong(page)).toEqual([shaking, shaking, shaking]);
 });
 
 test("Shake on Device default does not shake with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/set_trainer.html?seed=w1");
-  await pickWrong(page);
-  await expect(page.getByRole("status")).toContainText("Not a Set");
-  expect((await spreadAnimation(page)).name).toBe("none");
+  expect((await pickWrong(page)).map((a) => a.name)).toEqual(["none", "none", "none"]);
+  await expect(page.getByRole("status")).toContainText("Wrong: ");
 });
 
 test("Shake Off does not shake", async ({ page }) => {
@@ -177,18 +176,16 @@ test("Shake Off does not shake", async ({ page }) => {
   await openSettings(page);
   await choice(page, "Shake", "Off").check();
   await page.keyboard.press("Escape");
-  await pickWrong(page);
-  await expect(page.getByRole("status")).toContainText("Not a Set");
-  expect((await spreadAnimation(page)).name).toBe("none");
+  expect((await pickWrong(page)).map((a) => a.name)).toEqual(["none", "none", "none"]);
+  await expect(page.getByRole("status")).toContainText("Wrong: ");
 });
 
 test("a setting on Device default follows the device when it changes", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=w1");
   // The device asks for reduced motion after the page has loaded.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await pickWrong(page);
-  await expect(page.getByRole("status")).toContainText("Not a Set");
-  expect((await spreadAnimation(page)).name).toBe("none");
+  expect((await pickWrong(page)).map((a) => a.name)).toEqual(["none", "none", "none"]);
+  await expect(page.getByRole("status")).toContainText("Wrong: ");
 });
 
 // The popover lies inside the window and does not cover its button.

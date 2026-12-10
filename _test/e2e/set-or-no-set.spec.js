@@ -60,8 +60,8 @@ test("Space makes the call; a wrong call buzzes and you keep looking", async ({ 
   const { names, values } = await open(page, "s3-", true);
   // The Level button just clicked still has focus; Space works all the same.
   await page.keyboard.press("Space");
-  await expect(status(page)).toHaveText("There is a Set here. Keep looking.");
-  await expect(page.getByRole("group", { name: "Spread" })).toHaveClass(/shake/);
+  await expect(status(page)).toHaveText("Wrong: there is a Set");
+  await expect(noSetButton(page)).toHaveClass(/shake/);
   await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
   expect(await cardNames(page)).toEqual(names);
 
@@ -112,6 +112,6 @@ test("axe: no serious or critical violations, including after a wrong call", asy
   await open(page, "s7-", true, "Hard", 12);
   await checkAxe(page);
   await noSetButton(page).click();
-  await expect(status(page)).toContainText("Keep looking");
+  await expect(status(page)).toHaveText("Wrong: there is a Set");
   await checkAxe(page);
 });

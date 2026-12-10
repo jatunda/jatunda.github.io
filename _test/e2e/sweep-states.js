@@ -37,7 +37,7 @@ async function openSweepPage(page) {
 // Returns { top, m, seen }: the measures at the top of the page, scrolled
 // past the header to the board when the page scrolls (else top again), and,
 // on a very short window where not everything is on screen, whether each
-// card, Value, the status line and each button can be scrolled to, whole
+// card, Value, the Hint line and each button can be scrolled to, whole
 // and uncovered. Ends scrolled back to the top.
 // reach (for the QA tools, _test/qa): also returns unreachable, the names
 // of those that cannot be scrolled to whole and uncovered, on any window.
@@ -105,7 +105,7 @@ const playState = (page, steps, veryShort, { reach = false } = {}) =>
           spread: all("#spread .card").map(box),
           tray: all("#given .card").map(box),
           values: all("#values .value").map(box),
-          controls: [...all("#status"), ...all(".actions button")].map(box),
+          controls: [...all("#hint-line"), ...all(".actions button")].map(box),
           board: box(document.getElementById("board")),
           nextHit: next && shown(next) ? uncovered(next) : null,
         };
@@ -117,7 +117,7 @@ const playState = (page, steps, veryShort, { reach = false } = {}) =>
         document.getElementById("board").scrollIntoView({ block: "start" });
         m = measure();
       }
-      const ITEMS = "#spread .card, #given .card, #values .value, #status, .actions button";
+      const ITEMS = "#spread .card, #given .card, #values .value, #hint-line, .actions button";
       const reachable = (el) => {
         el.scrollIntoView({ block: "nearest" });
         return inWindow(el.getBoundingClientRect()) && uncovered(el);

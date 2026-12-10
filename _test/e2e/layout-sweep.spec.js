@@ -6,7 +6,7 @@ const { SIZES, BOUNDARIES, LAYOUT_SWEEP, VERY_SHORT, label } = require("./sizes"
 // cards) at every window in LAYOUT_SWEEP, against the spec's layout rules
 // ("Card layout"):
 // - the page never scrolls sideways;
-// - where the page does not scroll, every card, Value, the status line
+// - where the page does not scroll, every card, Value, the Hint line
 //   and the buttons are inside the window;
 // - where it scrolls, scrolled past the header to the board, they all fit
 //   the window, and Next is not covered;
@@ -16,7 +16,7 @@ const { SIZES, BOUNDARIES, LAYOUT_SWEEP, VERY_SHORT, label } = require("./sizes"
 // 42px on 360 to 390px wide phones, a 500x400 window, or a very short
 // window whose board grows for 18 cards (480x260: 3 rows, too narrow for 7
 // columns of 44px cards). On a very short window, where the cards (or
-// Complete the Card's Values), the status line and the buttons cannot all
+// Complete the Card's Values), the Hint line and the buttons cannot all
 // show at once at their minimum size, the board grows, so each card,
 // Value and button can be scrolled to, whole and uncovered.
 const MIN_SIDE = 44;
@@ -40,12 +40,12 @@ async function expectLaidOut(page, size, where, steps) {
   const { top, m, seen } = await playState(page, steps, VERY_SHORT.includes(size));
   expect.soft(top.scrollWidth, `${where}: no sideways scroll`).toBeLessThanOrEqual(top.innerWidth);
   // The cards and Values stay inside the board: the room the Instructions,
-  // status line and buttons leave, so nothing sits under them.
+  // buttons and Hint line leave, so nothing sits under them.
   const inBoard = (r) => r.left >= m.board.left - 1 && r.top >= m.board.top - 1 && r.right <= m.board.right + 1 && r.bottom <= m.board.bottom + 1;
   for (const [i, r] of [...m.spread, ...m.tray, ...m.values].entries()) expect.soft(inBoard(r), `${where}: card or Value ${i} inside the board (${JSON.stringify(r)})`).toBe(true);
   const items = [...m.spread, ...m.tray, ...m.values, ...m.controls];
   if (seen) {
-    // A grown board: each card, Value, the status line and each button,
+    // A grown board: each card, Value, the Hint line and each button,
     // scrolled to, whole and uncovered.
     expect.soft(seen, `${where}: each card, Value and button can be scrolled to, whole and uncovered`).toEqual(seen.map(() => true));
   } else {

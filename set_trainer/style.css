@@ -725,47 +725,105 @@ h1,
   display: none;
 }
 
-/* Wrong pick: only the answer area shakes (page.js adds .shake only when
-   the Shake setting resolves to on, so On shakes even under reduced
-   motion). */
-.values.shake,
-.spread.shake {
-  animation: shake 0.4s ease-in-out;
+/* A wrong answer: only what was wrong shakes (the picked cards, the wrong
+   Value or No Set), about 3px side to side, 4 wiggles in 0.3s. page.js adds
+   .shake only when the Shake setting resolves to on, so On shakes even
+   under reduced motion. It moves with translate, so a picked card's lift
+   (transform) stays, and the layout never changes. */
+.shake {
+  animation: shake 0.3s linear;
 }
 @keyframes shake {
-  0%, 100% { transform: translateX(0); }
-  20%, 60% { transform: translateX(-8px); }
-  40%, 80% { transform: translateX(8px); }
+  0%, 100% { translate: 0; }
+  12.5%, 37.5%, 62.5%, 87.5% { translate: -3px; }
+  25%, 50%, 75% { translate: 3px; }
 }
 
-/* The status line and the buttons. Where they do not fit side by side,
-   the buttons go to a row of their own, whatever the status says. */
+/* The buttons, and in Complete the Card the Hint line. The Hint line sits
+   left of the buttons where both fit on one row (the room the status line
+   had, so the cards keep their size), else on a row of its own under them:
+   the rows wrap upwards, and the Hint line comes first (.hint-line). */
 .controls {
+  position: relative; /* the toast sits on its top edge */
   flex: none;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: wrap-reverse;
   gap: 6px 12px;
   margin-top: 10px;
 }
-/* A fixed room of two lines, so a long message never moves the cards.
-   page.js makes the font smaller for a message that would not fit. */
-.status {
-  flex: 1 1 14em;
-  display: flex;
-  align-items: center;
-  height: 2.8rem;
+/* The toast for a wrong answer: just above the buttons, over the board's
+   bottom edge. It takes no room and ignores taps, so it never moves or
+   blocks a card or button. It drifts up and fades (page.js hides it after
+   the animation's 2.5s); with reduced motion it only fades. */
+.toast {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 2;
+  width: max-content;
+  max-width: 100%;
   margin: 0;
-  overflow: hidden;
+  padding: 6px 12px;
   font-weight: 600;
+  text-align: center;
+  color: #fff;
+  background: var(--wrong);
+  border-radius: 8px;
+  pointer-events: none;
+  animation: toast 2.5s ease-out forwards;
 }
-.status[data-fit="small"] {
-  font-size: 0.85em;
-  line-height: 1.2;
+@keyframes toast {
+  0% { opacity: 0; transform: translateY(6px); }
+  8% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-24px); }
 }
-.status[data-fit="smaller"] {
-  font-size: 0.75em;
-  line-height: 1.2;
+@keyframes toast-fade {
+  0% { opacity: 0; }
+  8%, 70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation-name: toast-fade;
+  }
+}
+/* The room the status line took (two lines, beside the buttons where they
+   fit, else a row of its own), only while page.js measures the board to
+   decide on scrolling (.deciding). The Hint line is out of the way then. */
+.status-room {
+  display: none;
+  flex: 1 1 14em;
+  height: 2.8rem;
+}
+.app.deciding .status-room {
+  display: block;
+}
+.app.deciding .hint-line {
+  display: none;
+}
+/* Complete the Card's Hint line (see .controls). Every message sits in the
+   same grid cell, all but the shown one unseen, so the line is always the
+   height of the longest at the current width. */
+.hint-line {
+  order: -1;
+  flex: 1 1 14em;
+  display: grid;
+  font-size: 0.9rem;
+  line-height: 1.25;
+  color: var(--muted);
+}
+.hint-line[hidden] {
+  display: none;
+}
+.hint-line > * {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+.hint-line .sizer {
+  visibility: hidden;
 }
 /* Wraps on a narrow screen when three buttons (Set or No Set) don't fit. */
 .actions {

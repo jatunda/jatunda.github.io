@@ -1,5 +1,6 @@
 const { test, expect } = require("@playwright/test");
-const { checkAxe, parse, isSet, findTrio, spreadCards, cardNames, reveal, WRONG_FLASH_MS } = require("./helpers");
+const { checkAxe, parse, isSet, findTrio, hasSet, wrongTrioText, spreadCards, cardNames, givenCards, names, levelButton, chooseDrill, reveal, afterLayout, WRONG_FLASH_MS, TOAST_MS } = require("./helpers");
+const { SIZES, label } = require("./sizes");
 
 const spread = (page) => page.getByRole("group", { name: "Spread" });
 
@@ -28,18 +29,15 @@ async function pickWrong(page) {
   return trio;
 }
 
-test("a wrong pick buzzes, shakes only the card area, then clears for a retry", async ({ page }) => {
+test("a wrong pick buzzes, flashes the picked cards red, then clears for a retry", async ({ page }) => {
   await countBuzzes(page);
   await page.clock.install();
   await page.goto("/set_trainer.html?seed=w1");
   const names = await cardNames(page);
   const trio = await pickWrong(page);
 
-  await expect(spread(page)).toHaveClass(/shake/);
-  await expect(page.locator("main")).not.toHaveClass(/shake/);
-  await expect(page.locator("body")).not.toHaveClass(/shake/);
   for (const i of trio) await expect(spreadCards(page).nth(i)).toHaveClass(/wrong/);
-  await expect(page.getByRole("status")).toContainText("Not a Set");
+  await expect(page.getByRole("status")).toContainText("Wrong: ");
   expect(await page.evaluate(() => window.__buzzes)).toBeGreaterThan(0);
 
   // Red clears, nothing stays selected, same Puzzle.
@@ -48,7 +46,6 @@ test("a wrong pick buzzes, shakes only the card area, then clears for a retry", 
     await expect(spreadCards(page).nth(i)).not.toHaveClass(/wrong/);
     await expect(spreadCards(page).nth(i)).toHaveAttribute("aria-pressed", "false");
   }
-  await expect(spread(page)).not.toHaveClass(/shake/);
   expect(await cardNames(page)).toEqual(names);
 });
 
@@ -57,7 +54,7 @@ test("muted: a wrong pick makes no sound", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=w1");
   await page.getByRole("button", { name: "Mute" }).click();
   await pickWrong(page);
-  await expect(page.getByRole("status")).toContainText("Not a Set");
+  await expect(page.getByRole("status")).toContainText("Wrong: ");
   expect(await page.evaluate(() => window.__buzzes)).toBe(0);
 });
 
@@ -107,17 +104,17 @@ test("a second wrong pick is announced again", async ({ page }) => {
   await page.goto("/set_trainer.html?seed=w1");
   const status = page.getByRole("status");
   const trio = await pickWrong(page);
-  await expect(status).toContainText("Not a Set");
+  await expect(status).toContainText("Wrong: ");
   await page.clock.runFor(WRONG_FLASH_MS);
   await expect(spreadCards(page).nth(trio[0])).toHaveAttribute("aria-pressed", "false");
 
   // The message stays up until the next attempt starts, then clears, so the
   // same text is a fresh change for screen readers.
-  await expect(status).toContainText("Not a Set");
+  await expect(status).toContainText("Wrong: ");
   await spreadCards(page).nth(trio[0]).click();
   await expect(status).toHaveText("");
   for (const i of trio.slice(1)) await spreadCards(page).nth(i).click();
-  await expect(status).toContainText("Not a Set");
+  await expect(status).toContainText("Wrong: ");
 });
 
 test("feedback goes to a polite live region", async ({ page }) => {
@@ -145,4 +142,222 @@ test("axe: no serious or critical violations after Hints and a Reveal", async ({
   await page.locator("#hint").click();
   await expect(spread(page).locator(".revealed")).toHaveCount(3);
   await checkAxe(page);
+});
+
+// --- Feedback without text (spec): the toast, the shake, no resize ---
+
+const toast = (page) => page.locator("#toast");
+const DRILLS = ["Complete the Card", "Pick the Completer", "Pair Up", "Find a Set", "Set or No Set", "Full Game"];
+const PICK_SIZE = { "Pick the Completer": 1, "Pair Up": 2 };
+
+// The Spread indices of a wrong answer with the most broken attributes,
+// so its message is the longest one on offer.
+function longestWrong(given, values, size) {
+  const combos = (from, k) => (k === 0 ? [[]] : from.flatMap((x, n) => combos(from.slice(n + 1), k - 1).map((c) => [x, ...c])));
+  let best = null;
+  for (const picks of combos(values.map((v, i) => i), size)) {
+    const trio = [...given, ...picks.map((i) => values[i])];
+    const broken = [0, 1, 2, 3].filter((a) => new Set(trio.map((c) => c[a])).size === 2).length;
+    if (broken && (!best || broken > best.broken)) best = { picks, broken };
+  }
+  return best.picks;
+}
+
+// Opens a Drill (Hard where it has Levels) and returns the selectors of
+// the elements a wrong answer with the longest message taps, in order.
+async function openForWrong(page, drill) {
+  await page.goto("/set_trainer.html?seed=r1");
+  await chooseDrill(page, drill);
+  if (drill === "Complete the Card") {
+    await expect(givenCards(page)).toHaveCount(2);
+    const [a, b] = (await names(givenCards(page))).map(parse);
+    const right = (6 - a[0] - b[0]) % 3;
+    return [`#values .value-row:nth-child(1) .slot:nth-of-type(${((right + 1) % 3) + 1}) .value`];
+  }
+  if (drill === "Full Game") await expect(spreadCards(page)).toHaveCount(12);
+  else {
+    await levelButton(page, "Hard").click();
+    await expect(levelButton(page, "Hard")).toHaveAttribute("aria-pressed", "true");
+  }
+  const given = (await names(givenCards(page))).map(parse);
+  const values = (await cardNames(page)).map(parse);
+  const picks = longestWrong(given, values, PICK_SIZE[drill] || 3);
+  return picks.map((i) => `#spread .slot:nth-child(${i + 1}) .card`);
+}
+
+// Taps the elements in the page, then a frame later (the toast showing,
+// the wrong elements shaking) returns the layout: the board's box and each
+// card's and Value's place (its slot) and size, and what is showing.
+const tapAndMeasure = (page, selectors) =>
+  page.evaluate(async (selectors) => {
+    for (const s of selectors) document.querySelector(s).click();
+    await new Promise((r) => requestAnimationFrame(r));
+    return measureLayout();
+  }, selectors);
+
+// Installed in the page: the layout a wrong answer must not change.
+function installMeasure() {
+  window.measureLayout = () => {
+    const box = (el) => {
+      const r = el.getBoundingClientRect();
+      return [r.x, r.y, r.width, r.height].join(" ");
+    };
+    const buttons = [...document.querySelectorAll("#board .card, #board .value")];
+    return {
+      board: box(document.getElementById("board")),
+      slots: [...document.querySelectorAll("#board .slot, #given .card")].map(box),
+      sizes: buttons.map((b) => `${b.offsetWidth} ${b.offsetHeight}`),
+      shaking: document.querySelectorAll(".shake").length,
+      toast: document.getElementById("toast").hidden ? null : document.getElementById("toast").textContent,
+    };
+  };
+}
+
+for (const size of [SIZES.phone, SIZES.laptop]) {
+  test.describe(`at ${label(size)}`, () => {
+    test.use({ viewport: size });
+    for (const drill of DRILLS) {
+      test(`${drill}: a wrong answer with a long message moves and resizes no card or Value`, async ({ page }) => {
+        await page.clock.install();
+        await page.addInitScript(installMeasure);
+        const selectors = await openForWrong(page, drill);
+        await afterLayout(page);
+        const before = await page.evaluate(() => measureLayout());
+        const during = await tapAndMeasure(page, selectors);
+        expect(during.toast, "the toast shows").toMatch(/^Wrong: .*, /);
+        expect(during.shaking, "the wrong ones shake").toBe(selectors.length);
+        await afterLayout(page);
+        await page.clock.runFor(TOAST_MS);
+        await expect(toast(page)).toBeHidden();
+        // and the picked cards have slid back down (a short transition).
+        await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+        const after = await page.evaluate(() => measureLayout());
+        for (const [when, m] of [["during", during], ["after", after]]) {
+          expect(m.board, `the board ${when}`).toEqual(before.board);
+          expect(m.slots, `the card and Value places ${when}`).toEqual(before.slots);
+          expect(m.sizes, `the card and Value sizes ${when}`).toEqual(before.sizes);
+        }
+      });
+    }
+  });
+}
+
+test("the toast shows a wrong answer, lets taps through to the card under it, is replaced by the next one and goes after its time", async ({ page }) => {
+  await page.clock.install();
+  await page.setViewportSize(SIZES.phone);
+  await page.goto("/set_trainer.html?seed=w1");
+  // Hard: on this phone its 12 cards reach the bottom of the board.
+  await levelButton(page, "Hard").click();
+  await expect(spreadCards(page)).toHaveCount(12);
+  const values = (await cardNames(page)).map(parse);
+  const first = findTrio(values, false);
+  for (const i of first) await spreadCards(page).nth(i).click();
+  const firstText = wrongTrioText(first.map((i) => values[i]));
+  await expect(toast(page)).toBeVisible();
+  await expect(toast(page)).toHaveText(firstText);
+  // Its text reaches the live region (the toast itself is hidden from it).
+  await expect(page.getByRole("status")).toHaveText(firstText);
+  await expect(toast(page)).toHaveAttribute("aria-hidden", "true");
+
+  // It sits over the board's bottom edge, above the buttons; a tap there
+  // reaches the card underneath (once the red flash is over).
+  await page.clock.runFor(WRONG_FLASH_MS);
+  const under = await page.evaluate(() => {
+    const t = document.getElementById("toast").getBoundingClientRect();
+    const cards = [...document.querySelectorAll("#spread .card")];
+    for (const [i, c] of cards.map((el) => el.getBoundingClientRect()).entries()) {
+      const left = Math.max(t.left, c.left), right = Math.min(t.right, c.right);
+      const top = Math.max(t.top, c.top), bottom = Math.min(t.bottom, c.bottom);
+      if (right - left > 4 && bottom - top > 4) return { i, x: (left + right) / 2, y: (top + bottom) / 2 };
+    }
+    return null;
+  });
+  expect(under, "the toast covers part of a card").not.toBeNull();
+  await page.mouse.click(under.x, under.y);
+  await expect(spreadCards(page).nth(under.i)).toHaveAttribute("aria-pressed", "true");
+  await spreadCards(page).nth(under.i).click(); // and off again
+
+  // A second wrong pick replaces the toast, and starts its time afresh.
+  await page.clock.runFor(1000);
+  // Another wrong trio, with another message.
+  const trios = values.flatMap((x, i) => values.flatMap((y, j) => values.map((z, k) => [i, j, k]))).filter(([i, j, k]) => i < j && j < k);
+  const second = trios.find((t) => !isSet(...t.map((i) => values[i])) && wrongTrioText(t.map((i) => values[i])) !== firstText);
+  for (const i of second) await spreadCards(page).nth(i).click();
+  const secondText = wrongTrioText(second.map((i) => values[i]));
+  await expect(toast(page)).toHaveCount(1);
+  await expect(toast(page)).toHaveText(secondText);
+  // Read at once: a retrying expect would let the page's clock run on.
+  await page.clock.runFor(TOAST_MS - 1000);
+  expect(await toast(page).isVisible(), "the second toast still shows").toBe(true);
+  await page.clock.runFor(1000);
+  expect(await toast(page).isHidden(), "the second toast has gone after its time").toBe(true);
+});
+
+test("only what was wrong shakes: the picked cards, the wrong Value, No Set", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=w1");
+  await expect(spreadCards(page)).toHaveCount(9);
+  const trio = findTrio((await cardNames(page)).map(parse), false);
+  // Tapped from script, so the check comes before the 0.3s shake ends.
+  const shaking = (selectors) =>
+    page.evaluate((selectors) => {
+      for (const s of selectors) document.querySelector(s).click();
+      return [...document.querySelectorAll(".shake")].map((el) => el.getAttribute("aria-label") || el.id);
+    }, selectors);
+  const spreadNames = await cardNames(page);
+  expect(await shaking(trio.map((i) => `#spread .slot:nth-child(${i + 1}) .card`))).toEqual(trio.map((i) => spreadNames[i]));
+
+  // A wrong Value: only that button.
+  await chooseDrill(page, "Complete the Card");
+  await expect(givenCards(page)).toHaveCount(2);
+  const [a, b] = (await names(givenCards(page))).map(parse);
+  const wrong = ((6 - a[2] - b[2]) % 3 + 1) % 3;
+  expect(await shaking([`#values .value-row:nth-child(3) .slot:nth-of-type(${wrong + 1}) .value`])).toEqual([["red", "green", "purple"][wrong]]);
+
+  // A wrong No Set call: only No Set.
+  await chooseDrill(page, "Full Game");
+  await expect(spreadCards(page)).toHaveCount(12);
+  expect(hasSet((await cardNames(page)).map(parse)), "seed w1 deals a Set").toBe(true);
+  expect(await shaking(["#no-set"])).toEqual(["no-set"]);
+  await expect(toast(page)).toHaveText("Wrong: there is a Set");
+});
+
+// The text a user can see in the play area: every text shown on screen,
+// outside the live region (visually hidden) and the key hints.
+const visibleText = (page) =>
+  page.evaluate(() => {
+    const out = [];
+    const walk = document.createTreeWalker(document.querySelector("main"), NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode()); ) {
+      const el = n.parentElement;
+      if (!n.textContent.trim() || el.closest("#status, .key")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== "hidden") out.push(n.textContent.trim());
+    }
+    return out;
+  });
+
+test("a solve, a Hint and a Reveal show no text; the live region says them", async ({ page }) => {
+  await page.goto("/set_trainer.html?seed=w2");
+  await expect(spreadCards(page)).toHaveCount(9);
+  const shown = await visibleText(page);
+  const values = (await cardNames(page)).map(parse);
+
+  await page.locator("#hint").click();
+  await expect(spread(page).locator(".hinted")).toHaveCount(1);
+  await expect(page.getByRole("status")).toHaveText(/^One card of a Set: .+\.$/);
+  expect(await visibleText(page), "after a Hint").toEqual(shown);
+
+  await reveal(page);
+  await expect(spread(page).locator(".revealed")).toHaveCount(3);
+  await expect(page.getByRole("status")).toContainText("Here is a Set");
+  // Hint reads Reveal answer now; nothing else changed.
+  expect((await visibleText(page)).filter((t) => t !== "Reveal answer"), "after a Reveal").toEqual(shown.filter((t) => t !== "Hint"));
+
+  await page.getByRole("button", { name: /^Next/ }).click();
+  await expect.poll(() => cardNames(page)).not.toEqual(values);
+  const fresh = await visibleText(page);
+  for (const i of findTrio((await cardNames(page)).map(parse), true)) await spreadCards(page).nth(i).click();
+  await expect(page.getByRole("status")).toHaveText("Set!");
+  await expect(toast(page)).toBeHidden();
+  expect(await visibleText(page), "after a solve").toEqual(fresh);
 });

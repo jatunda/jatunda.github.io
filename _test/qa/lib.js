@@ -148,7 +148,7 @@ function summarize({ top, m, unreachable }) {
     // scrolls), and whether scrolling to it shows it whole and uncovered.
     nextUncovered: m.nextHit,
     nextReachable: m.nextHit === null ? null : !unreachable.includes("next"),
-    // Cards, Values, the status line or buttons that scrolling to does not
+    // Cards, Values, the Hint line or buttons that scrolling to does not
     // show whole and uncovered (their id, label or text).
     unreachable,
   };

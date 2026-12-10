@@ -499,16 +499,24 @@ test("Pair Up: revealAnswer picks a valid pair", () => {
   }
 });
 
-test("Find a Set: a wrong pick has no reason (no explanation in real play)", () => {
-  const p = T.generatePuzzle("find-a-set", "hard", T.createRng(3));
-  for (const [i, j, k] of trios(p.spread.length)) {
-    const r = T.checkAnswer(p, { picks: [i, j, k] });
-    if (!r.correct) {
-      assert.equal(r.reason, undefined);
-      return;
+test("every Drill that answers with cards explains a wrong trio", () => {
+  const cardDrills = T.DRILLS.filter((d) => d.answerBy === "cards" && !d.game);
+  assert.deepEqual(cardDrills.map((d) => d.id), ["pick-the-completer", "pair-up", "find-a-set", "set-or-no-set"]);
+  for (const d of cardDrills) {
+    let explained = 0;
+    for (let seed = 0; seed < 20; seed++) {
+      const p = T.generatePuzzle(d.id, "hard", T.createRng("why" + seed));
+      for (const picks of trios(p.spread.length)) {
+        const ps = picks.slice(0, d.pickSize);
+        if (new Set(ps).size !== d.pickSize) continue;
+        const r = T.checkAnswer(p, { picks: ps });
+        if (r.correct) continue;
+        assert.deepEqual(r.reason, T.failureReason(...p.given, ...ps.map((i) => p.spread[i])), `${d.id} ${ps}`);
+        explained++;
+      }
     }
+    assert.ok(explained > 0, d.id);
   }
-  assert.fail("no wrong trio found");
 });
 
 test("failureReason names exactly the broken attributes, with their values in order", () => {
@@ -524,55 +532,45 @@ test("failureReason names exactly the broken attributes, with their values in or
   assert.deepEqual(T.failureReason([0, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2]), []);
 });
 
-test("wrongTrioMessage says in plain English which attribute broke the Set", () => {
+test("wrongTrioMessage: one short part per broken attribute, naming the Value two cards share", () => {
   // 1 red solid diamond, 2 green solid ovals, 3 green solid squiggles
-  let reason = T.failureReason([0, 0, 0, 0], [1, 1, 1, 0], [2, 2, 1, 0]);
-  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two are green but one is red. Try again.");
+  assert.equal(T.wrongTrioMessage(T.failureReason([0, 0, 0, 0], [1, 1, 1, 0], [2, 2, 1, 0])), "Wrong: 2 are green");
   // the odd one in the middle: empty, striped, empty
-  reason = T.failureReason([0, 0, 0, 2], [1, 1, 1, 1], [2, 2, 2, 2]);
-  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two are empty but one is striped. Try again.");
+  assert.equal(T.wrongTrioMessage(T.failureReason([0, 0, 0, 2], [1, 1, 1, 1], [2, 2, 2, 2])), "Wrong: 2 are empty");
 });
 
-test("wrongTrioMessage counts symbols for number, with \"1 symbol\" for one", () => {
+test("wrongTrioMessage: number reads \"2 have 3 symbols\", with \"1 symbol\" for one", () => {
   // 2, 2, 3 symbols; everything else a Set
-  let reason = T.failureReason([1, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2]);
-  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two have 2 symbols but one has 3. Try again.");
+  assert.equal(T.wrongTrioMessage(T.failureReason([1, 0, 0, 0], [1, 1, 1, 1], [2, 2, 2, 2])), "Wrong: 2 have 2 symbols");
   // 3, 1, 1 symbols
-  reason = T.failureReason([2, 0, 0, 0], [0, 1, 1, 1], [0, 2, 2, 2]);
-  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two have 1 symbol but one has 3. Try again.");
-  // 1, 2, 2 symbols
-  reason = T.failureReason([0, 0, 0, 0], [1, 1, 1, 1], [1, 2, 2, 2]);
-  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two have 2 symbols but one has 1. Try again.");
+  assert.equal(T.wrongTrioMessage(T.failureReason([2, 0, 0, 0], [0, 1, 1, 1], [0, 2, 2, 2])), "Wrong: 2 have 1 symbol");
+  // 3, 3, 1 symbols
+  assert.equal(T.wrongTrioMessage(T.failureReason([2, 0, 0, 0], [2, 1, 1, 1], [0, 2, 2, 2])), "Wrong: 2 have 3 symbols");
 });
 
-test("wrongTrioMessage names shapes in the plural after \"two are\", with a or an after \"one is\"", () => {
+test("wrongTrioMessage: shapes in the plural", () => {
   // diamond, oval, oval
-  let reason = T.failureReason([0, 0, 0, 0], [1, 1, 1, 1], [2, 1, 2, 2]);
-  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two are ovals but one is a diamond. Try again.");
+  assert.equal(T.wrongTrioMessage(T.failureReason([0, 0, 0, 0], [1, 1, 1, 1], [2, 1, 2, 2])), "Wrong: 2 are ovals");
   // oval, squiggle, squiggle
-  reason = T.failureReason([0, 1, 0, 0], [1, 2, 1, 1], [2, 2, 2, 2]);
-  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two are squiggles but one is an oval. Try again.");
+  assert.equal(T.wrongTrioMessage(T.failureReason([0, 1, 0, 0], [1, 2, 1, 1], [2, 2, 2, 2])), "Wrong: 2 are squiggles");
+  // diamond, diamond, squiggle
+  assert.equal(T.wrongTrioMessage(T.failureReason([0, 0, 0, 0], [1, 0, 1, 1], [2, 2, 2, 2])), "Wrong: 2 are diamonds");
 });
 
-test("wrongTrioMessage joins two broken attributes with \", and\"", () => {
+test("wrongTrioMessage: several broken attributes, in attribute order, joined with commas", () => {
   // green, green, red and solid, solid, empty; number and shape a Set
-  const reason = T.failureReason([0, 0, 1, 0], [1, 1, 1, 0], [2, 2, 0, 2]);
-  assert.equal(T.wrongTrioMessage(reason), "Not a Set: two are green but one is red, and two are solid but one is empty. Try again.");
+  assert.equal(T.wrongTrioMessage(T.failureReason([0, 0, 1, 0], [1, 1, 1, 0], [2, 2, 0, 2])), "Wrong: 2 are green, 2 are solid");
+  // 2, 2, 3 symbols; diamond, oval, oval; red, red, green; shading a Set
+  assert.equal(T.wrongTrioMessage(T.failureReason([1, 0, 0, 0], [1, 1, 0, 1], [2, 1, 1, 2])), "Wrong: 2 have 2 symbols, 2 are ovals, 2 are red");
+  // all four broken: 1, 1, 2; diamond, diamond, oval; red, red, green; solid, solid, striped
+  assert.equal(
+    T.wrongTrioMessage(T.failureReason([0, 0, 0, 0], [0, 0, 0, 0], [1, 1, 1, 1])),
+    "Wrong: 2 have 1 symbol, 2 are diamonds, 2 are red, 2 are solid"
+  );
 });
 
-test("wrongTrioMessage lists three or more broken attributes with commas and a final \"and\", in attribute order", () => {
-  // 2, 2, 3 symbols; diamond, oval, oval; red, red, green; shading a Set
-  let reason = T.failureReason([1, 0, 0, 0], [1, 1, 0, 1], [2, 1, 1, 2]);
-  assert.equal(
-    T.wrongTrioMessage(reason),
-    "Not a Set: two have 2 symbols but one has 3, two are ovals but one is a diamond, and two are red but one is green. Try again."
-  );
-  // all four broken: 1, 1, 2; diamond, diamond, oval; red, red, green; solid, solid, striped
-  reason = T.failureReason([0, 0, 0, 0], [0, 0, 0, 0], [1, 1, 1, 1]);
-  assert.equal(
-    T.wrongTrioMessage(reason),
-    "Not a Set: two have 1 symbol but one has 2, two are diamonds but one is an oval, two are red but one is green, and two are solid but one is striped. Try again."
-  );
+test("wrongNoSetMessage: a wrong No Set call", () => {
+  assert.equal(T.wrongNoSetMessage(), "Wrong: there is a Set");
 });
 
 test("failureReason agrees with the brute-force rule across all trios", () => {
@@ -708,31 +706,48 @@ test("ruleReason gives one attribute's given Values and the right Value, in word
   assert.equal(T.ruleReason([2, 0, 0, 0], [2, 1, 0, 0], 1).answer, "squiggle");
 });
 
-test("wrongValueMessage: when the two Values differ, it says so and points at the other Value", () => {
-  // red and green: the answer is purple
-  const reason = T.ruleReason([0, 1, 0, 1], [1, 1, 1, 1], 2);
-  assert.equal(T.wrongValueMessage(reason), "Not that one: red and green are different, so the third card is the other color.");
-});
-
-test("wrongValueMessage: number, shape and shading differ with \"has the other\"", () => {
+test("wrongValueMessage: when the two Values differ, it says so and points at the third Value without naming it", () => {
   const a = [0, 0, 0, 0], b = [1, 1, 1, 1];
-  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 0)), "Not that one: 1 and 2 are different, so the third card has the other number.");
-  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 1)), "Not that one: diamond and oval are different, so the third card has the other shape.");
-  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 3)), "Not that one: solid and striped are different, so the third card has the other shading.");
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 2)), "Wrong: red and green are different, so it's the third color");
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 0)), "Wrong: 1 and 2 are different, so it's the third number");
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 1)), "Wrong: diamond and oval are different, so it's the third shape");
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 3)), "Wrong: solid and striped are different, so it's the third shading");
 });
 
 test("wrongValueMessage: when the two Values match, the third card matches too", () => {
-  const a = [0, 1, 0, 1], b = [1, 1, 1, 1];
-  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 3)), "Not that one: both cards have the same shading, so the third card does too.");
-  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 1)), "Not that one: both cards have the same shape, so the third card does too.");
+  const a = [1, 1, 0, 1], b = [1, 1, 1, 1];
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 1)), "Wrong: both are oval, so it's oval too");
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 3)), "Wrong: both are striped, so it's striped too");
+  assert.equal(T.wrongValueMessage(T.ruleReason([0, 0, 2, 0], [1, 1, 2, 1], 2)), "Wrong: both are purple, so it's purple too");
+  assert.equal(T.wrongValueMessage(T.ruleReason(a, b, 0)), "Wrong: both have 2 symbols, so it has 2 symbols too");
+  assert.equal(T.wrongValueMessage(T.ruleReason([0, 0, 0, 0], [0, 1, 1, 1], 0)), "Wrong: both have 1 symbol, so it has 1 symbol too");
 });
 
-test("wrongValueMessage never names the right Value", () => {
+test("hintReasoning: different Values give the third, for each attribute", () => {
+  const a = [0, 0, 0, 0], b = [1, 1, 1, 1];
+  assert.equal(T.hintReasoning(T.ruleReason(a, b, 0)), "1 and 2 are different, so the third has 3 symbols.");
+  assert.equal(T.hintReasoning(T.ruleReason(a, b, 1)), "Diamond and oval are different, so the third is a squiggle.");
+  assert.equal(T.hintReasoning(T.ruleReason(a, b, 2)), "Red and green are different, so the third is purple.");
+  assert.equal(T.hintReasoning(T.ruleReason(a, b, 3)), "Solid and striped are different, so the third is empty.");
+  assert.equal(T.hintReasoning(T.ruleReason([2, 1, 2, 2], [1, 2, 0, 1], 0)), "3 and 2 are different, so the third has 1 symbol.");
+});
+
+test("hintReasoning: the same Value twice gives that Value, for each attribute", () => {
+  const a = [1, 1, 0, 1], b = [1, 1, 0, 1];
+  assert.equal(T.hintReasoning(T.ruleReason(a, b, 0)), "Both cards have 2 symbols, so the third has 2 symbols too.");
+  assert.equal(T.hintReasoning(T.ruleReason(a, b, 1)), "Both cards are oval, so the third is oval too.");
+  assert.equal(T.hintReasoning(T.ruleReason(a, b, 2)), "Both cards are red, so the third is red too.");
+  assert.equal(T.hintReasoning(T.ruleReason(a, b, 3)), "Both cards are striped, so the third is striped too.");
+  assert.equal(T.hintReasoning(T.ruleReason([0, 0, 0, 0], [0, 1, 1, 1], 0)), "Both cards have 1 symbol, so the third has 1 symbol too.");
+});
+
+test("wrongValueMessage never names the right Value when the two Values differ", () => {
   const C = T.ALL_CARDS;
   for (let i = 0; i < 81; i += 5)
     for (let j = 0; j < 81; j += 3)
       for (let k = 0; k < 4; k++) {
         const reason = T.ruleReason(C[i], C[j], k);
+        if (reason.values[0] === reason.values[1]) continue; // "both are oval, so it's oval too"
         const words = T.wrongValueMessage(reason).replace(/[.,:]/g, "").split(" ");
         assert.ok(!words.includes(reason.answer), T.wrongValueMessage(reason));
       }
@@ -797,12 +812,14 @@ test("Set or No Set: a No Set call is correct only when the Spread has no Set", 
   assert.deepEqual(T.checkAnswer(firstPuzzleWith("medium", true), { noSet: true }), { correct: false });
 });
 
-test("Set or No Set: finding a Set solves it; a wrong trio gets no reason", () => {
+test("Set or No Set: finding a Set solves it; a wrong trio gets its reason", () => {
   const p = firstPuzzleWith("hard", true);
   const s = p.spread;
   for (const [i, j, k] of trios(s.length)) {
     const expected = [0, 1, 2, 3].every((a) => new Set([s[i][a], s[j][a], s[k][a]]).size !== 2);
-    assert.deepEqual(T.checkAnswer(p, { picks: [i, j, k] }), { correct: expected });
+    const result = T.checkAnswer(p, { picks: [i, j, k] });
+    assert.equal(result.correct, expected);
+    if (!expected) assert.deepEqual(result.reason, T.failureReason(s[i], s[j], s[k]));
   }
 });
 
@@ -936,6 +953,14 @@ test("Full Game: a wrong pick counts and changes nothing else", () => {
     assert.deepEqual(game.table, g.table);
     assert.deepEqual(game.deck, g.deck);
   }
+});
+
+test("Full Game: a wrong trio comes with its reason", () => {
+  const g = T.newGame(T.createRng("g4"));
+  const k = g.table.findIndex((c, n) => n > 1 && !T.isSet(g.table[0], g.table[1], c));
+  assert.deepEqual(T.findSet(g, [0, 1, k]).reason, T.failureReason(g.table[0], g.table[1], g.table[k]));
+  // Not three cards: no trio to explain.
+  assert.equal(T.findSet(g, [0, 1]).reason, undefined);
 });
 
 test("Full Game: a correct No Set call deals 3 more; a wrong one only counts", () => {
@@ -1168,6 +1193,15 @@ test("chooseLayoutOrScroll: cards 44px on their short side are big enough; 43px 
   const at = (height) => T.chooseLayoutOrScroll({ width: 1000, height, scrollArea: { width: 1000, height: 300 }, count: 9, given: 0 });
   assert.deepEqual([at(152).scroll, at(152).cardHeight], [false, 44]);
   assert.deepEqual([at(151).scroll, at(151).cardHeight], [true, 93]);
+});
+
+test("chooseLayoutOrScroll: with decideHeight, that height decides on scrolling and the board's own height lays the cards out", () => {
+  // As above: 152px gives 44px cards, 151px 43px.
+  const at = (decideHeight) => T.chooseLayoutOrScroll({ width: 1000, height: 200, decideHeight, scrollArea: { width: 1000, height: 300 }, count: 9, given: 0 });
+  assert.deepEqual([at(151).scroll, at(151).cardHeight], [true, 93]);
+  assert.equal(at(152).scroll, false);
+  assert.equal(at(152).cardHeight, T.chooseLayoutOrScroll({ width: 1000, height: 200, scrollArea: { width: 1000, height: 300 }, count: 9, given: 0 }).cardHeight);
+  assert.ok(at(152).cardHeight > 44);
 });
 
 test("chooseLayoutOrScroll: a Full Game decides on scrolling for planCount cards, so the page does not start scrolling as the table grows", () => {
@@ -1488,11 +1522,12 @@ test("nextHint: Complete the Card fills in the next unsolved row with its right 
   const first = T.nextHint(ctc, 0, [false, false, false, false]);
   assert.equal(first.kind, "hint");
   assert.deepEqual(first.fill, { row: 0, attribute: "number", value: 2 });
-  assert.equal(first.message, "It has 3 symbols.");
+  // The message is the Hint's reasoning (the page's Hint line shows it).
+  assert.equal(first.message, "1 and 2 are different, so the third has 3 symbols.");
   // Rows already right (picked or Hinted) are skipped.
   const later = T.nextHint(ctc, 1, [true, true, false, false]);
   assert.deepEqual(later.fill, { row: 2, attribute: "color", value: 2 });
-  assert.equal(later.message, "It is purple.");
+  assert.equal(later.message, "Red and green are different, so the third is purple.");
 });
 
 test("nextHint: Complete the Card reveals once one unsolved row is left", () => {
@@ -1559,5 +1594,5 @@ test("nextHint: a named attribute reads naturally for every Value", () => {
   // 1 red solid oval: [0, 1, 0, 0].
   const p = { ...ctc, given: [[1, 0, 2, 1], [2, 2, 1, 2]] };
   const messages = [0, 1, 2].map((r) => T.nextHint(p, r, T.ATTRIBUTES.map((a, i) => i < r)).message);
-  assert.deepEqual(messages, ["It has 1 symbol.", "It is an oval.", "It is red."]);
+  assert.deepEqual(messages, ["2 and 3 are different, so the third has 1 symbol.", "Diamond and squiggle are different, so the third is an oval.", "Purple and green are different, so the third is red."]);
 });

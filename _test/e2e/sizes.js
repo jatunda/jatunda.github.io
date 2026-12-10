@@ -29,7 +29,7 @@ const SIZES = {
   landscapeNotch: size(812, 375, "iPhone X to 11 Pro on its side: the compact bar with every control in view (QA: the sidebar showed)"),
   landscapeWide: size(844, 390, "iPhone 12 to 15 on its side: the rotation to phoneTall during Game over (QA: cards ran off the board)"),
   // Very short windows: Complete the Card under about 300px tall cannot
-  // show the Values, status line and buttons at once with 44px Values, nor
+  // show the Values, Hint line and buttons at once with 44px Values, nor
   // can most of these show 3 lines of 44px cards with them; the board
   // grows so each Value, card and Next can be scrolled to (spec exception).
   veryShortSmall: size(400, 240, "a very short, narrow window: Complete the Card grows its board (QA: Hint and Next covered the last Values)"),

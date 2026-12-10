@@ -53,7 +53,7 @@ test("keys select cards; Reveal answer names the completing card", async ({ page
   await page.clock.install();
   const { names: spreadNames, right, wrong } = await open(page, "p4");
   await pressCard(page, wrong);
-  await expect(page.getByRole("status")).toContainText("Not a Set");
+  await expect(page.getByRole("status")).toContainText("Wrong: ");
   await page.clock.runFor(WRONG_FLASH_MS);
   await expect(spreadCards(page).nth(wrong)).toHaveAttribute("aria-pressed", "false");
 
@@ -84,14 +84,14 @@ test("Hard: the ninth card is on its shown key", async ({ page }) => {
   await pressCard(page, 8);
   // One-card picks are checked at once: the ninth card either solves or is
   // explained as not a Set.
-  await expect(page.getByRole("status")).toContainText(right === 8 ? "Set!" : "Not a Set");
+  await expect(page.getByRole("status")).toContainText(right === 8 ? "Set!" : "Wrong: ");
 });
 
 test("axe: no serious or critical violations, including after a wrong pick", async ({ page }) => {
   const { wrong } = await open(page, "p7", "Hard", 9);
   await checkAxe(page);
   await spreadCards(page).nth(wrong).click();
-  await expect(page.getByRole("status")).toContainText("Not a Set");
+  await expect(page.getByRole("status")).toContainText("Wrong: ");
   await checkAxe(page);
 });
 
