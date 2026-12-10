@@ -403,8 +403,8 @@
   }
   document.addEventListener("animationend", (e) => e.animationName === "shake" && e.target.classList.remove("shake"));
 
-  // A wrong answer: its message as a toast (which replaces any toast still
-  // showing) and in the live region.
+  // A wrong answer, or a tap on a ruled-out option: its message as a toast
+  // (which replaces any toast still showing) and in the live region.
   function sayWrong(text) {
     say(text);
     clearTimeout(state.toastTimer);
@@ -417,6 +417,26 @@
   function hideToast() {
     clearTimeout(state.toastTimer);
     toastEl.hidden = true;
+  }
+
+  // Ruled-out options: a struck card or Value button and why it is ruled
+  // out (a reason for T.ruledOutMessage). It stays tappable: a tap or its
+  // key explains it (see ruledOut) and picks nothing. A new Puzzle or
+  // table draws new buttons, so its strikes go with the old ones.
+  const struckReason = new WeakMap();
+  function strike(buttons, struck) {
+    for (const { index, reason } of struck) {
+      struckReason.set(buttons[index], reason);
+      buttons[index].classList.add("struck");
+    }
+  }
+
+  // Before any pick logic: a struck option says why it is ruled out, and
+  // the tap or key does nothing else (true).
+  function ruledOut(btn) {
+    const reason = btn && struckReason.get(btn);
+    if (reason) sayWrong(T.ruledOutMessage(reason));
+    return Boolean(reason);
   }
 
   // Sets the live-region text. A message that repeats is cleared first and
@@ -621,7 +641,8 @@
 
   // Grade Value v for attribute row r at once.
   function pickValue(r, v) {
-    if (state.over || r >= T.ATTRIBUTES.length || state.rowsRight[r]) return;
+    if (r >= T.ATTRIBUTES.length || ruledOut(valueButtons(r)[v])) return;
+    if (state.over || state.rowsRight[r]) return;
     const attribute = T.ATTRIBUTES[r];
     const buttons = valueButtons(r);
     const btn = buttons[v];
@@ -631,7 +652,7 @@
       btn.classList.remove("wrong");
       btn.classList.add("correct");
       btn.setAttribute("aria-pressed", "true");
-      buttons.forEach((b) => (b.disabled = b !== btn));
+      strikeOutOfPlay(r);
       if (state.rowsRight.every(Boolean)) {
         endPuzzle({ revealed: false });
         showCompleting(T.revealAnswer(state.puzzle).card);
@@ -954,7 +975,8 @@
   }
 
   function toggle(i) {
-    if (state.over || state.flashing || !state.puzzle.spread[i]) return;
+    if (!state.puzzle.spread[i] || ruledOut(cardButtons()[i])) return;
+    if (state.over || state.flashing) return;
     // Starting a new attempt clears the last message, so the live region
     // announces a repeat "Not a Set" too.
     if (state.selected.length === 0) statusEl.textContent = "";
@@ -1122,6 +1144,7 @@
     if (T.checkAnswer(state.puzzle, { noSet: true }).correct) {
       clearSelection();
       endPuzzle({ revealed: false });
+      strike(cardButtons(), T.noSetStrike(state.puzzle.spread));
       say("Right: no Set.");
       celebrate([noSetBtn]);
       autoAdvance();
@@ -1203,21 +1226,24 @@
   }
 
   // A Hint's cards are outlined (not selected: you still pick them) or
-  // dimmed (still tappable); a Hinted Value is filled in, marked as
-  // revealed, and its row counts as right, and the Hint line shows the
-  // reasoning. (The live region says every Hint.)
-  function showHint({ outline, dim, fill, message }) {
+  // struck (ruled out); a Hinted Value is filled in, marked as revealed,
+  // and its row counts as right, its other Values out of play, and the
+  // Hint line shows the reasoning. (The live region says every Hint.)
+  function showHint({ outline, strike: struck, fill, message }) {
     const buttons = cardButtons();
     outline.forEach((i) => buttons[i].classList.add("hinted"));
-    dim.forEach((i) => buttons[i].classList.add("dimmed"));
+    strike(buttons, struck);
     if (fill) {
       hintTextEl.textContent = message;
       state.rowsRight[fill.row] = true;
-      valueButtons(fill.row).forEach((b, j) => {
-        b.disabled = j !== fill.value;
-        if (j === fill.value) b.classList.add("revealed");
-      });
+      valueButtons(fill.row)[fill.value].classList.add("revealed");
+      strikeOutOfPlay(fill.row);
     }
+  }
+
+  // Complete the Card: a done row's other two Values are out of play.
+  function strikeOutOfPlay(r) {
+    strike(valueButtons(r), T.valueStrike(state.puzzle, r));
   }
 
   function reveal() {
@@ -1241,6 +1267,7 @@
   function revealPicks({ picks }) {
     const buttons = cardButtons();
     picks.forEach((i) => buttons[i].classList.add("revealed"));
+    if (!picks.length) strike(buttons, T.noSetStrike(state.puzzle.spread));
     const names = picks.map((i) => T.cardName(state.puzzle.spread[i])).join(", ");
     const intro = (TEXT[settings.drill] || {}).revealed || "Here is a Set";
     const { afterSet, afterNoSet } = play();
@@ -1250,10 +1277,9 @@
   // Reveal answer, "values" Drills: fill in every row's right Value and draw the card.
   function revealValues({ card }) {
     card.forEach((v, r) => {
-      valueButtons(r).forEach((b, j) => {
-        b.disabled = j !== v;
-        if (j === v && !state.rowsRight[r]) b.classList.add("revealed");
-      });
+      if (state.rowsRight[r]) return;
+      valueButtons(r)[v].classList.add("revealed");
+      strikeOutOfPlay(r);
     });
     showCompleting(card);
     say(`Here is the completing card: ${T.cardName(card)}. Press Next to go on.`);

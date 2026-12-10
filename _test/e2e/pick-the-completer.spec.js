@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { checkAxe, parse, isSet, wrongTrioText, givenCards, spreadCards, names, cardNames, levelButton, readStats, pressCard, hintButton, revealButton, WRONG_FLASH_MS } = require("./helpers");
+const { checkAxe, WORDS, parse, isSet, wrongTrioText, givenCards, spreadCards, names, cardNames, levelButton, readStats, pressCard, hintButton, revealButton, WRONG_FLASH_MS } = require("./helpers");
 
 // Opens Pick the Completer and reads the Puzzle as the user sees it.
 async function open(page, seed, level = "Medium", size = 6) {
@@ -102,26 +102,74 @@ test("Easy has no Hints: the button is Reveal answer from the start", async ({ p
   await expect(page.getByRole("status")).toHaveText(`Here is the completing card: ${spreadNames[right]}. Press Next to go on.`);
 });
 
-test("each Hint names an attribute and dims the cards it rules out, never the answer; a dimmed card can still be tapped", async ({ page }) => {
-  const { given, values, right } = await open(page, "p7", "Hard", 9);
-  const dimmed = page.getByRole("group", { name: "Spread" }).locator(".dimmed");
+// The attribute an "It is ..." / "It has ..." Hint names, as a row of WORDS.
+function hintAttribute(message) {
+  if (/^It has /.test(message)) return 0;
+  const word = message.match(/^It is (?:an? )?(\w+)\.$/)[1];
+  return WORDS.findIndex((words) => words.includes(word));
+}
+
+// The toast for a tap on a card a Hint struck: its Value of the attribute
+// that struck it, and the completing card's.
+function ruledOutText(r, value, answer) {
+  const phrase = (v) => [`${WORDS[0][v]} symbol${v === 0 ? "" : "s"}`, `${WORDS[1][v] === "oval" ? "an" : "a"} ${WORDS[1][v]}`, WORDS[2][v], WORDS[3][v]][r];
+  return `Not this one: ${r === 0 ? "it has" : "it's"} ${phrase(value)}, but the third card ${r === 0 ? "has" : "is"} ${phrase(answer)}.`;
+}
+
+test("each Hint names an attribute and strikes the cards it rules out, never the answer", async ({ page }) => {
+  const { values, right } = await open(page, "p7", "Hard", 9);
+  const struck = page.getByRole("group", { name: "Spread" }).locator(".struck");
   let hints = 0;
   while (await hintButton(page).isVisible()) {
-    const before = await dimmed.count();
+    const before = await struck.count();
     await hintButton(page).click();
     hints++;
     await expect(page.getByRole("status")).toHaveText(/^It (is|has) .+\.$/);
-    expect(await dimmed.count()).toBeGreaterThan(before);
-    await expect(spreadCards(page).nth(right)).not.toHaveClass(/dimmed/);
+    expect(await struck.count()).toBeGreaterThan(before);
+    await expect(spreadCards(page).nth(right)).not.toHaveClass(/struck/);
     // Never down to the answer alone.
-    expect(await dimmed.count()).toBeLessThan(values.length - 1);
+    expect(await struck.count()).toBeLessThan(values.length - 1);
   }
   expect(hints).toBeGreaterThan(0);
   expect(hints).toBeLessThanOrEqual(3);
-  // A dimmed card is a wrong pick as usual.
-  const i = await spreadCards(page).evaluateAll((els) => els.findIndex((e) => e.classList.contains("dimmed")));
-  await spreadCards(page).nth(i).click();
-  await expect(page.getByRole("status")).toHaveText(wrongTrioText([given[0], given[1], values[i]]));
   await revealButton(page).click();
   await expect(page.getByRole("status")).toContainText("Here is the completing card");
+});
+
+test("a tap or key on a struck card says which Hint ruled it out, and is no pick", async ({ page }) => {
+  await page.clock.install();
+  const { given, values, right } = await open(page, "p7", "Hard", 9);
+  const answer = values[right];
+  // The attribute of the Hint that first struck each card.
+  const struckBy = new Map();
+  while (await hintButton(page).isVisible()) {
+    await hintButton(page).click();
+    const r = hintAttribute(await page.getByRole("status").innerText());
+    const now = await spreadCards(page).evaluateAll((els) => els.flatMap((e, i) => (e.classList.contains("struck") ? [i] : [])));
+    for (const i of now) if (!struckBy.has(i)) struckBy.set(i, r);
+  }
+  expect(struckBy.size).toBeGreaterThan(1);
+  const stats = await readStats(page);
+  const [first, second] = struckBy.keys();
+  const toast = page.locator("#toast");
+
+  await spreadCards(page).nth(first).click();
+  const text = ruledOutText(struckBy.get(first), values[first][struckBy.get(first)], answer[struckBy.get(first)]);
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveText(text);
+  await expect(page.getByRole("status")).toHaveText(text);
+  await expect(spreadCards(page).nth(first)).toHaveAttribute("aria-pressed", "false");
+  await expect(spreadCards(page).nth(first)).not.toHaveClass(/wrong|shake/);
+
+  await pressCard(page, second);
+  await expect(toast).toHaveText(ruledOutText(struckBy.get(second), values[second][struckBy.get(second)], answer[struckBy.get(second)]));
+  await expect(spreadCards(page).nth(second)).toHaveAttribute("aria-pressed", "false");
+  await expect(spreadCards(page).nth(second)).not.toHaveClass(/wrong|shake/);
+  await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
+  expect(await readStats(page)).toEqual(stats);
+
+  // The answer is still one tap away.
+  await spreadCards(page).nth(right).click();
+  await expect(page.getByRole("status")).toHaveText("Set!");
+  expect(given).toHaveLength(2);
 });

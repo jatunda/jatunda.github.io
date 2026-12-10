@@ -410,6 +410,43 @@
     return `${capital} and ${y} are different, so the third ${verb} ${valuePhrase(attribute, answer)}.`;
   }
 
+  // Ruled-out options. A struck option is { index, reason }: its Spread
+  // position (or, for a Value, its Value 0-2 in the row) and why it is
+  // ruled out, one of
+  // - { kind: "hint", attribute, value, answer }: a Pick the Completer Hint
+  //   struck the card (its Value and the completing card's, as words);
+  // - { kind: "outOfPlay", ...ruleReason }: a Value in a row that is done;
+  // - { kind: "noSet" }: the Spread has no Set.
+
+  // Every position of a Spread with no Set, struck.
+  function noSetStrike(spread) {
+    return spread.map((x, index) => ({ index, reason: { kind: "noSet" } }));
+  }
+
+  // Complete the Card: the two Values of attribute row `row` that are not
+  // the completing card's, once the row is done.
+  function valueStrike(puzzle, row) {
+    const [a, b] = puzzle.given;
+    const reason = { kind: "outOfPlay", ...ruleReason(a, b, row) };
+    const answer = completingCard(a, b)[row];
+    return [0, 1, 2].filter((v) => v !== answer).map((index) => ({ index, reason }));
+  }
+
+  // The toast for a tap on a struck option, from its reason: "Not this
+  // one: it's green, but the third card is red." / "Not this one: red and
+  // green are different, so the third is purple." / "There is no Set here."
+  function ruledOutMessage(reason) {
+    if (reason.kind === "noSet") return "There is no Set here.";
+    if (reason.kind === "outOfPlay") {
+      const why = hintReasoning(reason);
+      return `Not this one: ${why.charAt(0).toLowerCase()}${why.slice(1)}`;
+    }
+    const { attribute, value, answer } = reason;
+    const is = attribute === "number" ? "has" : "is";
+    const its = attribute === "number" ? "it has" : "it's";
+    return `Not this one: ${its} ${valuePhrase(attribute, value)}, but the third card ${is} ${valuePhrase(attribute, answer)}.`;
+  }
+
   // How each kind of answer (a Drill's answerBy) is checked and revealed.
   //
   // "values": one attribute at a time, answer { attribute: "color",
@@ -446,9 +483,10 @@
   }
 
   // The next Hint for a Puzzle, after hintsSoFar Hints: { kind: "hint",
-  // outline, dim, fill, message } or, when the next step would give the
+  // outline, strike, fill, message } or, when the next step would give the
   // whole answer, { kind: "reveal" }. outline: Spread indices to outline
-  // (all so far); dim: Spread indices ruled out (all so far); fill: a
+  // (all so far); strike: the Spread positions ruled out (all so far, see
+  // ruledOutMessage), or every position on a table with no Set; fill: a
   // Value to fill in, { row, attribute, value }, or null; message: the
   // Hint in words. progress is the Drill's own state (Complete the Card:
   // rowsRight, which attribute rows are right). See each Drill's hint.
@@ -456,7 +494,7 @@
     return drillById(puzzle.drill).hint(puzzle, hintsSoFar, progress);
   }
   const REVEAL = { kind: "reveal" };
-  const hintOf = (fields) => ({ kind: "hint", outline: [], dim: [], fill: null, ...fields });
+  const hintOf = (fields) => ({ kind: "hint", outline: [], strike: [], fill: null, ...fields });
 
   // Set or No Set (and Pick the Completer on Easy): any Hint would give
   // the answer away, so there are none.
@@ -482,22 +520,27 @@
   }
 
   // Pick the Completer, Medium and Hard: name one attribute of the
-  // completing card and dim the Spread cards it rules out. Attributes are
-  // tried in order, skipping any that would dim no card still undimmed, or
-  // leave only the answer undimmed. Easy has no Hints (3 cards: any Hint
-  // nearly gives it away).
+  // completing card and strike the Spread cards it rules out. Attributes
+  // are tried in order, skipping any that would strike no card not yet
+  // struck, or leave only the answer unstruck. A struck card keeps the
+  // reason of the Hint that first struck it. Easy has no Hints (3 cards:
+  // any Hint nearly gives it away).
   function completerHint(puzzle, hintsSoFar) {
     if (puzzle.level === "easy") return REVEAL;
     const answer = completingCard(puzzle.given[0], puzzle.given[1]);
-    let undimmed = puzzle.spread.map((x, i) => i);
+    let left = puzzle.spread.map((x, i) => i);
+    const reasons = []; // by Spread index
     let used = 0;
     for (let a = 0; a < ATTRIBUTES.length; a++) {
-      const left = undimmed.filter((i) => puzzle.spread[i][a] === answer[a]);
-      if (left.length === undimmed.length || left.length <= 1) continue;
-      undimmed = left;
+      const keep = left.filter((i) => puzzle.spread[i][a] === answer[a]);
+      if (keep.length === left.length || keep.length <= 1) continue;
+      const attribute = ATTRIBUTES[a];
+      const name = (v) => String(VALUES[attribute][v]);
+      for (const i of left) if (!keep.includes(i)) reasons[i] = { kind: "hint", attribute, value: name(puzzle.spread[i][a]), answer: name(answer[a]) };
+      left = keep;
       if (used++ < hintsSoFar) continue;
-      const dim = puzzle.spread.map((x, i) => i).filter((i) => !undimmed.includes(i));
-      return hintOf({ dim, message: attributeHint(ATTRIBUTES[a], answer[a]) });
+      const strike = reasons.flatMap((reason, index) => (reason ? [{ index, reason }] : []));
+      return hintOf({ strike, message: attributeHint(attribute, answer[a]) });
     }
     return REVEAL;
   }
@@ -511,9 +554,9 @@
 
   // Full Game: like Find a Set, for the current table. A table with no Set
   // still gets a Hint (never Reveal answer), so the button's label leaks
-  // nothing: it says there is no Set.
+  // nothing: it strikes every card (and says there is no Set).
   function gameHint(puzzle, hintsSoFar) {
-    if (!containsSet(puzzle.spread)) return hintOf({ message: "There is no Set here. Make a No Set call." });
+    if (!containsSet(puzzle.spread)) return hintOf({ strike: noSetStrike(puzzle.spread), message: "There is no Set here. Make a No Set call." });
     return setHint(puzzle, hintsSoFar);
   }
 
@@ -894,6 +937,7 @@
 
   return {
     ALL_CARDS, SET_SIZE, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, wrongTrioMessage, wrongNoSetMessage, wrongValueMessage, hintReasoning, cardName,
+    noSetStrike, valueStrike, ruledOutMessage,
     LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings, resolveSettings, instructionsOpen, parseInstructions,
     createRng, generatePuzzle, checkAnswer, revealAnswer, nextHint,
     statsKey, computeStats,

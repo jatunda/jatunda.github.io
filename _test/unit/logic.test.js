@@ -1528,14 +1528,27 @@ test("nextHint: Full Game on a table with a Set works like Find a Set", () => {
   assert.deepEqual(T.nextHint(p, 2), REVEAL);
 });
 
-test("nextHint: Full Game on a table with no Set always gives a Hint that says so", () => {
+test("nextHint: Full Game on a table with no Set always gives a Hint that strikes every card", () => {
   const p = gameTable(firstPuzzleWith("hard", false).spread);
   for (const n of [0, 1, 2, 5]) {
     const hint = T.nextHint(p, n);
     assert.equal(hint.kind, "hint");
     assert.deepEqual(hint.outline, []);
+    assert.deepEqual(hint.strike, p.spread.map((x, index) => ({ index, reason: { kind: "noSet" } })));
+    // Said in words for screen readers.
     assert.equal(hint.message, "There is no Set here. Make a No Set call.");
   }
+});
+
+test("nextHint: Full Game on a table with a Set strikes no card", () => {
+  const p = gameTable(T.newGame(T.createRng("fgh")).table);
+  assert.deepEqual([0, 1].map((n) => T.nextHint(p, n).strike), [[], []]);
+});
+
+test("noSetStrike: every position of a Spread, struck as no Set", () => {
+  const spread = firstPuzzleWith("medium", false).spread;
+  assert.deepEqual(T.noSetStrike(spread), spread.map((x, index) => ({ index, reason: { kind: "noSet" } })));
+  assert.deepEqual(T.noSetStrike([]), []);
 });
 
 test("nextHint: Pair Up outlines and names one card of a valid pair, then reveals", () => {
@@ -1584,7 +1597,10 @@ test("nextHint: Pick the Completer on Easy has no Hints", () => {
   }
 });
 
-test("nextHint: Pick the Completer names number, shape, then color, dimming the cards each rules out", () => {
+// The struck positions of a Hint.
+const struck = (hint) => hint.strike.map((s) => s.index);
+
+test("nextHint: Pick the Completer names number, shape, then color, striking the cards each rules out", () => {
   const p = ptc("medium", [
     [2, 2, 2, 2], // the answer
     [0, 2, 2, 1], // wrong number
@@ -1595,12 +1611,22 @@ test("nextHint: Pick the Completer names number, shape, then color, dimming the 
   ]);
   const hints = [0, 1, 2].map((n) => T.nextHint(p, n));
   assert.deepEqual(hints.map((h) => h.message), ["It has 3 symbols.", "It is a squiggle.", "It is purple."]);
-  assert.deepEqual(hints.map((h) => h.dim), [[1, 4], [1, 2, 4], [1, 2, 3, 4]]);
+  assert.deepEqual(hints.map(struck), [[1, 4], [1, 2, 4], [1, 2, 3, 4]]);
+  // Each struck card keeps the reason of the Hint that first struck it:
+  // the attribute, the card's Value and the completing card's.
+  const reason = (attribute, value, answer) => ({ kind: "hint", attribute, value, answer });
+  assert.deepEqual(hints[2].strike, [
+    { index: 1, reason: reason("number", "1", "3") },
+    { index: 2, reason: reason("shape", "diamond", "squiggle") },
+    { index: 3, reason: reason("color", "red", "purple") },
+    { index: 4, reason: reason("number", "2", "3") },
+  ]);
+  assert.deepEqual(hints[0].strike, hints[2].strike.filter((s) => s.reason.attribute === "number"));
   // Shading would leave only the answer: Reveal answer.
   assert.deepEqual(T.nextHint(p, 3), REVEAL);
 });
 
-test("nextHint: Pick the Completer skips an attribute that would dim no card still undimmed", () => {
+test("nextHint: Pick the Completer skips an attribute that would strike no card not yet struck", () => {
   const p = ptc("hard", [
     [0, 2, 1, 2], // wrong number and color
     [2, 2, 2, 2], // the answer
@@ -1609,7 +1635,9 @@ test("nextHint: Pick the Completer skips an attribute that would dim no card sti
   ]);
   // Number, then no card differs on shape: color.
   assert.deepEqual([0, 1].map((n) => T.nextHint(p, n).message), ["It has 3 symbols.", "It is purple."]);
-  assert.deepEqual(T.nextHint(p, 1).dim, [0, 2]);
+  assert.deepEqual(struck(T.nextHint(p, 1)), [0, 2]);
+  // Card 0 differs on color too, but number struck it first.
+  assert.equal(T.nextHint(p, 1).strike[0].reason.attribute, "number");
   assert.deepEqual(T.nextHint(p, 2), REVEAL);
 });
 
@@ -1619,10 +1647,10 @@ test("nextHint: Pick the Completer skips an attribute that would leave only the 
     [0, 1, 0, 2], // wrong number, shape and color
     [1, 2, 2, 2], // wrong number only
   ]);
-  // Number would dim both other cards; shape dims one.
+  // Number would strike both other cards; shape strikes one.
   const hint = T.nextHint(p, 0);
   assert.equal(hint.message, "It is a squiggle.");
-  assert.deepEqual(hint.dim, [1]);
+  assert.deepEqual(hint.strike, [{ index: 1, reason: { kind: "hint", attribute: "shape", value: "oval", answer: "squiggle" } }]);
   assert.deepEqual(T.nextHint(p, 1), REVEAL);
 });
 
@@ -1632,4 +1660,45 @@ test("nextHint: a named attribute reads naturally for every Value", () => {
   const p = { ...ctc, given: [[1, 0, 2, 1], [2, 2, 1, 2]] };
   const messages = [0, 1, 2].map((r) => T.nextHint(p, r, T.ATTRIBUTES.map((a, i) => i < r)).message);
   assert.deepEqual(messages, ["2 and 3 are different, so the third has 1 symbol.", "Diamond and squiggle are different, so the third is an oval.", "Purple and green are different, so the third is red."]);
+});
+
+test("nextHint: Hints of Find a Set, Pair Up and Complete the Card strike nothing", () => {
+  const fas = T.generatePuzzle("find-a-set", "hard", T.createRng("fas-strike"));
+  const pu = T.generatePuzzle("pair-up", "hard", T.createRng("pu-strike"));
+  assert.deepEqual([T.nextHint(fas, 0), T.nextHint(fas, 1), T.nextHint(pu, 0), T.nextHint(ctc, 0, [false, false, false, false])].map((h) => h.strike), [[], [], [], []]);
+});
+
+// --- Ruled-out options ---
+
+test("valueStrike: the other two Values of a row are out of play, each with the row's reasoning", () => {
+  // Completing card of ctc: 3 purple empty squiggles ([2, 2, 2, 2]).
+  const color = { kind: "outOfPlay", attribute: "color", values: ["red", "green"], answer: "purple" };
+  assert.deepEqual(T.valueStrike(ctc, 2), [{ index: 0, reason: color }, { index: 1, reason: color }]);
+  // Both given cards red: red is the answer, green and purple are out.
+  const same = { ...ctc, given: [[0, 0, 0, 0], [1, 1, 0, 1]] };
+  const red = { kind: "outOfPlay", attribute: "color", values: ["red", "red"], answer: "red" };
+  assert.deepEqual(T.valueStrike(same, 2), [{ index: 1, reason: red }, { index: 2, reason: red }]);
+  assert.deepEqual(T.valueStrike(ctc, 0).map((s) => s.index), [0, 1]);
+});
+
+test("ruledOutMessage: a card a Hint ruled out names its Value and the completing card's", () => {
+  const msg = (attribute, value, answer) => T.ruledOutMessage({ kind: "hint", attribute, value, answer });
+  assert.equal(msg("color", "green", "red"), "Not this one: it's green, but the third card is red.");
+  assert.equal(msg("number", "1", "3"), "Not this one: it has 1 symbol, but the third card has 3 symbols.");
+  assert.equal(msg("number", "2", "1"), "Not this one: it has 2 symbols, but the third card has 1 symbol.");
+  assert.equal(msg("shape", "diamond", "oval"), "Not this one: it's a diamond, but the third card is an oval.");
+  assert.equal(msg("shading", "striped", "empty"), "Not this one: it's striped, but the third card is empty.");
+});
+
+test("ruledOutMessage: an out-of-play Value gives the row's reasoning", () => {
+  const [color] = T.valueStrike(ctc, 2);
+  assert.equal(T.ruledOutMessage(color.reason), "Not this one: red and green are different, so the third is purple.");
+  const [number] = T.valueStrike(ctc, 0);
+  assert.equal(T.ruledOutMessage(number.reason), "Not this one: 1 and 2 are different, so the third has 3 symbols.");
+  const [same] = T.valueStrike({ ...ctc, given: [[0, 0, 0, 0], [1, 1, 0, 1]] }, 2);
+  assert.equal(T.ruledOutMessage(same.reason), "Not this one: both cards are red, so the third is red too.");
+});
+
+test("ruledOutMessage: a no-Set strike says there is no Set", () => {
+  assert.equal(T.ruledOutMessage({ kind: "noSet" }), "There is no Set here.");
 });

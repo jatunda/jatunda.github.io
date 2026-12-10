@@ -85,9 +85,13 @@ test("Values are on keys; Reveal answer fills in the answer and counts in the st
   }
   await expect(page.getByRole("group", { name: "Given cards" }).getByRole("img")).toHaveCount(3);
   expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "0%" });
-  // Values can't be picked once the Puzzle is over.
-  await page.keyboard.press(valueKey(1, (next.answer[1] + 1) % 3));
-  await expect(page.getByRole("status")).toContainText("Here is the completing card: ");
+  // Values can't be picked once the Puzzle is over: the others are out of
+  // play, and a key on one only says so.
+  const out = (next.answer[3] + 1) % 3;
+  await expect(valueButton(page, 3, out)).toHaveClass(/struck/);
+  await page.keyboard.press(valueKey(3, out));
+  await expect(page.getByRole("status")).toHaveText(/^Not this one: /);
+  expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "0%" });
 });
 
 test("each Hint fills in the next row and says it; with one row left the button is Reveal answer", async ({ page }) => {
@@ -97,13 +101,43 @@ test("each Hint fills in the next row and says it; with one row left the button 
     await expect(valueButton(page, r, answer[r])).toHaveClass(/revealed/);
     await expect(page.getByRole("status")).toHaveText(reasoning(r, WORDS[r][a[r]], WORDS[r][b[r]], WORDS[r][answer[r]]));
     // A Hinted row is done: its other Values are out of play.
-    await expect(valueButton(page, r, (answer[r] + 1) % 3)).toBeDisabled();
+    for (const v of [1, 2]) await expect(valueButton(page, r, (answer[r] + v) % 3)).toHaveClass(/struck/);
+    await expect(valueButton(page, r, answer[r])).not.toHaveClass(/struck/);
   }
   await expect(hintButton(page)).toHaveCount(0);
   await revealButton(page).click();
   await expect(page.getByRole("status")).toContainText("Here is the completing card: ");
   await expect(valueButton(page, 3, answer[3])).toHaveClass(/revealed/);
   expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "0%", Streak: "0" });
+});
+
+test("a tap or key on an out-of-play Value gives the row's reasoning, and is no pick", async ({ page }) => {
+  await page.clock.install();
+  const { a, b, answer } = await open(page, "c5");
+  const r = 2; // color
+  await valueButton(page, r, answer[r]).click();
+  const [x, y, z] = [a[r], b[r], answer[r]].map((v) => WORDS[r][v]);
+  const why = reasoning(r, x, y, z);
+  const text = `Not this one: ${why[0].toLowerCase()}${why.slice(1)}`;
+  const toast = page.locator("#toast");
+  const [first, second] = [1, 2].map((v) => (answer[r] + v) % 3);
+  for (const v of [first, second]) await expect(valueButton(page, r, v)).toHaveClass(/struck/);
+
+  await valueButton(page, r, first).click();
+  await expect(toast).toBeVisible();
+  await expect(toast).toHaveText(text);
+  await expect(page.getByRole("status")).toHaveText(text);
+  await page.keyboard.press(valueKey(r, second));
+  await expect(toast).toHaveText(text);
+  for (const v of [first, second]) {
+    await expect(valueButton(page, r, v)).toHaveAttribute("aria-pressed", "false");
+    await expect(valueButton(page, r, v)).not.toHaveClass(/wrong|shake/);
+  }
+  // The row stays right, and the taps were no wrong picks: a first try.
+  await expect(valueButton(page, r, answer[r])).toHaveAttribute("aria-pressed", "true");
+  for (const i of [0, 1, 3]) await valueButton(page, i, answer[i]).click();
+  await expect(page.getByRole("status")).toHaveText("Set!");
+  expect(await readStats(page)).toMatchObject({ Attempted: "1", "First try": "100%", Streak: "1" });
 });
 
 // The Hint line's reasoning for attribute row r, given Values x and y and

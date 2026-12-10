@@ -602,10 +602,22 @@ h1,
   border-radius: 14px;
   pointer-events: none;
 }
-/* Hint, Pick the Completer: a card the named attribute rules out. It
-   stays tappable. */
-.card.dimmed svg {
-  opacity: 0.3;
+/* Ruled out (struck): a Pick the Completer Hint's card, an out-of-play
+   Value, or every card where there is no Set. One look for cards and
+   Values: a faint diagonal line over the content, a little faded. It
+   stays tappable: a tap says why it is ruled out. */
+.card.struck svg,
+.value.struck svg {
+  opacity: 0.55;
+}
+.card.struck::before,
+.value.struck::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: 1;
+  background: linear-gradient(to top right, transparent calc(50% - 1.5px), var(--muted) calc(50% - 1.5px), var(--muted) calc(50% + 1.5px), transparent calc(50% + 1.5px));
+  pointer-events: none;
 }
 
 /* Complete the Card: one row per attribute, a label then three Values. */
@@ -683,14 +695,6 @@ h1,
 .value:focus-visible {
   outline: 3px solid var(--select);
   outline-offset: 2px;
-}
-.value:disabled {
-  background: transparent;
-  cursor: default;
-}
-/* A button out of play is dimmed; right and revealed ones never are. */
-.value:disabled:not(.correct):not(.revealed) svg {
-  opacity: 0.3;
 }
 /* Right and wrong show as a doubled border ring. */
 .value.correct {

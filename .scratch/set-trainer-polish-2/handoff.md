@@ -14,7 +14,7 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
 | 01 key rows | integrated | 2650d84 |
 | 02 Auto-advance | integrated | 3ee9f44 (resolved settings give `autoAdvance` as null for Off, or `{ ms, fill }`) |
 | 03 toast, no status line | integrated | 3d23c8b (merge 02d0b3b); decision 1 follow-up 4b8fe6e |
-| 04 strike-through | in progress again (worker, `/home/user/wt/04`, building on the saved patch) | |
+| 04 strike-through | integrated | 7706c07 (merge 27ed1b0) |
 | 05 Next / New game slot | in progress (worker, `/home/user/wt/05`) | |
 | 06 Previous answer | pending (needs 04, 05) | |
 | 07 deal animation | integrated | 13b180d (Full Game tests that read card boxes wait with `helpers.js` `dealDone`) |
@@ -38,27 +38,9 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
    as on phones). This differs from the spec's "under all the buttons", which shrank the tray cards at 700x520
    from 86 to 74 px. Already as built in 03: update the spec wording only.
 
-## Ticket 04 partial work
-
-Stopped mid-TDD on 2026-12-10. Saved as `.scratch/set-trainer-polish-2/wip/04-strike-through.patch`, a diff
-against 3ab040c, which still applies to the integration tip: `git apply .scratch/set-trainer-polish-2/wip/04-strike-through.patch`.
-Not committed as code, because it breaks the page on its own.
-
-- **Done (logic.js, with unit tests; `node --test unit/logic.test.js` passes 150 tests):**
-  - `nextHint` returns `strike` (a list of `{ index, reason }`) instead of `dim`.
-  - The Pick the Completer Hint keeps, for each struck card, the reason of the Hint that first ruled it out (`{ kind: "hint", attribute, value, answer }`).
-  - The Full Game Hint on a table with no Set strikes every card (`noSetStrike`).
-  - New: `valueStrike(puzzle, row)` (Complete the Card's out-of-play Values, with reason `{ kind: "outOfPlay", ...ruleReason }`) and `ruledOutMessage(reason)` (the toast wording for all three kinds).
-- **Stopped at:** "Now write the unit tests (red first)". The new functions may lack some of their unit tests; check them against the ticket's unit criteria.
-- **Not started:**
-  - page.js still reads `dim` in `showHint` (around line 1173) and adds the `.dimmed` class, so the page breaks with the patch applied until this is done.
-  - The strike-through look in CSS (prototype option b), replacing `.dimmed` everywhere.
-  - A tap or key on a struck option goes to the toast (`ruledOutMessage`) before any pick logic.
-  - Striking every card on a no-Set Reveal and on a correct No Set call in Set or No Set.
-  - All of the e2e tests.
-- **The full gate was not run** on this partial work.
-
 ## Notes for the next run
+
+- For ticket 10's eye check and review, from #04: the ruled-out explanation uses the same red toast as wrong answers (the spec only says "a toast"; maybe a calmer colour); struck options have no `aria-disabled`, so a screen reader hears why only on pressing one; the strike line is nearly flat on wide Value buttons and a little heavy on cards.
 
 - Follow-up, outside this round: at 360 px wide, "Pick the Completer" is already cut short in the phone bar's Drill select (it needs 129.3 px and has 124 px). The full-names test runs only at 375 px.
 - The toast's reduced-motion look (fade only) and the deal animation's timing have no tests: cover them in ticket 10's eye check.
