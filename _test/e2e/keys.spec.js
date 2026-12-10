@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { parse, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, chooseDrill, reveal, CAP_18, completer, stackTheDeck, afterLayout } = require("./helpers");
+const { parse, findTrio, hasSet, cardKey, spreadCards, cardNames, levelButton, chooseDrill, reveal, CAP_18, completer, stackTheDeck, afterLayout, dealDone } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 // The keyboard rows, top to bottom, as the spec lays card keys on them: a
@@ -10,9 +10,10 @@ const status = (page) => page.getByRole("status");
 const noSetButton = (page) => page.getByRole("button", { name: /^No Set/ });
 
 // Each Spread card's grid cell on screen: [column, row], counted from the
-// distinct left and top edges.
-const cells = (page) =>
-  spreadCards(page).evaluateAll((buttons) => {
+// distinct left and top edges, once a deal has landed.
+const cells = async (page) => {
+  await dealDone(page);
+  return spreadCards(page).evaluateAll((buttons) => {
     const boxes = buttons.map((b) => b.getBoundingClientRect());
     const rank = (values) => {
       const distinct = [...new Set(values.map(Math.round))].sort((a, b) => a - b);
@@ -22,6 +23,7 @@ const cells = (page) =>
     const row = rank(boxes.map((r) => r.top));
     return boxes.map((r) => [col(r.left), row(r.top)]);
   });
+};
 
 // Opens a Drill and Level with the first seed (from `prefix`0 on) whose
 // Spread has (or hasn't) a Set, as the user can check from the card names.

@@ -665,6 +665,7 @@
         ui.el.hidden = ui !== current;
       }
       current.render();
+      if (state.game) dealIn(cardButtons());
       renderHintButton();
     });
   }
@@ -924,6 +925,30 @@
     deckEl.textContent = state.game ? `Cards left in the deck: ${state.game.deck.length}` : "";
   }
 
+  // The deal: each new card slides in from the deck count to its place, one
+  // after another, DEAL_MS in all (each card takes DEAL_CARD_MS, and their
+  // starts spread over the rest). Under reduced motion they fade in where
+  // they are. Call it once the cards are laid out and drawn: the animation
+  // only offsets each slot from its place (no fill after the end), so the
+  // cards end exactly where the layout put them, and keys and taps work
+  // from the start.
+  const DEAL_MS = 400;
+  const DEAL_CARD_MS = 250;
+  function dealIn(buttons) {
+    const deck = deckEl.getBoundingClientRect();
+    const step = buttons.length > 1 ? (DEAL_MS - DEAL_CARD_MS) / (buttons.length - 1) : 0;
+    buttons.forEach((btn, k) => {
+      const slot = btn.parentElement;
+      let from = { opacity: 0 };
+      if (!reducedMotionQuery.matches) {
+        const box = slot.getBoundingClientRect();
+        from = { ...from, transform: `translate(${deck.left - box.left}px, ${deck.top - box.top}px) scale(0.3)`, transformOrigin: "top left" };
+      }
+      // backwards: a card waiting for its turn waits at the deck, unseen.
+      slot.animate([from, { transformOrigin: "top left" }], { duration: DEAL_CARD_MS, delay: k * step, easing: "ease-out", fill: "backwards" });
+    });
+  }
+
   // A found Set: the table changes (new cards get a brief highlight).
   function checkGamePick() {
     const { correct, game } = T.findSet(state.game, state.selected);
@@ -954,7 +979,9 @@
     if (grew) layOut(grew > 0 ? "grow" : "shrink");
     if (followNoSet) scrollOnScreen(noSetBtn);
     renderSpread();
-    cardButtons().forEach((b, i) => before.has(String(game.table[i])) || b.classList.add("dealt"));
+    const dealt = cardButtons().filter((b, i) => !before.has(String(game.table[i])));
+    for (const b of dealt) b.classList.add("dealt");
+    dealIn(dealt);
     renderDeck();
     if (game.over) endGame();
   }

@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { checkAxe, parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout, WRONG_FLASH_MS } = require("./helpers");
+const { checkAxe, parse, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS } = require("./helpers");
 const { SIZES, BOUNDARIES, label } = require("./sizes");
 
 const status = (page) => page.getByRole("status");
@@ -171,13 +171,21 @@ const EVIDENCE = process.env.EVIDENCE_DIR;
 
 // The cards' boxes on the page (scroll included) when the Game over panel
 // first showed, before the page could lay anything out again; and
-// window.cardBoxesOnPage() to read them again.
+// window.cardBoxesOnPage() to read them again. The boxes are where the
+// cards land: the last deal is still under way when the panel shows, so
+// they are read with its animations stepped to their end and back.
 function recordCardsAtGameOver() {
-  window.cardBoxesOnPage = () =>
-    [...document.querySelectorAll("#spread .card")].map((c) => {
+  window.cardBoxesOnPage = () => {
+    const deal = document.getElementById("spread").getAnimations({ subtree: true });
+    const times = deal.map((a) => a.currentTime);
+    for (const a of deal) a.currentTime = a.effect.getComputedTiming().endTime;
+    const boxes = [...document.querySelectorAll("#spread .card")].map((c) => {
       const r = c.getBoundingClientRect();
       return [r.left + scrollX, r.top + scrollY, r.width, r.height];
     });
+    deal.forEach((a, i) => (a.currentTime = times[i]));
+    return boxes;
+  };
   addEventListener("DOMContentLoaded", () => {
     const panel = document.getElementById("game-over");
     new MutationObserver(() => {
@@ -201,6 +209,7 @@ for (const viewport of [SIZES.landscapeAndroid, SIZES.landscape, SIZES.landscape
       await expect(spreadCards(page)).toHaveCount(15);
       await afterLayout(page);
       const at = await page.evaluate(() => window.cardsAtGameOver);
+      await dealDone(page);
       const after = await boxes(page);
       if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/game-over-${viewport.width}x${viewport.height}.png`, fullPage: true });
       expect(await page.evaluate(() => window.cardBoxesOnPage()), "the cards keep their size and places").toEqual(at);
@@ -342,6 +351,7 @@ test.describe(label(SIZES.phoneSmall), () => {
     await chooseDrill(page, "Full Game");
     await expect(spreadCards(page)).toHaveCount(12);
     expect(await pageScrolls(page), "the page scrolls at the deal").toBe(true);
+    await dealDone(page);
     await page.locator("#board").evaluate((b) => b.scrollIntoView({ block: "start" }));
     const y = await page.evaluate(() => scrollY);
     const names = await cardNames(page);
