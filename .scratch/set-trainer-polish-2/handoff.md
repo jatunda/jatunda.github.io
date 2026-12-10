@@ -5,7 +5,7 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
 
 - BASE (fixed point for QA, pixel compare and code review): 6dc91caa597deed91dcfc736a6be29f5268b6aad
 - Integration branch: `claude/focused-lovelace-g3o66m`. It is the only pushed branch. Worker branches (`claude/polish2-NN`, worktrees `/home/user/wt/NN`) are local to the old container: if they are gone, restart those tickets from the integration tip.
-- Full gate: `cd _test && npm ci && npm test` (about 1 min on 4 cores; 247 unit and 346 e2e tests pass at the integration tip).
+- Full gate: `cd _test && npm ci && npm test` (about 1 min on 4 cores; 259 unit and 396 e2e tests pass at 510fd9d, the tip with every build ticket in).
 
 ## Ticket state
 
@@ -20,7 +20,7 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
 | 07 deal animation | integrated | 13b180d (Full Game tests that read card boxes wait with `helpers.js` `dealDone`) |
 | 08 Stats icon phone bar | integrated | 5aa8f24 (Stats stays in Settings as the chart icon; measurement in the ticket's comments) |
 | 09 icons | integrated | 2b6f12d |
-| 10 eye check + code review | in progress: whole-spec QA (fresh helper, `supermatt:qa`) against BASE, then `supermatt:code-review` | |
+| 10 eye check + code review | **next**: QA was started and stopped at the usage limit with no report. Restart it in a fresh helper (`supermatt:qa`, report only) against BASE for the whole spec, then `supermatt:code-review` against BASE, fix every finding, then give Eric the screenshots | |
 
 ## Decisions Eric made (2026-12-10): both applied (4b8fe6e, spec updated)
 
