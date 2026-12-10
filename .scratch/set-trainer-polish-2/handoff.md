@@ -13,8 +13,8 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
 |---|---|---|
 | 01 key rows | integrated | 2650d84 |
 | 02 Auto-advance | integrated | 3ee9f44 (resolved settings give `autoAdvance` as null for Off, or `{ ms, fill }`) |
-| 03 toast, no status line | integrated, **needs a follow-up** (decision 1 below) | 3d23c8b, merge 02d0b3b |
-| 04 strike-through | **partial, stopped**: logic only, saved as `wip/04-strike-through.patch` (see below) | |
+| 03 toast, no status line | integrated (3d23c8b, merge 02d0b3b); decision 1 follow-up in progress (worker, `/home/user/wt/03b`, branch `claude/polish2-03b`) | |
+| 04 strike-through | in progress again (worker, `/home/user/wt/04`, building on the saved patch) | |
 | 05 Next / New game slot | pending (needs 03); do it after decision 1's follow-up | |
 | 06 Previous answer | pending (needs 04, 05) | |
 | 07 deal animation | integrated | 13b180d (Full Game tests that read card boxes wait with `helpers.js` `dealDone`) |
