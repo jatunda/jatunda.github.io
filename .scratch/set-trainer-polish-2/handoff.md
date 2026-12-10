@@ -14,7 +14,7 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
 | 01 key rows | integrated | 2650d84 |
 | 02 Auto-advance | integrated | 3ee9f44 (resolved settings give `autoAdvance` as null for Off, or `{ ms, fill }`) |
 | 03 toast, no status line | integrated, **needs a follow-up** (decision 1 below) | 3d23c8b, merge 02d0b3b |
-| 04 strike-through | was in progress in `/home/user/wt/04` (branch `claude/polish2-04`, from 3ab040c), not integrated | |
+| 04 strike-through | **partial, stopped**: logic only, saved as `wip/04-strike-through.patch` (see below) | |
 | 05 Next / New game slot | pending (needs 03); do it after decision 1's follow-up | |
 | 06 Previous answer | pending (needs 04, 05) | |
 | 07 deal animation | integrated | 13b180d (Full Game tests that read card boxes wait with `helpers.js` `dealDone`) |
@@ -37,6 +37,26 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
 2. **Complete the Card's Hint line stays beside the buttons on wide windows** (under them where they don't fit,
    as on phones). This differs from the spec's "under all the buttons", which shrank the tray cards at 700x520
    from 86 to 74 px. Already as built in 03: update the spec wording only.
+
+## Ticket 04 partial work
+
+Stopped mid-TDD on 2026-12-10. Saved as `.scratch/set-trainer-polish-2/wip/04-strike-through.patch`, a diff
+against 3ab040c, which still applies to the integration tip: `git apply .scratch/set-trainer-polish-2/wip/04-strike-through.patch`.
+Not committed as code, because it breaks the page on its own.
+
+- **Done (logic.js, with unit tests; `node --test unit/logic.test.js` passes 150 tests):**
+  - `nextHint` returns `strike` (a list of `{ index, reason }`) instead of `dim`.
+  - The Pick the Completer Hint keeps, for each struck card, the reason of the Hint that first ruled it out (`{ kind: "hint", attribute, value, answer }`).
+  - The Full Game Hint on a table with no Set strikes every card (`noSetStrike`).
+  - New: `valueStrike(puzzle, row)` (Complete the Card's out-of-play Values, with reason `{ kind: "outOfPlay", ...ruleReason }`) and `ruledOutMessage(reason)` (the toast wording for all three kinds).
+- **Stopped at:** "Now write the unit tests (red first)". The new functions may lack some of their unit tests; check them against the ticket's unit criteria.
+- **Not started:**
+  - page.js still reads `dim` in `showHint` (around line 1173) and adds the `.dimmed` class, so the page breaks with the patch applied until this is done.
+  - The strike-through look in CSS (prototype option b), replacing `.dimmed` everywhere.
+  - A tap or key on a struck option goes to the toast (`ruledOutMessage`) before any pick logic.
+  - Striking every card on a no-Set Reveal and on a correct No Set call in Set or No Set.
+  - All of the e2e tests.
+- **The full gate was not run** on this partial work.
 
 ## Notes for the next run
 

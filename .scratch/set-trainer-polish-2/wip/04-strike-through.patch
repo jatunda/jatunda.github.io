@@ -1,0 +1,269 @@
+diff --git a/_test/unit/logic.test.js b/_test/unit/logic.test.js
+index bf0210b..694bd22 100644
+--- a/_test/unit/logic.test.js
++++ b/_test/unit/logic.test.js
+@@ -1537,16 +1537,29 @@ test("nextHint: Full Game on a table with a Set works like Find a Set", () => {
+   assert.deepEqual(T.nextHint(p, 2), REVEAL);
+ });
+ 
+-test("nextHint: Full Game on a table with no Set always gives a Hint that says so", () => {
++test("nextHint: Full Game on a table with no Set always gives a Hint that strikes every card", () => {
+   const p = gameTable(firstPuzzleWith("hard", false).spread);
+   for (const n of [0, 1, 2, 5]) {
+     const hint = T.nextHint(p, n);
+     assert.equal(hint.kind, "hint");
+     assert.deepEqual(hint.outline, []);
++    assert.deepEqual(hint.strike, p.spread.map((x, index) => ({ index, reason: { kind: "noSet" } })));
++    // Said in words for screen readers.
+     assert.equal(hint.message, "There is no Set here. Make a No Set call.");
+   }
+ });
+ 
++test("nextHint: Full Game on a table with a Set strikes no card", () => {
++  const p = gameTable(T.newGame(T.createRng("fgh")).table);
++  assert.deepEqual([0, 1].map((n) => T.nextHint(p, n).strike), [[], []]);
++});
++
++test("noSetStrike: every position of a Spread, struck as no Set", () => {
++  const spread = firstPuzzleWith("medium", false).spread;
++  assert.deepEqual(T.noSetStrike(spread), spread.map((x, index) => ({ index, reason: { kind: "noSet" } })));
++  assert.deepEqual(T.noSetStrike([]), []);
++});
++
+ test("nextHint: Pair Up outlines and names one card of a valid pair, then reveals", () => {
+   for (let seed = 0; seed < 30; seed++) {
+     const p = T.generatePuzzle("pair-up", "hard", T.createRng("puh" + seed));
+@@ -1593,7 +1606,10 @@ test("nextHint: Pick the Completer on Easy has no Hints", () => {
+   }
+ });
+ 
+-test("nextHint: Pick the Completer names number, shape, then color, dimming the cards each rules out", () => {
++// The struck positions of a Hint.
++const struck = (hint) => hint.strike.map((s) => s.index);
++
++test("nextHint: Pick the Completer names number, shape, then color, striking the cards each rules out", () => {
+   const p = ptc("medium", [
+     [2, 2, 2, 2], // the answer
+     [0, 2, 2, 1], // wrong number
+@@ -1604,12 +1620,22 @@ test("nextHint: Pick the Completer names number, shape, then color, dimming the
+   ]);
+   const hints = [0, 1, 2].map((n) => T.nextHint(p, n));
+   assert.deepEqual(hints.map((h) => h.message), ["It has 3 symbols.", "It is a squiggle.", "It is purple."]);
+-  assert.deepEqual(hints.map((h) => h.dim), [[1, 4], [1, 2, 4], [1, 2, 3, 4]]);
++  assert.deepEqual(hints.map(struck), [[1, 4], [1, 2, 4], [1, 2, 3, 4]]);
++  // Each struck card keeps the reason of the Hint that first struck it:
++  // the attribute, the card's Value and the completing card's.
++  const reason = (attribute, value, answer) => ({ kind: "hint", attribute, value, answer });
++  assert.deepEqual(hints[2].strike, [
++    { index: 1, reason: reason("number", "1", "3") },
++    { index: 2, reason: reason("shape", "diamond", "squiggle") },
++    { index: 3, reason: reason("color", "red", "purple") },
++    { index: 4, reason: reason("number", "2", "3") },
++  ]);
++  assert.deepEqual(hints[0].strike, hints[2].strike.filter((s) => s.reason.attribute === "number"));
+   // Shading would leave only the answer: Reveal answer.
+   assert.deepEqual(T.nextHint(p, 3), REVEAL);
+ });
+ 
+-test("nextHint: Pick the Completer skips an attribute that would dim no card still undimmed", () => {
++test("nextHint: Pick the Completer skips an attribute that would strike no card not yet struck", () => {
+   const p = ptc("hard", [
+     [0, 2, 1, 2], // wrong number and color
+     [2, 2, 2, 2], // the answer
+@@ -1618,7 +1644,9 @@ test("nextHint: Pick the Completer skips an attribute that would dim no card sti
+   ]);
+   // Number, then no card differs on shape: color.
+   assert.deepEqual([0, 1].map((n) => T.nextHint(p, n).message), ["It has 3 symbols.", "It is purple."]);
+-  assert.deepEqual(T.nextHint(p, 1).dim, [0, 2]);
++  assert.deepEqual(struck(T.nextHint(p, 1)), [0, 2]);
++  // Card 0 differs on color too, but number struck it first.
++  assert.equal(T.nextHint(p, 1).strike[0].reason.attribute, "number");
+   assert.deepEqual(T.nextHint(p, 2), REVEAL);
+ });
+ 
+@@ -1628,10 +1656,10 @@ test("nextHint: Pick the Completer skips an attribute that would leave only the
+     [0, 1, 0, 2], // wrong number, shape and color
+     [1, 2, 2, 2], // wrong number only
+   ]);
+-  // Number would dim both other cards; shape dims one.
++  // Number would strike both other cards; shape strikes one.
+   const hint = T.nextHint(p, 0);
+   assert.equal(hint.message, "It is a squiggle.");
+-  assert.deepEqual(hint.dim, [1]);
++  assert.deepEqual(hint.strike, [{ index: 1, reason: { kind: "hint", attribute: "shape", value: "oval", answer: "squiggle" } }]);
+   assert.deepEqual(T.nextHint(p, 1), REVEAL);
+ });
+ 
+@@ -1642,3 +1670,44 @@ test("nextHint: a named attribute reads naturally for every Value", () => {
+   const messages = [0, 1, 2].map((r) => T.nextHint(p, r, T.ATTRIBUTES.map((a, i) => i < r)).message);
+   assert.deepEqual(messages, ["2 and 3 are different, so the third has 1 symbol.", "Diamond and squiggle are different, so the third is an oval.", "Purple and green are different, so the third is red."]);
+ });
++
++test("nextHint: Hints of Find a Set, Pair Up and Complete the Card strike nothing", () => {
++  const fas = T.generatePuzzle("find-a-set", "hard", T.createRng("fas-strike"));
++  const pu = T.generatePuzzle("pair-up", "hard", T.createRng("pu-strike"));
++  assert.deepEqual([T.nextHint(fas, 0), T.nextHint(fas, 1), T.nextHint(pu, 0), T.nextHint(ctc, 0, [false, false, false, false])].map((h) => h.strike), [[], [], [], []]);
++});
++
++// --- Ruled-out options ---
++
++test("valueStrike: the other two Values of a row are out of play, each with the row's reasoning", () => {
++  // Completing card of ctc: 3 purple empty squiggles ([2, 2, 2, 2]).
++  const color = { kind: "outOfPlay", attribute: "color", values: ["red", "green"], answer: "purple" };
++  assert.deepEqual(T.valueStrike(ctc, 2), [{ index: 0, reason: color }, { index: 1, reason: color }]);
++  // Both given cards red: red is the answer, green and purple are out.
++  const same = { ...ctc, given: [[0, 0, 0, 0], [1, 1, 0, 1]] };
++  const red = { kind: "outOfPlay", attribute: "color", values: ["red", "red"], answer: "red" };
++  assert.deepEqual(T.valueStrike(same, 2), [{ index: 1, reason: red }, { index: 2, reason: red }]);
++  assert.deepEqual(T.valueStrike(ctc, 0).map((s) => s.index), [0, 1]);
++});
++
++test("ruledOutMessage: a card a Hint ruled out names its Value and the completing card's", () => {
++  const msg = (attribute, value, answer) => T.ruledOutMessage({ kind: "hint", attribute, value, answer });
++  assert.equal(msg("color", "green", "red"), "Not this one: it's green, but the third card is red.");
++  assert.equal(msg("number", "1", "3"), "Not this one: it has 1 symbol, but the third card has 3 symbols.");
++  assert.equal(msg("number", "2", "1"), "Not this one: it has 2 symbols, but the third card has 1 symbol.");
++  assert.equal(msg("shape", "diamond", "oval"), "Not this one: it's a diamond, but the third card is an oval.");
++  assert.equal(msg("shading", "striped", "empty"), "Not this one: it's striped, but the third card is empty.");
++});
++
++test("ruledOutMessage: an out-of-play Value gives the row's reasoning", () => {
++  const [color] = T.valueStrike(ctc, 2);
++  assert.equal(T.ruledOutMessage(color.reason), "Not this one: red and green are different, so the third is purple.");
++  const [number] = T.valueStrike(ctc, 0);
++  assert.equal(T.ruledOutMessage(number.reason), "Not this one: 1 and 2 are different, so the third has 3 symbols.");
++  const [same] = T.valueStrike({ ...ctc, given: [[0, 0, 0, 0], [1, 1, 0, 1]] }, 2);
++  assert.equal(T.ruledOutMessage(same.reason), "Not this one: both cards are red, so the third is red too.");
++});
++
++test("ruledOutMessage: a no-Set strike says there is no Set", () => {
++  assert.equal(T.ruledOutMessage({ kind: "noSet" }), "There is no Set here.");
++});
+diff --git a/set_trainer/logic.js b/set_trainer/logic.js
+index b451623..4ca5d53 100644
+--- a/set_trainer/logic.js
++++ b/set_trainer/logic.js
+@@ -410,6 +410,43 @@
+     return `${capital} and ${y} are different, so the third ${verb} ${valuePhrase(attribute, answer)}.`;
+   }
+ 
++  // Ruled-out options. A struck option is { index, reason }: its Spread
++  // position (or, for a Value, its Value 0-2 in the row) and why it is
++  // ruled out, one of
++  // - { kind: "hint", attribute, value, answer }: a Pick the Completer Hint
++  //   struck the card (its Value and the completing card's, as words);
++  // - { kind: "outOfPlay", ...ruleReason }: a Value in a row that is done;
++  // - { kind: "noSet" }: the Spread has no Set.
++
++  // Every position of a Spread with no Set, struck.
++  function noSetStrike(spread) {
++    return spread.map((x, index) => ({ index, reason: { kind: "noSet" } }));
++  }
++
++  // Complete the Card: the two Values of attribute row `row` that are not
++  // the completing card's, once the row is done.
++  function valueStrike(puzzle, row) {
++    const [a, b] = puzzle.given;
++    const reason = { kind: "outOfPlay", ...ruleReason(a, b, row) };
++    const answer = completingCard(a, b)[row];
++    return [0, 1, 2].filter((v) => v !== answer).map((index) => ({ index, reason }));
++  }
++
++  // The toast for a tap on a struck option, from its reason: "Not this
++  // one: it's green, but the third card is red." / "Not this one: red and
++  // green are different, so the third is purple." / "There is no Set here."
++  function ruledOutMessage(reason) {
++    if (reason.kind === "noSet") return "There is no Set here.";
++    if (reason.kind === "outOfPlay") {
++      const why = hintReasoning(reason);
++      return `Not this one: ${why.charAt(0).toLowerCase()}${why.slice(1)}`;
++    }
++    const { attribute, value, answer } = reason;
++    const is = attribute === "number" ? "has" : "is";
++    const its = attribute === "number" ? "it has" : "it's";
++    return `Not this one: ${its} ${valuePhrase(attribute, value)}, but the third card ${is} ${valuePhrase(attribute, answer)}.`;
++  }
++
+   // How each kind of answer (a Drill's answerBy) is checked and revealed.
+   //
+   // "values": one attribute at a time, answer { attribute: "color",
+@@ -446,9 +483,10 @@
+   }
+ 
+   // The next Hint for a Puzzle, after hintsSoFar Hints: { kind: "hint",
+-  // outline, dim, fill, message } or, when the next step would give the
++  // outline, strike, fill, message } or, when the next step would give the
+   // whole answer, { kind: "reveal" }. outline: Spread indices to outline
+-  // (all so far); dim: Spread indices ruled out (all so far); fill: a
++  // (all so far); strike: the Spread positions ruled out (all so far, see
++  // ruledOutMessage), or every position on a table with no Set; fill: a
+   // Value to fill in, { row, attribute, value }, or null; message: the
+   // Hint in words. progress is the Drill's own state (Complete the Card:
+   // rowsRight, which attribute rows are right). See each Drill's hint.
+@@ -456,7 +494,7 @@
+     return drillById(puzzle.drill).hint(puzzle, hintsSoFar, progress);
+   }
+   const REVEAL = { kind: "reveal" };
+-  const hintOf = (fields) => ({ kind: "hint", outline: [], dim: [], fill: null, ...fields });
++  const hintOf = (fields) => ({ kind: "hint", outline: [], strike: [], fill: null, ...fields });
+ 
+   // Set or No Set (and Pick the Completer on Easy): any Hint would give
+   // the answer away, so there are none.
+@@ -482,22 +520,27 @@
+   }
+ 
+   // Pick the Completer, Medium and Hard: name one attribute of the
+-  // completing card and dim the Spread cards it rules out. Attributes are
+-  // tried in order, skipping any that would dim no card still undimmed, or
+-  // leave only the answer undimmed. Easy has no Hints (3 cards: any Hint
+-  // nearly gives it away).
++  // completing card and strike the Spread cards it rules out. Attributes
++  // are tried in order, skipping any that would strike no card not yet
++  // struck, or leave only the answer unstruck. A struck card keeps the
++  // reason of the Hint that first struck it. Easy has no Hints (3 cards:
++  // any Hint nearly gives it away).
+   function completerHint(puzzle, hintsSoFar) {
+     if (puzzle.level === "easy") return REVEAL;
+     const answer = completingCard(puzzle.given[0], puzzle.given[1]);
+-    let undimmed = puzzle.spread.map((x, i) => i);
++    let left = puzzle.spread.map((x, i) => i);
++    const reasons = []; // by Spread index
+     let used = 0;
+     for (let a = 0; a < ATTRIBUTES.length; a++) {
+-      const left = undimmed.filter((i) => puzzle.spread[i][a] === answer[a]);
+-      if (left.length === undimmed.length || left.length <= 1) continue;
+-      undimmed = left;
++      const keep = left.filter((i) => puzzle.spread[i][a] === answer[a]);
++      if (keep.length === left.length || keep.length <= 1) continue;
++      const attribute = ATTRIBUTES[a];
++      const name = (v) => String(VALUES[attribute][v]);
++      for (const i of left) if (!keep.includes(i)) reasons[i] = { kind: "hint", attribute, value: name(puzzle.spread[i][a]), answer: name(answer[a]) };
++      left = keep;
+       if (used++ < hintsSoFar) continue;
+-      const dim = puzzle.spread.map((x, i) => i).filter((i) => !undimmed.includes(i));
+-      return hintOf({ dim, message: attributeHint(ATTRIBUTES[a], answer[a]) });
++      const strike = reasons.flatMap((reason, index) => (reason ? [{ index, reason }] : []));
++      return hintOf({ strike, message: attributeHint(attribute, answer[a]) });
+     }
+     return REVEAL;
+   }
+@@ -511,9 +554,9 @@
+ 
+   // Full Game: like Find a Set, for the current table. A table with no Set
+   // still gets a Hint (never Reveal answer), so the button's label leaks
+-  // nothing: it says there is no Set.
++  // nothing: it strikes every card (and says there is no Set).
+   function gameHint(puzzle, hintsSoFar) {
+-    if (!containsSet(puzzle.spread)) return hintOf({ message: "There is no Set here. Make a No Set call." });
++    if (!containsSet(puzzle.spread)) return hintOf({ strike: noSetStrike(puzzle.spread), message: "There is no Set here. Make a No Set call." });
+     return setHint(puzzle, hintsSoFar);
+   }
+ 
+@@ -901,6 +944,7 @@
+ 
+   return {
+     ALL_CARDS, SET_SIZE, ATTRIBUTES, VALUES, isSet, completingCard, failureReason, ruleReason, wrongTrioMessage, wrongNoSetMessage, wrongValueMessage, hintReasoning, cardName,
++    noSetStrike, valueStrike, ruledOutMessage,
+     LEVELS, DRILLS, drillById, DEFAULT_SETTINGS, parseSettings, resolveSettings, instructionsOpen, parseInstructions,
+     createRng, generatePuzzle, checkAnswer, revealAnswer, nextHint,
+     statsKey, computeStats,
