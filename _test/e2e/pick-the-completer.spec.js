@@ -165,7 +165,8 @@ test("a tap or key on a struck card says which Hint ruled it out, and is no pick
   await expect(toast).toHaveText(ruledOutText(struckBy.get(second), values[second][struckBy.get(second)], answer[struckBy.get(second)]));
   await expect(spreadCards(page).nth(second)).toHaveAttribute("aria-pressed", "false");
   await expect(spreadCards(page).nth(second)).not.toHaveClass(/wrong|shake/);
-  await expect(page.getByRole("button", { name: /Next/ })).toBeDisabled();
+  // Next stays unusable (hidden, so out of the accessibility tree).
+  await expect(page.locator("#next")).toBeDisabled();
   expect(await readStats(page)).toEqual(stats);
 
   // The answer is still one tap away.
