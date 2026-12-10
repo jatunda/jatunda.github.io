@@ -160,6 +160,30 @@ test("a played-out game ends with the deck empty; the end screen and New game wo
 // and with the deck empty and no Set on the table, the game is over.
 const NO_SET_15 = { top: CAP_18.slice(0, 15), only: true };
 
+test("a Hint on a table with no Set strikes every card; a tap or key on one says so and is no pick; the correct No Set call deals with no strike", async ({ page }) => {
+  await page.addInitScript(stackTheDeck, NO_SET_15);
+  await open(page, "g3");
+  const struck = page.getByRole("group", { name: "Spread" }).locator(".struck");
+  await expect(struck).toHaveCount(0);
+  await hintButton(page).click();
+  await expect(struck).toHaveCount(12);
+  const toast = page.locator("#toast");
+  await spreadCards(page).nth(0).click();
+  await expect(toast).toHaveText("There is no Set here.");
+  await expect(status(page)).toHaveText("There is no Set here.");
+  await pressCard(page, 5);
+  await expect(toast).toHaveText("There is no Set here.");
+  for (const i of [0, 5]) {
+    await expect(spreadCards(page).nth(i)).toHaveAttribute("aria-pressed", "false");
+    await expect(spreadCards(page).nth(i)).not.toHaveClass(/wrong|shake/);
+  }
+  await page.getByRole("button", { name: /^No Set/ }).click();
+  await expect(spreadCards(page)).toHaveCount(15);
+  await expect(struck).toHaveCount(0);
+  // The game is over: the taps on struck cards were no wrong picks.
+  expect(await readEnd(page)).toMatchObject({ "Wrong picks": "0", "Wrong No Set calls": "0" });
+});
+
 // Each Spread card's box, and the board's.
 const boxes = (page) =>
   page.evaluate(() => ({

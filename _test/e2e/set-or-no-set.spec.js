@@ -88,6 +88,33 @@ test("no Hints: Reveal answer shows a Set, or says there is none", async ({ page
   await expect(status(page)).toHaveText("There is no Set here. Press Next to go on.");
 });
 
+// The Spread's struck cards (ruled out).
+const struck = (page) => page.getByRole("group", { name: "Spread" }).locator(".struck");
+
+test("no Set here: a no-Set Reveal and a correct No Set call strike every card, and a tap on one says so; a Reveal of a Set strikes none", async ({ page }) => {
+  await page.clock.install();
+  await open(page, "s4-", true, "Easy", 6);
+  await revealButton(page).click();
+  await expect(page.locator("#spread .revealed")).toHaveCount(3);
+  await expect(struck(page)).toHaveCount(0);
+
+  await open(page, "s5-", false, "Easy", 6);
+  await revealButton(page).click();
+  await expect(struck(page)).toHaveCount(6);
+  await spreadCards(page).nth(0).click();
+  await expect(page.locator("#toast")).toHaveText("There is no Set here.");
+  await expect(status(page)).toHaveText("There is no Set here.");
+
+  const { values } = await open(page, "s2-", false);
+  await expect(struck(page)).toHaveCount(0);
+  await noSetButton(page).click();
+  await expect(struck(page)).toHaveCount(values.length);
+  await pressCard(page, 3);
+  await expect(page.locator("#toast")).toHaveText("There is no Set here.");
+  await expect(spreadCards(page).nth(3)).toHaveAttribute("aria-pressed", "false");
+  expect(await readStats(page)).toMatchObject({ Attempted: "1", Streak: "1" });
+});
+
 test("Space works after a card is tapped; Enter then moves on", async ({ page }) => {
   const { names } = await open(page, "s6-", false);
   await spreadCards(page).nth(0).click();
