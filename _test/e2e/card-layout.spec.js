@@ -522,7 +522,12 @@ test.describe("a short window keeps its scroll position", () => {
 // decision; the layout sweep checks every Drill's sizes). The same
 // scroll-keeping rules hold: scrolled to the bottom, Hint turning into
 // Reveal answer keeps Next on screen, and Next and auto-advance keep the
-// scroll position, with Next on screen.
+// scroll position, with Next on screen. Played at the Level each Drill
+// opens with, except at 280x400: there Find a Set and Pick the Completer
+// fit the window without scrolling below Hard since the status line went
+// (Eric's decision, 2026-12-10), so it plays Hard, where every Drill
+// still scrolls.
+const VERY_SHORT_LEVEL = new Map([[SIZES.tiny, "Hard"]]);
 for (const viewport of [SIZES.veryShortSmall, SIZES.veryShort, SIZES.veryShortWide, SIZES.tiny]) {
   test.describe(`a very short window, ${viewport.width}x${viewport.height}, the board grown`, () => {
     test.use({ viewport });
@@ -550,6 +555,8 @@ for (const viewport of [SIZES.veryShortSmall, SIZES.veryShort, SIZES.veryShortWi
         await page.clock.install();
         await page.goto("/set_trainer.html?seed=c1");
         await chooseDrill(page, drill);
+        const level = VERY_SHORT_LEVEL.get(viewport);
+        if (level) await levelButton(page, level).click();
         await afterLayout(page);
         expect(Math.min(...(await spreadCards(page).evaluateAll((bs) => bs.map((b) => Math.min(b.offsetWidth, b.offsetHeight))))), "cards' short side").toBeGreaterThanOrEqual(MIN_CARD_SIDE);
         await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
@@ -632,11 +639,13 @@ for (const viewport of [SIZES.phoneSmall, SIZES.tiny, SIZES.veryShort]) {
 // Full Game decides at the deal whether the page scrolls, planning for 18
 // cards, so the page does not start scrolling halfway through a game with
 // cards already too small to play (QA: 400x480 scrolled only at 18 cards,
-// with 53 x 37 cards). 360x560 has room for 18 cards of 44px under the
-// header, so it does not scroll; 21 cards there are smaller (the plan is
-// for 18).
+// with 53 x 37 cards). 400x440 scrolls from the deal though its 12 cards
+// would fit at 52px: 18 would be 37px. 400x480 (since the status line
+// went) and 360x560 have room for 18 cards of 44px under the header, so
+// they do not scroll; 21 cards at 360x560 are smaller (the plan is for 18).
 for (const [viewport, scrolling, min21] of [
   [BOUNDARIES.fullGameScrollsAtDeal, true, MIN_CARD_SIDE],
+  [BOUNDARIES.fullGameJustFits, false, MIN_CARD_SIDE],
   [BOUNDARIES.fullGameFitsAtDeal, false, 37],
 ]) {
   test.describe(`${viewport.width}x${viewport.height}`, () => {

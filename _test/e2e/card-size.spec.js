@@ -9,7 +9,23 @@ const BASE = require("./card-sizes-base.json");
 // at least as big on their short side as before Set Trainer polish 2
 // (card-sizes-base.json, measured at the base commit with the QA tool, the
 // same states played the same way).
+// The one exception (Eric's decision, 2026-12-10): with the status line
+// gone, a state whose page scrolled at the base may now fit the window
+// without scrolling, with smaller cards, as the layout rules say (spec
+// "Card layout"). Then only the rules' floor holds: Spread cards at least
+// 44px on their short side, and tray cards as big as 44px cards make them.
+// A state that still scrolls, or never did, keeps the base's floor.
 const TOLERANCE = 0.5; // sub-pixel rounding
+const MIN_CARD_SIDE = 44;
+const TRAY_SCALE = 0.75; // tray cards to Spread cards (logic.js LAYOUT.trayScale)
+const FITS_NOW_FLOOR = { smallestCard: MIN_CARD_SIDE, smallestTrayCard: MIN_CARD_SIDE * TRAY_SCALE };
+
+// The smallest short side a state's key (smallestCard, ...) may have now:
+// the base's, or where the page stopped scrolling, the layout rules'.
+function floor(base, key, scrollsNow) {
+  const fitsNow = base.scrolls && !scrollsNow && key in FITS_NOW_FLOOR;
+  return fitsNow ? Math.min(base[key], FITS_NOW_FLOOR[key]) : base[key];
+}
 const ALL_SIZES = Object.values({ ...SIZES, ...BOUNDARIES });
 
 const smallest = (rects) => (rects.length ? Math.min(...rects.map((r) => Math.min(r.width, r.height))) : null);
@@ -29,11 +45,13 @@ for (const size of ALL_SIZES.filter((s) => BASE.sizes[label(s)])) {
     await page.setViewportSize(size);
     await openSweepPage(page);
     for (const { name, steps } of STATES) {
-      const { m } = await playState(page, steps, VERY_SHORT.includes(size));
+      const { top, m } = await playState(page, steps, VERY_SHORT.includes(size));
       const now = { smallestCard: smallest(m.spread), smallestTrayCard: smallest(m.tray), smallestValue: smallest(m.values) };
       for (const [key, was] of Object.entries(base[name])) {
         if (key === "scrolls" || was === null) continue;
-        expect.soft(now[key], `${name}: ${key} at least the base`).toBeGreaterThanOrEqual(was - TOLERANCE);
+        const least = floor(base[name], key, top.scrolls);
+        const why = least < was ? "44px cards: the page scrolled at the base and fits now" : "the base";
+        expect.soft(now[key], `${name}: ${key} at least ${why}`).toBeGreaterThanOrEqual(least - TOLERANCE);
       }
     }
   });

@@ -745,29 +745,22 @@
   // the header, Instructions and deck count), or, where that makes the
   // cards smaller than minCardSide on their short side, for scrollArea
   // ({ width, height }): the board when the page scrolls those off and only
-  // the status line and buttons share the window with the cards. With
+  // the buttons share the window with the cards. With
   // planCount (a Full Game), the cards' size at planCount cards decides,
   // so the page does not start scrolling as the table grows. Passing
   // scroll (true or false) keeps the page as it is (a Full Game's growth).
-  // decideHeight, where given, is the board's height that decides on
-  // scrolling in place of height (the page passes the room the board had
-  // with the status line, so no window's cards get smaller than then).
   // Where even scrollArea makes the cards too small (a very short window),
   // the board grows (see growLayout), and the page makes it boardHeight
   // tall. With planCount, it grows at the deal for planCount cards, so
   // a Full Game's new lines up to planCount do not grow it again (they
-  // would push the status line and buttons below the window): the page
+  // would push the buttons below the window): the page
   // then passes the board as it stands as scrollArea.
   // Takes chooseLayout's options and returns its layout with scroll: true
   // or false, and boardHeight: the height of the board it is for (height,
   // scrollArea's height, or taller where the board grows).
-  function chooseLayoutOrScroll({ scrollArea, scroll, decideHeight, ...options }) {
+  function chooseLayoutOrScroll({ scrollArea, scroll, ...options }) {
     const fit = chooseLayout(options);
-    if (scroll === undefined) {
-      const decide = decideHeight === undefined ? options : { ...options, height: decideHeight };
-      const planned = chooseLayout(options.planCount ? { ...decide, count: options.planCount } : decide);
-      scroll = tooSmall(planned);
-    }
+    if (scroll === undefined) scroll = tooSmall(options.planCount ? chooseLayout({ ...options, count: options.planCount }) : fit);
     if (!scroll) return { ...fit, scroll: false, boardHeight: options.height };
     const scrolled = { ...options, ...scrollArea };
     const planned = chooseLayout(options.planCount ? { ...scrolled, count: options.planCount } : scrolled);
