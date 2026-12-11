@@ -137,6 +137,7 @@ test("landscape cards stand their symbols side by side, and a resize redraws the
     const xs = card.symbols.map((s) => s.x);
     expect(new Set(xs.map(Math.round)).size).toBe(xs.length);
   }
+  await dealDone(page);
   const box = await spreadCards(page).first().boundingBox();
   expect(box.width).toBeGreaterThan(box.height);
 

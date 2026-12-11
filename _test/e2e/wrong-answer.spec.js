@@ -267,6 +267,7 @@ test("the toast shows a wrong answer, lets taps through to the card under it, is
   await page.clock.runFor(WRONG_FLASH_MS);
   const under = await page.evaluate(() => {
     const t = document.getElementById("toast").getBoundingClientRect();
+    // boxes-mid-deal: Find a Set deals no cards, and a shake moves a card 3 px at most.
     const cards = [...document.querySelectorAll("#spread .card")];
     for (const [i, c] of cards.map((el) => el.getBoundingClientRect()).entries()) {
       const left = Math.max(t.left, c.left), right = Math.min(t.right, c.right);

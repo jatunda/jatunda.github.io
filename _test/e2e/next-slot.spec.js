@@ -213,6 +213,7 @@ for (const [viewport, touch] of [
       expect(await newGameButton(page).evaluate((el) => el.parentElement.id)).toBe("next-slot");
       expect([over.left, over.width], "the same slot").toEqual([during.left, during.width]);
       expect(over.height).toBeGreaterThanOrEqual((touch ? TOUCH_MIN_HEIGHT : FINE_MIN_HEIGHT) - TOLERANCE);
+      await dealDone(page);
       const cardsBottom = await page.evaluate(() => Math.max(...[...document.querySelectorAll("#spread .card")].map((c) => c.getBoundingClientRect().bottom + scrollY)));
       expect(over.top, "below the cards").toBeGreaterThanOrEqual(cardsBottom);
       // Green, with white text, readable (axe checks the contrast).

@@ -7,7 +7,8 @@ const { SIZES, label } = require("./sizes");
 // motion. The layout is computed first, so a card ends in the box it would
 // have without the animation, and keys work while it runs.
 
-// Each card's box on the page.
+// Each card's box on the page, as it is now.
+// boxes-mid-deal: these tests watch the cards move.
 const cardBoxes = (page) => spreadCards(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
 
 // How see-through a card looks: its opacity times its ancestors'.

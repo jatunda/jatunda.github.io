@@ -245,15 +245,21 @@ test("a Hint on a table with no Set strikes every card; a tap or key on one says
   expect(await readEnd(page)).toMatchObject({ "Wrong picks": "0", "Wrong No Set calls": "0" });
 });
 
-// Each Spread card's box, and the board's.
-const boxes = (page) =>
-  page.evaluate(() => ({
-    board: document.getElementById("board").getBoundingClientRect().toJSON(),
-    cards: [...document.querySelectorAll("#spread .card")].map((c) => {
-      const r = c.getBoundingClientRect();
-      return [r.width, r.height, r.top - document.getElementById("board").getBoundingClientRect().top];
-    }),
-  }));
+// The board's box, and each Spread card's [width, height, top, right]
+// against the board, once a deal has landed.
+async function boxes(page) {
+  await dealDone(page);
+  return page.evaluate(() => {
+    const board = document.getElementById("board").getBoundingClientRect();
+    return {
+      board: board.toJSON(),
+      cards: [...document.querySelectorAll("#spread .card")].map((c) => {
+        const r = c.getBoundingClientRect();
+        return [r.width, r.height, r.top - board.top, r.right - board.left];
+      }),
+    };
+  });
+}
 const EVIDENCE = process.env.EVIDENCE_DIR;
 
 // The cards' boxes on the page (scroll included) when the Game over panel
@@ -266,6 +272,7 @@ function recordCardsAtGameOver() {
     const deal = document.getElementById("spread").getAnimations({ subtree: true });
     const times = deal.map((a) => a.currentTime);
     for (const a of deal) a.currentTime = a.effect.getComputedTiming().endTime;
+    // boxes-mid-deal: the deal is stepped to its end just above.
     const boxes = [...document.querySelectorAll("#spread .card")].map((c) => {
       const r = c.getBoundingClientRect();
       return [r.left + scrollX, r.top + scrollY, r.width, r.height];
@@ -406,15 +413,14 @@ for (const [from, to] of [
       // this window.
       const there = await browser.newPage({ viewport: to });
       await gameOver(there);
-      const size = (p) => p.evaluate(() => document.querySelector("#spread .card").getBoundingClientRect().toJSON()).then((r) => [r.width, r.height]);
+      const size = async (p) => (await boxes(p)).cards[0].slice(0, 2);
       expect(await size(page), "card size").toEqual(await size(there));
       await there.close();
       const after = await boxes(page);
       const m = await page.evaluate(() => ({ scrollWidth: document.documentElement.scrollWidth, innerWidth }));
       if (EVIDENCE) await page.screenshot({ path: `${EVIDENCE}/h2-game-over-${from.width}x${from.height}-to-${to.width}x${to.height}.png`, fullPage: true });
       expect(m.scrollWidth, "no sideways scroll").toBeLessThanOrEqual(m.innerWidth);
-      const lefts = await page.evaluate(() => [...document.querySelectorAll("#spread .card")].map((c) => c.getBoundingClientRect().right - document.getElementById("board").getBoundingClientRect().left));
-      for (const [i, right] of lefts.entries()) expect(right, `card ${i} right edge inside the board`).toBeLessThanOrEqual(after.board.width + 1);
+      for (const [i, [, , , right]] of after.cards.entries()) expect(right, `card ${i} right edge inside the board`).toBeLessThanOrEqual(after.board.width + 1);
       for (const [i, [, h, top]] of after.cards.entries()) {
         expect(top, `card ${i} top`).toBeGreaterThanOrEqual(-1);
         expect(top + h, `card ${i} bottom`).toBeLessThanOrEqual(after.board.height + 1);

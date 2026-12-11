@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 
-const { checkAxe, spreadCards, cardNames, levelButton, pressCard } = require("./helpers");
+const { checkAxe, spreadCards, cardNames, levelButton, pressCard, dealDone } = require("./helpers");
 const { SIZES } = require("./sizes");
 
 test("six Drill tabs in order, all playable", async ({ page }) => {
@@ -116,6 +116,7 @@ test("cards keep playing-card proportions on a short screen", async ({ page }) =
   await page.goto("/set_trainer.html?seed=d7");
   for (const level of ["Easy", "Medium", "Hard"]) {
     await levelButton(page, level).click();
+    await dealDone(page);
     const boxes = await spreadCards(page).evaluateAll((els) =>
       els.map((e) => e.getBoundingClientRect().toJSON())
     );
