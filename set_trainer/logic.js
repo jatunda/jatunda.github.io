@@ -205,14 +205,23 @@
     return String(value);
   }
 
+  // How a sentence says a card's Value: a number is something a card has
+  // ("it has 2 symbols", "both have 1 symbol"), any other Value something
+  // it is ("it's red", "both are oval"). same: a Value the cards share, in
+  // words after many ("2 symbols", "oval").
+  const WORDING = {
+    number: { one: "has", many: "have", it: "it has", same: (x) => valuePhrase("number", x) },
+    other: { one: "is", many: "are", it: "it's", same: (x) => x },
+  };
+  const wording = (attribute) => (attribute === "number" ? WORDING.number : WORDING.other);
+
   // "2 are green" for one broken attribute: the Value two cards share
   // ("2 have 3 symbols", "2 are diamonds").
   function twoAre({ attribute, values }) {
     const [x, y] = values;
     const two = x === y || x === values[2] ? x : y;
-    if (attribute === "number") return `2 have ${valuePhrase(attribute, two)}`;
-    if (attribute === "shape") return `2 are ${two}s`;
-    return `2 are ${two}`;
+    const w = wording(attribute);
+    return `2 ${w.many} ${attribute === "shape" ? `${two}s` : w.same(two)}`;
   }
 
   // Cards that differ from `card` on exactly one attribute: its 8 near misses.
@@ -391,23 +400,25 @@
   function wrongValueMessage({ attribute, values }) {
     const [x, y] = values;
     if (x !== y) return `Wrong: ${x} and ${y} are different, so it's the third ${attribute}`;
-    if (attribute === "number") return `Wrong: both have ${valuePhrase(attribute, x)}, so it has ${valuePhrase(attribute, x)} too`;
-    return `Wrong: both are ${x}, so it's ${x} too`;
+    const w = wording(attribute);
+    return `Wrong: both ${w.many} ${w.same(x)}, so ${w.it} ${w.same(x)} too`;
   }
 
   // Complete the Card's Hint reasoning for one attribute, from its
   // ruleReason: "Both cards are red, so the third is red too." / "Red and
   // green are different, so the third is purple." / "1 and 2 are
   // different, so the third has 3 symbols."
-  function hintReasoning({ attribute, values, answer }) {
+  function hintReasoning(reason) {
+    const why = reasoning(reason);
+    return why.charAt(0).toUpperCase() + why.slice(1);
+  }
+
+  // hintReasoning's sentence as it reads after "Not this one: ".
+  function reasoning({ attribute, values, answer }) {
     const [x, y] = values;
-    const verb = attribute === "number" ? "has" : "is";
-    if (x === y) {
-      const same = attribute === "number" ? valuePhrase(attribute, x) : x;
-      return `Both cards ${attribute === "number" ? "have" : "are"} ${same}, so the third ${verb} ${same} too.`;
-    }
-    const capital = x.charAt(0).toUpperCase() + x.slice(1);
-    return `${capital} and ${y} are different, so the third ${verb} ${valuePhrase(attribute, answer)}.`;
+    const w = wording(attribute);
+    if (x === y) return `both cards ${w.many} ${w.same(x)}, so the third ${w.one} ${w.same(x)} too.`;
+    return `${x} and ${y} are different, so the third ${w.one} ${valuePhrase(attribute, answer)}.`;
   }
 
   // Ruled-out options. A struck option is { index, reason }: its Spread
@@ -437,14 +448,10 @@
   // green are different, so the third is purple." / "There is no Set here."
   function ruledOutMessage(reason) {
     if (reason.kind === "noSet") return "There is no Set here.";
-    if (reason.kind === "outOfPlay") {
-      const why = hintReasoning(reason);
-      return `Not this one: ${why.charAt(0).toLowerCase()}${why.slice(1)}`;
-    }
+    if (reason.kind === "outOfPlay") return `Not this one: ${reasoning(reason)}`;
     const { attribute, value, answer } = reason;
-    const is = attribute === "number" ? "has" : "is";
-    const its = attribute === "number" ? "it has" : "it's";
-    return `Not this one: ${its} ${valuePhrase(attribute, value)}, but the third card ${is} ${valuePhrase(attribute, answer)}.`;
+    const w = wording(attribute);
+    return `Not this one: ${w.it} ${valuePhrase(attribute, value)}, but the third card ${w.one} ${valuePhrase(attribute, answer)}.`;
   }
 
   // How each kind of answer (a Drill's answerBy) is checked and revealed.
@@ -505,7 +512,7 @@
   // One attribute of the completing card in words, e.g. "It is purple."
   // or "It has 2 symbols."
   function attributeHint(attribute, v) {
-    return `It ${attribute === "number" ? "has" : "is"} ${valuePhrase(attribute, VALUES[attribute][v])}.`;
+    return `It ${wording(attribute).one} ${valuePhrase(attribute, VALUES[attribute][v])}.`;
   }
 
   // Complete the Card: fill in the next unsolved row, until one is left.
