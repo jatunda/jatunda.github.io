@@ -396,6 +396,9 @@ for (const [from, to] of [
       await expect(spreadCards(page)).toHaveCount(12);
       await page.getByRole("button", { name: /^No Set/ }).click();
       await expect(endScreen(page)).toBeVisible();
+      // The No Set call's 3 cards have landed: one still sliding in from
+      // the deck (above the board) is not where the layout put it.
+      await dealDone(page);
     }
 
     test("a resize during Game over lays the table out for the new window", async ({ page, browser }) => {
