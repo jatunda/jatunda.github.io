@@ -1,4 +1,5 @@
 const { test, expect } = require("@playwright/test");
+const AxeBuilder = require("@axe-core/playwright").default;
 const { checkAxe, parse, isSet, findTrio, hasSet, wrongTrioText, spreadCards, cardNames, givenCards, names, levelButton, chooseDrill, reveal, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS } = require("./helpers");
 const { SIZES, label } = require("./sizes");
 
@@ -367,3 +368,86 @@ test("a solve, a Hint and a Reveal show no text; the live region says them", asy
   await expect(toast(page)).toBeHidden();
   expect(await visibleText(page), "after a solve: only Next shows").toEqual([...fresh, ...nextText]);
 });
+
+// --- A ruled-out option's toast is calm, not an error (Eric's eye check) ---
+
+// Holds the showing toast at full opacity (its animation paused mid-way)
+// and returns its background colour.
+const holdToast = (page) =>
+  toast(page).evaluate((el, ms) => {
+    const [a] = el.getAnimations();
+    a.pause();
+    a.currentTime = ms * 0.4;
+    return getComputedStyle(el).backgroundColor;
+  }, TOAST_MS);
+
+// The WCAG contrast ratio of two "rgb(r, g, b)" colours.
+function contrast(a, b) {
+  const lum = (c) => {
+    const [r, g, bl] = c.match(/\d+/g).slice(0, 3).map((v) => {
+      const x = v / 255;
+      return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+// The held toast's text passes contrast: axe on the toast alone finds no
+// violation (checkAxe leaves the toast out, as it fades by design), and,
+// as axe can't tell its background where it overlaps cards (on a phone),
+// its text and background colours are at least 4.5:1.
+async function toastContrastPasses(page, bg) {
+  const results = await new AxeBuilder({ page }).setLegacyMode().include("#toast").withRules(["color-contrast"]).analyze();
+  expect(results.violations, "no contrast violation on the toast").toEqual([]);
+  const fg = await toast(page).evaluate((el) => getComputedStyle(el).color);
+  expect(contrast(fg, bg), `the toast's text contrast (${fg} on ${bg})`).toBeGreaterThanOrEqual(4.5);
+}
+
+for (const size of [SIZES.phone, SIZES.laptop]) {
+  test(`at ${label(size)}: a ruled-out option's toast has a calm colour, not a wrong answer's, and its text contrast passes`, async ({ page }) => {
+    await page.clock.install();
+    await page.setViewportSize(size);
+    // A Set or No Set Spread with no Set: any trio is a wrong answer, and a
+    // correct No Set call strikes every card.
+    let values;
+    for (let n = 0; ; n++) {
+      await page.goto(`/set_trainer.html?seed=calm${n}`);
+      await chooseDrill(page, "Set or No Set");
+      await expect(spreadCards(page)).toHaveCount(9);
+      values = (await cardNames(page)).map(parse);
+      if (!hasSet(values)) break;
+    }
+    for (const i of [0, 1, 2]) await spreadCards(page).nth(i).click();
+    await expect(toast(page)).toHaveText(/^Wrong: /);
+    const wrongBg = await holdToast(page);
+    await toastContrastPasses(page, wrongBg);
+    const wrongColour = await page.evaluate(() => {
+      const probe = document.createElement("i");
+      probe.style.color = "var(--wrong)";
+      document.body.append(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c;
+    });
+    expect(wrongBg, "a wrong answer's toast is the wrong colour").toBe(wrongColour);
+
+    await page.clock.runFor(WRONG_FLASH_MS);
+    await page.locator("#no-set").click();
+    await expect(spread(page).locator(".struck")).toHaveCount(9);
+    await spreadCards(page).nth(4).click();
+    await expect(toast(page)).toHaveText("There is no Set here.");
+    const calmBg = await holdToast(page);
+    expect(calmBg, "the ruled-out toast is not the wrong colour").not.toBe(wrongColour);
+    expect(calmBg, "and not transparent").not.toBe("rgba(0, 0, 0, 0)");
+    await toastContrastPasses(page, calmBg);
+
+    // The next wrong answer's toast is red again.
+    await page.locator("#next").click();
+    await expect.poll(async () => (await cardNames(page)).map(parse)).not.toEqual(values);
+    for (const i of findTrio((await cardNames(page)).map(parse), false)) await spreadCards(page).nth(i).click();
+    await expect(toast(page)).toHaveText(/^Wrong: /);
+    expect(await holdToast(page), "a wrong answer after it").toBe(wrongColour);
+  });
+}

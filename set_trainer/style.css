@@ -744,9 +744,9 @@ h1,
   gap: 6px 12px;
   margin-top: 2px; /* see .next-slot */
 }
-/* The toast for a wrong answer: just above the buttons, over the board's
-   bottom edge. It takes no room and ignores taps, so it never moves or
-   blocks a card or button. It drifts up and fades (page.js sets the
+/* The toast for a wrong answer or a ruled-out option: just above the
+   buttons, over the board's bottom edge. It takes no room and ignores
+   taps, so it never moves or blocks a card or button. It drifts up and fades (page.js sets the
    animation's length, and hides it after); with reduced motion it only
    fades. */
 .toast {
@@ -766,6 +766,11 @@ h1,
   border-radius: 8px;
   pointer-events: none;
   animation: toast ease-out forwards;
+}
+/* A tap on a ruled-out option: the page's muted grey, calm, as it only
+   explains (white on --muted is 8.8:1). */
+.toast.ruled-out {
+  background: var(--muted);
 }
 @keyframes toast {
   0% { opacity: 0; transform: translateY(6px); }

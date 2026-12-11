@@ -196,7 +196,8 @@ async function readStats(page) {
 async function checkAxe(page, { include } = {}) {
   // The toast is left out: it says again what the live region says, and
   // while it fades its contrast drops by design (white on --wrong, 6.5:1,
-  // when it shows in full).
+  // or on a ruled-out option's --muted, 8.8:1, when it shows in full;
+  // wrong-answer.spec.js checks both).
   const builder = new AxeBuilder({ page }).setLegacyMode().exclude("#toast");
   if (include) builder.include(include);
   const results = await builder.analyze();

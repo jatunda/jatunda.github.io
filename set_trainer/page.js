@@ -413,11 +413,14 @@
   document.addEventListener("animationend", (e) => ["shake", "dealt"].includes(e.animationName) && e.target.classList.remove(e.animationName));
 
   // A wrong answer, or a tap on a ruled-out option: its message as a toast
-  // (which replaces any toast still showing) and in the live region.
-  function sayWrong(text) {
+  // (which replaces any toast still showing) and in the live region. A
+  // ruled-out option's toast is calm, not red: it explains, it isn't an
+  // error (Eric's eye check).
+  function sayWrong(text, ruledOut = false) {
     say(text);
     clearTimeout(state.toastTimer);
     toastEl.textContent = text;
+    toastEl.classList.toggle("ruled-out", ruledOut);
     toastEl.hidden = true;
     void toastEl.offsetWidth; // reflow so the animation replays
     toastEl.hidden = false;
@@ -444,7 +447,7 @@
   // the tap or key does nothing else (true).
   function ruledOut(btn) {
     const reason = btn && struckReason.get(btn);
-    if (reason) sayWrong(T.ruledOutMessage(reason));
+    if (reason) sayWrong(T.ruledOutMessage(reason), true);
     return Boolean(reason);
   }
 
