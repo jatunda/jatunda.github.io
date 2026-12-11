@@ -72,6 +72,24 @@ test("a wrong pick and a wrong No Set call buzz and change nothing", async ({ pa
   expect(await deckCount(page)).toBe(69);
 });
 
+// A wrong trio holding the card at `fresh` (Spread positions).
+function wrongTrioWith(values, fresh) {
+  const others = [...values.keys()].filter((i) => i !== fresh);
+  for (let a = 0; a < others.length; a++)
+    for (let b = a + 1; b < others.length; b++)
+      if (!isSet(values[fresh], values[others[a]], values[others[b]])) return [fresh, others[a], others[b]];
+  throw new Error("no wrong trio holds that card");
+}
+
+// Taps the trio from script and, in the same task (before the short shake
+// can end), reads the first card's animation and classes.
+const tapWrongTrio = (page, wrong) =>
+  page.evaluate((wrong) => {
+    const cards = [...document.querySelectorAll("#spread .card")];
+    for (const i of wrong) cards[i].click();
+    return { animation: getComputedStyle(cards[wrong[0]]).animationName, classes: cards[wrong[0]].className };
+  }, wrong);
+
 test("a card just dealt shakes on a wrong pick, and stops shaking after", async ({ page }) => {
   await open(page, "f2");
   const trio = findTrio((await cardNames(page)).map(parse), true);
@@ -79,19 +97,8 @@ test("a card just dealt shakes on a wrong pick, and stops shaking after", async 
   await expect(status(page)).toHaveText("Set! 1 found.");
   await dealDone(page);
   // A wrong trio with a card just dealt in it.
-  const values = (await cardNames(page)).map(parse);
   const fresh = trio[0];
-  const others = [...values.keys()].filter((i) => i !== fresh);
-  let wrong;
-  for (let a = 0; !wrong && a < others.length; a++)
-    for (let b = a + 1; !wrong && b < others.length; b++)
-      if (!isSet(values[fresh], values[others[a]], values[others[b]])) wrong = [fresh, others[a], others[b]];
-  // Tapped from script, so the check comes before the short shake ends.
-  const animation = await page.evaluate((wrong) => {
-    const cards = [...document.querySelectorAll("#spread .card")];
-    for (const i of wrong) cards[i].click();
-    return getComputedStyle(cards[wrong[0]]).animationName;
-  }, wrong);
+  const { animation } = await tapWrongTrio(page, wrongTrioWith((await cardNames(page)).map(parse), fresh));
   expect(animation).toBe("shake");
   await expect(spreadCards(page).nth(fresh)).not.toHaveClass(/shake/);
 });
@@ -109,17 +116,7 @@ async function pickWrongWhileGlowing(page) {
   await expect(status(page)).toHaveText("Set! 1 found.");
   const fresh = trio[0];
   await expect(spreadCards(page).nth(fresh)).toHaveClass(/dealt/);
-  const values = (await cardNames(page)).map(parse);
-  const others = [...values.keys()].filter((i) => i !== fresh);
-  let wrong;
-  for (let a = 0; !wrong && a < others.length; a++)
-    for (let b = a + 1; !wrong && b < others.length; b++)
-      if (!isSet(values[fresh], values[others[a]], values[others[b]])) wrong = [fresh, others[a], others[b]];
-  const read = await page.evaluate((wrong) => {
-    const cards = [...document.querySelectorAll("#spread .card")];
-    for (const i of wrong) cards[i].click();
-    return { animation: getComputedStyle(cards[wrong[0]]).animationName, classes: cards[wrong[0]].className };
-  }, wrong);
+  const read = await tapWrongTrio(page, wrongTrioWith((await cardNames(page)).map(parse), fresh));
   await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
   return read;
 }

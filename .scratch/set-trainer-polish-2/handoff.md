@@ -5,7 +5,7 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
 
 - BASE (fixed point for QA, pixel compare and code review): 6dc91caa597deed91dcfc736a6be29f5268b6aad
 - Integration branch: `claude/focused-lovelace-g3o66m`. It is the only pushed branch. Worker branches (`claude/polish2-NN`, worktrees `/home/user/wt/NN`) are local to the old container: if they are gone, restart those tickets from the integration tip.
-- Full gate: `cd _test && npm ci && npm test` (about 1 min on 4 cores; 259 unit and 396 e2e tests pass at 510fd9d, the tip with every build ticket in).
+- Full gate: `cd _test && npm ci && npm test` (about 1 min on 4 cores; 259 unit and 408 e2e tests pass at the tip).
 
 ## Ticket state
 
@@ -20,7 +20,7 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
 | 07 deal animation | integrated | 13b180d (Full Game tests that read card boxes wait with `helpers.js` `dealDone`) |
 | 08 Stats icon phone bar | integrated | 5aa8f24 (Stats stays in Settings as the chart icon; measurement in the ticket's comments) |
 | 09 icons | integrated | 2b6f12d |
-| 10 eye check + code review | QA passed; two review rounds fixed (b483ce9..0134e2a, d10776d..ae40164); **now**: second follow-up QA and code review from 67930c5; then Eric reviews the screenshots in `/tmp/claude-0/s/225763320010/scratchpad/run/qa/` (`shots/`, `followup/shots/`, local to this container) | |
+| 10 eye check + code review | QA passes; code review Ready with every finding fixed (three rounds, last fixes d10776d..this commit); **left**: Eric reviews the screenshots in `/tmp/claude-0/s/225763320010/scratchpad/run/qa/` (`shots/`, `followup/shots/`, `followup2/shots/`, local to this container), then `/supermatt:ship-pr` | |
 
 ## Decisions Eric made (2026-12-10): both applied (4b8fe6e, spec updated)
 
