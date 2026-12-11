@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { checkAxe, parse, isSet, wrongTrioText, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, completer, stackTheDeck, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS } = require("./helpers");
+const { checkAxe, parse, isSet, wrongTrioText, findTrio, hasSet, pressCard, spreadCards, cardNames, readStats, hintButton, revealButton, reveal, chooseDrill, CAP_18, NO_SET_15, completer, stackTheDeck, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS } = require("./helpers");
 const { SIZES, BOUNDARIES, label } = require("./sizes");
 
 const status = (page) => page.getByRole("status");
@@ -178,11 +178,6 @@ test("a played-out game ends with the deck empty; the end screen and New game wo
   await expect(page.locator("#instructions")).toBeHidden();
   await expect(page.getByRole("button", { name: "How to play" })).toHaveAttribute("aria-expanded", "false");
 });
-
-// A short game: the deck is stacked so the first 12 cards and the 3 after
-// them hold no Set, and nothing else is left. One No Set call deals the 3,
-// and with the deck empty and no Set on the table, the game is over.
-const NO_SET_15 = { top: CAP_18.slice(0, 15), only: true };
 
 test("a Hint on a table with no Set strikes every card; a tap or key on one says so and is no pick; the correct No Set call deals with no strike", async ({ page }) => {
   await page.addInitScript(stackTheDeck, NO_SET_15);

@@ -91,6 +91,10 @@ async function chooseDrill(page, name) {
 // of 18 cards with no Set, which no practical seed deals (none in 250,000
 // seeds played out), so tests stack the deck with it.
 const CAP_18 = "2000 2112 1200 2210 1122 2012 1121 0222 2001 1100 2202 1210 2110 2200 1022 1221 0022 0110".split(" ");
+// A short game: the deck is stacked so the first 12 cards and the 3 after
+// them hold no Set, and nothing else is left. One No Set call deals the 3,
+// and with the deck empty and no Set on the table, the game is over.
+const NO_SET_15 = { top: CAP_18.slice(0, 15), only: true };
 // The card that makes a Set with cards a and b.
 const completer = (a, b) => [...a].map((v, i) => String((6 - Number(v) - Number(b[i])) % 3)).join("");
 
@@ -201,4 +205,4 @@ async function checkAxe(page, { include } = {}) {
   return results;
 }
 
-module.exports = { checkAxe, CAP_18, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };
+module.exports = { checkAxe, CAP_18, NO_SET_15, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };

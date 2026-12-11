@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { checkAxe, parse, findTrio, spreadCards, cardNames, chooseDrill, CAP_18, stackTheDeck, afterLayout, dealDone } = require("./helpers");
+const { checkAxe, parse, findTrio, spreadCards, cardNames, chooseDrill, NO_SET_15, stackTheDeck, afterLayout, dealDone } = require("./helpers");
 const { SIZES, PHONES, label } = require("./sizes");
 
 // Next and New game share one slot in the action row (spec "Next and New
@@ -182,9 +182,6 @@ test.describe("on a touch screen", () => {
     });
   });
 });
-
-// A short game: one No Set call deals the last 3 cards, and the table has no Set.
-const NO_SET_15 = { top: CAP_18.slice(0, 15), only: true };
 
 for (const [viewport, touch] of [
   [SIZES.laptop, false],

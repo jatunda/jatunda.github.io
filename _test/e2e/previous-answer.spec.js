@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { checkAxe, readStats, parse, isSet, findTrio, hasSet, pressCard, spreadCards, givenCards, names, cardNames, levelButton, chooseDrill, reveal, CAP_18, completer, stackTheDeck } = require("./helpers");
+const { checkAxe, readStats, parse, isSet, findTrio, hasSet, pressCard, spreadCards, givenCards, names, cardNames, levelButton, chooseDrill, reveal, CAP_18, NO_SET_15, completer, stackTheDeck } = require("./helpers");
 const { SIZES, BOUNDARIES, label } = require("./sizes");
 
 // The Previous answer (spec "Previous answer"): its button at the left of
@@ -170,6 +170,19 @@ test("a no-Set answer in Set or No Set: that Spread, every card struck through",
   expect(await look(page)).toEqual({ table: spread, outlined: [], struck: spread });
 });
 
+// A Full Game deck: a Set on top (CAP_18's first two cards and their
+// completer), then CAP_18's rest.
+const SET_ON_CAP_18 = { top: [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1]), ...CAP_18.slice(2)] };
+
+// Takes the first Set on the table by its keys, and opens the popover on
+// the table it was taken from with Backspace.
+async function lookAtSetTaken(page) {
+  const trio = findTrio((await cardNames(page)).map(parse), true);
+  for (const i of trio) await pressCard(page, i);
+  await page.keyboard.press("Backspace");
+  await expect(popover(page)).toBeVisible();
+}
+
 // Full Game: the first 12 cards dealt are CAP_18's, which hold no Set.
 async function openGame(page, deck) {
   await page.addInitScript(stackTheDeck, deck);
@@ -179,9 +192,7 @@ async function openGame(page, deck) {
 }
 
 test("Full Game: the table before a Set, with that Set outlined; then the table before a right No Set call, struck through", async ({ page }) => {
-  // A Set on top (CAP_18's first two cards and their completer), then CAP_18's rest.
-  const set = [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1])];
-  await openGame(page, { top: [...set, ...CAP_18.slice(2)] });
+  await openGame(page, SET_ON_CAP_18);
   const table = await cardNames(page);
   const trio = findTrio(table.map(parse), true);
   for (const i of trio) await pressCard(page, i);
@@ -216,7 +227,7 @@ test("it clears on a Drill change and on a Level change", async ({ page }) => {
 
 test("it clears when a new Full Game starts", async ({ page }) => {
   // A short game: one right No Set call deals the last 3 cards, and the game is over.
-  await openGame(page, { top: CAP_18.slice(0, 15), only: true });
+  await openGame(page, NO_SET_15);
   await page.keyboard.press("Space");
   await expect(page.getByRole("region", { name: "Game over" })).toBeVisible();
   await expect(previousButton(page)).toBeVisible();
@@ -264,8 +275,7 @@ test("a click outside closes it and does nothing else", async ({ page }) => {
 for (const [name, size] of [["phone", SIZES.phone], ["laptop", SIZES.laptop]]) {
   test(`axe: no serious or critical violations with the popover open, at ${name} size (a Full Game table)`, async ({ page }) => {
     await page.setViewportSize(size);
-    const set = [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1])];
-    await openGame(page, { top: [...set, ...CAP_18.slice(2)] });
+    await openGame(page, SET_ON_CAP_18);
     const trio = findTrio((await cardNames(page)).map(parse), true);
     for (const i of trio) await pressCard(page, i);
     await expect(spreadCards(page).and(page.locator(".dealt"))).toHaveCount(0); // the deal's glow is over
@@ -290,13 +300,9 @@ for (const [name, size] of [["phone", SIZES.phone], ["laptop", SIZES.laptop]]) {
 for (const [name, size, shape] of [["phone", SIZES.phone, ["columns", "landscape"]], ["laptop", SIZES.laptop, ["rows", "portrait"]]]) {
   test(`the popover's Full Game table keeps the board's lines and orientation, cards at most 64px (${name}, ${shape.join(", ")})`, async ({ page }) => {
     await page.setViewportSize(size);
-    const set = [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1])];
-    await openGame(page, { top: [...set, ...CAP_18.slice(2)] });
+    await openGame(page, SET_ON_CAP_18);
     expect(await page.locator("#board").evaluate((b) => [b.dataset.lines, b.dataset.orientation])).toEqual(shape);
-    const trio = findTrio((await cardNames(page)).map(parse), true);
-    for (const i of trio) await pressCard(page, i);
-    await page.keyboard.press("Backspace");
-    await expect(popover(page)).toBeVisible();
+    await lookAtSetTaken(page);
     const cards = await popover(page).getByRole("img").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
     expect(cards).toHaveLength(12);
     // 3 columns, or 4 columns of 3 rows.
@@ -314,12 +320,8 @@ for (const [name, size, shape] of [["phone", SIZES.phone, ["columns", "landscape
 // scrolls instead.
 test(`on a very short window (${label(SIZES.veryShortSmall)}) the popover's cards keep a readable size`, async ({ page }) => {
   await page.setViewportSize(SIZES.veryShortSmall);
-  const set = [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1])];
-  await openGame(page, { top: [...set, ...CAP_18.slice(2)] });
-  const trio = findTrio((await cardNames(page)).map(parse), true);
-  for (const i of trio) await pressCard(page, i);
-  await page.keyboard.press("Backspace");
-  await expect(popover(page)).toBeVisible();
+  await openGame(page, SET_ON_CAP_18);
+  await lookAtSetTaken(page);
   const sides = await popover(page).getByRole("img").evaluateAll((els) => els.map((e) => Math.min(e.offsetWidth, e.offsetHeight)));
   expect(sides).toHaveLength(12);
   expect(Math.min(...sides)).toBeGreaterThanOrEqual(36);
@@ -333,12 +335,8 @@ for (const [size, edge] of [
 ]) {
   test(`at ${label(size)} the popover's cards are as big as the window's ${edge} allows`, async ({ page }) => {
     await page.setViewportSize(size);
-    const set = [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1])];
-    await openGame(page, { top: [...set, ...CAP_18.slice(2)] });
-    const trio = findTrio((await cardNames(page)).map(parse), true);
-    for (const i of trio) await pressCard(page, i);
-    await page.keyboard.press("Backspace");
-    await expect(popover(page)).toBeVisible();
+    await openGame(page, SET_ON_CAP_18);
+    await lookAtSetTaken(page);
     const m = await popover(page).evaluate((el) => {
       const card = el.querySelector(".card");
       return {
@@ -359,12 +357,8 @@ for (const [size, edge] of [
 
 test(`where even 36px cards don't fit (${label(BOUNDARIES.previousScrolls)}), the popover scrolls`, async ({ page }) => {
   await page.setViewportSize(BOUNDARIES.previousScrolls);
-  const set = [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1])];
-  await openGame(page, { top: [...set, ...CAP_18.slice(2)] });
-  const trio = findTrio((await cardNames(page)).map(parse), true);
-  for (const i of trio) await pressCard(page, i);
-  await page.keyboard.press("Backspace");
-  await expect(popover(page)).toBeVisible();
+  await openGame(page, SET_ON_CAP_18);
+  await lookAtSetTaken(page);
   const sides = await popover(page).getByRole("img").evaluateAll((els) => els.map((e) => Math.min(e.offsetWidth, e.offsetHeight)));
   expect(Math.min(...sides)).toBe(36);
   // Inside the window, and the wheel scrolls it to the cards it can't show.
