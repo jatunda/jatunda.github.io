@@ -55,6 +55,7 @@ const BOUNDARIES = {
   fullGameJustFits: size(400, 480, "Full Game has room for 18 cards of 46px, so it does not scroll (it did from the deal until the status line went); 21 cards stay 44px"),
   fullGameFitsAtDeal: size(360, 560, "Full Game has room for 18 cards of 44px, so it does not scroll; 21 cards are then 37px (spec exception)"),
   gameOverResize: size(1000, 519, "a resize from laptopShort during Game over, the page scrolled down: it keeps its scroll position"),
+  previousScrolls: size(400, 200, "shorter than any window above: the Previous answer popover's Full Game table of its smallest cards (36px) is taller than the window, so the popover scrolls (ticket 06)"),
 };
 
 // Every window the layout sweep plays every Drill and Level at.

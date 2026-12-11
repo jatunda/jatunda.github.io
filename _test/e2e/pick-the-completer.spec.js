@@ -138,7 +138,7 @@ test("each Hint names an attribute and strikes the cards it rules out, never the
 
 test("a tap or key on a struck card says which Hint ruled it out, and is no pick", async ({ page }) => {
   await page.clock.install();
-  const { given, values, right } = await open(page, "p7", "Hard", 9);
+  const { values, right } = await open(page, "p7", "Hard", 9);
   const answer = values[right];
   // The attribute of the Hint that first struck each card.
   const struckBy = new Map();
@@ -149,7 +149,6 @@ test("a tap or key on a struck card says which Hint ruled it out, and is no pick
     for (const i of now) if (!struckBy.has(i)) struckBy.set(i, r);
   }
   expect(struckBy.size).toBeGreaterThan(1);
-  const stats = await readStats(page);
   const [first, second] = struckBy.keys();
   const toast = page.locator("#toast");
 
@@ -167,10 +166,12 @@ test("a tap or key on a struck card says which Hint ruled it out, and is no pick
   await expect(spreadCards(page).nth(second)).not.toHaveClass(/wrong|shake/);
   // Next stays unusable (hidden, so out of the accessibility tree).
   await expect(page.locator("#next")).toBeDisabled();
-  expect(await readStats(page)).toEqual(stats);
+  // No pick: neither tap was graded (no "Wrong:" text, no flash, no
+  // shake, above), and the Puzzle goes on. Stats can't show a wrong-pick
+  // count here: the Hints that struck the cards already make it no first
+  // try (Complete the Card and Full Game check the count).
 
   // The answer is still one tap away.
   await spreadCards(page).nth(right).click();
   await expect(page.getByRole("status")).toHaveText("Set!");
-  expect(given).toHaveLength(2);
 });

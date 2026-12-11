@@ -1,6 +1,6 @@
 const { test, expect } = require("@playwright/test");
 const { checkAxe, readStats, parse, isSet, findTrio, hasSet, pressCard, spreadCards, givenCards, names, cardNames, levelButton, chooseDrill, reveal, CAP_18, completer, stackTheDeck } = require("./helpers");
-const { SIZES, label } = require("./sizes");
+const { SIZES, BOUNDARIES, label } = require("./sizes");
 
 // The Previous answer (spec "Previous answer"): its button at the left of
 // the action row, and its popover.
@@ -284,7 +284,35 @@ for (const [name, size] of [["phone", SIZES.phone], ["laptop", SIZES.laptop]]) {
   });
 }
 
-test(`on a very short window (${label(SIZES.veryShortSmall)}) the popover's cards keep a readable size; the popover scrolls instead`, async ({ page }) => {
+// A Full Game table in the popover is laid out as it was on the board: in
+// its lines (3 columns, or 3 rows) and its orientation, the cards no bigger
+// than 64px on their short side however much room the window has.
+for (const [name, size, shape] of [["phone", SIZES.phone, ["columns", "landscape"]], ["laptop", SIZES.laptop, ["rows", "portrait"]]]) {
+  test(`the popover's Full Game table keeps the board's lines and orientation, cards at most 64px (${name}, ${shape.join(", ")})`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const set = [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1])];
+    await openGame(page, { top: [...set, ...CAP_18.slice(2)] });
+    expect(await page.locator("#board").evaluate((b) => [b.dataset.lines, b.dataset.orientation])).toEqual(shape);
+    const trio = findTrio((await cardNames(page)).map(parse), true);
+    for (const i of trio) await pressCard(page, i);
+    await page.keyboard.press("Backspace");
+    await expect(popover(page)).toBeVisible();
+    const cards = await popover(page).getByRole("img").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
+    expect(cards).toHaveLength(12);
+    // 3 columns, or 4 columns of 3 rows.
+    const columns = new Set(cards.map((r) => Math.round(r.left))).size;
+    expect(columns).toBe(shape[0] === "columns" ? 3 : 4);
+    for (const r of cards) {
+      expect(r.width > r.height ? "landscape" : "portrait").toBe(shape[1]);
+      expect(Math.round(Math.min(r.width, r.height))).toBe(64);
+    }
+  });
+}
+
+// The popover's table cards are 36 to 64px on their short side (ticket 06):
+// as big as fit the window, but no smaller than 36px, where the popover
+// scrolls instead.
+test(`on a very short window (${label(SIZES.veryShortSmall)}) the popover's cards keep a readable size`, async ({ page }) => {
   await page.setViewportSize(SIZES.veryShortSmall);
   const set = [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1])];
   await openGame(page, { top: [...set, ...CAP_18.slice(2)] });
@@ -295,4 +323,24 @@ test(`on a very short window (${label(SIZES.veryShortSmall)}) the popover's card
   const sides = await popover(page).getByRole("img").evaluateAll((els) => els.map((e) => Math.min(e.offsetWidth, e.offsetHeight)));
   expect(sides).toHaveLength(12);
   expect(Math.min(...sides)).toBeGreaterThanOrEqual(36);
+});
+
+test(`where even 36px cards don't fit (${label(BOUNDARIES.previousScrolls)}), the popover scrolls`, async ({ page }) => {
+  await page.setViewportSize(BOUNDARIES.previousScrolls);
+  const set = [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1])];
+  await openGame(page, { top: [...set, ...CAP_18.slice(2)] });
+  const trio = findTrio((await cardNames(page)).map(parse), true);
+  for (const i of trio) await pressCard(page, i);
+  await page.keyboard.press("Backspace");
+  await expect(popover(page)).toBeVisible();
+  const sides = await popover(page).getByRole("img").evaluateAll((els) => els.map((e) => Math.min(e.offsetWidth, e.offsetHeight)));
+  expect(Math.min(...sides)).toBe(36);
+  // Inside the window, and the wheel scrolls it to the cards it can't show.
+  const box = await popover(page).boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(BOUNDARIES.previousScrolls.height);
+  expect(await popover(page).evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => popover(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
 });
