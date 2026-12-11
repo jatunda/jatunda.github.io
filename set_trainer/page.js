@@ -412,15 +412,15 @@
   // would outrank a later shake on that card.
   document.addEventListener("animationend", (e) => ["shake", "dealt"].includes(e.animationName) && e.target.classList.remove(e.animationName));
 
-  // A wrong answer, or a tap on a ruled-out option: its message as a toast
-  // (which replaces any toast still showing) and in the live region. A
-  // ruled-out option's toast is calm, not red: it explains, it isn't an
-  // error (Eric's eye check).
-  function sayWrong(text, ruledOut = false) {
+  // A toast (which replaces any toast still showing), its message also in
+  // the live region. kind is "wrong" for a wrong answer (red) or
+  // "ruled-out" for a tap on a ruled-out option, whose toast is calm: it
+  // explains, it isn't an error (Eric's eye check).
+  function showToast(text, kind) {
     say(text);
     clearTimeout(state.toastTimer);
     toastEl.textContent = text;
-    toastEl.classList.toggle("ruled-out", ruledOut);
+    toastEl.classList.toggle("ruled-out", kind === "ruled-out");
     toastEl.hidden = true;
     void toastEl.offsetWidth; // reflow so the animation replays
     toastEl.hidden = false;
@@ -447,7 +447,7 @@
   // the tap or key does nothing else (true).
   function ruledOut(btn) {
     const reason = btn && struckReason.get(btn);
-    if (reason) sayWrong(T.ruledOutMessage(reason), true);
+    if (reason) showToast(T.ruledOutMessage(reason), "ruled-out");
     return Boolean(reason);
   }
 
@@ -681,7 +681,7 @@
       state.wrongPicks++;
       btn.classList.add("wrong");
       setTimeout(() => btn.classList.remove("wrong"), WRONG_FLASH_MS);
-      sayWrong(T.wrongValueMessage(result.reason));
+      showToast(T.wrongValueMessage(result.reason), "wrong");
       buzz();
       shake([btn]);
     }
@@ -1029,7 +1029,7 @@
     state.flashing = true;
     const picked = state.selected.map((i) => cardButtons()[i]);
     picked.forEach((b) => b.classList.add("wrong"));
-    sayWrong(T.wrongTrioMessage(reason));
+    showToast(T.wrongTrioMessage(reason), "wrong");
     buzz();
     shake(picked);
     state.wrongTimer = setTimeout(clearSelection, WRONG_FLASH_MS);
@@ -1174,7 +1174,7 @@
   }
 
   function wrongNoSetCall() {
-    sayWrong(T.wrongNoSetMessage());
+    showToast(T.wrongNoSetMessage(), "wrong");
     buzz();
     shake([noSetBtn]);
   }

@@ -270,7 +270,7 @@ test.describe(`a window just too narrow for the sidebar (${label(BOUNDARIES.belo
 // (spec "Next and New game"). One line is the same rule. Next's slot keeps
 // its box when Next appears.
 const ROW_GAP = 8;
-const PHONE_WIDTH = 700;
+const SIDEBAR_WIDTH = BOUNDARIES.sidebarSmallest.width;
 const ROW_DRILLS = ["Find a Set", "Pair Up", "Pick the Completer", "Set or No Set", "Complete the Card", "Full Game"];
 
 // The row's lines, top to bottom: the boxes (page coordinates) of the
@@ -319,7 +319,7 @@ function expectBalanced(m, what) {
   expect(m.lines[0][0].id, `${what}: the Previous answer button at the left`).toBe("previous");
 }
 
-const NARROW = Object.values(SIZES).filter((s) => s.width < PHONE_WIDTH);
+const NARROW = Object.values(SIZES).filter((s) => s.width < SIDEBAR_WIDTH);
 for (const touch of [false, true]) {
   test.describe(`the action row, ${touch ? "touch" : "mouse"}`, () => {
     if (touch) test.use({ hasTouch: true, isMobile: true });

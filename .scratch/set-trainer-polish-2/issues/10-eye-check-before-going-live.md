@@ -22,8 +22,15 @@ Blocked by: 01, 02, 06, 07, 08, 09
 **2026-12-11, Eric's eye check:** the screenshots are approved. On QA's concerns:
 - The strike-through look is fine as it is.
 - No need to clear a wrong-answer toast on a solve.
-- Ruled-out explanations ("Not this one: …", "There is no Set here.") get a calmer colour than wrong answers. **To do.**
+- Ruled-out explanations ("Not this one: …", "There is no Set here.") get a calmer colour than wrong answers. **Done** (841ff2b): the page's grey `--muted`, 8.8:1 contrast.
 - The Set Trainer tab icon at 16 px stays as it is.
-- Set or No Set's buttons wrapping unevenly at 320×480: rebalance. **To do.** QA only this change, not the whole round.
+- Set or No Set's buttons wrapping unevenly at 320×480: rebalance. **Done** (8c020c7): under 700 px, Hint and No Set share each wrapped line's free width. QA of only these two changes: before/after screenshots looked right.
 - "Pick the Completer" cut short in the phone bar at 360 px: fine as it is.
 - The helpers' own choices are all confirmed: focus after Backspace, No Set dropping "(Space)" under 360 px, the popover's 36–64 px cards, Instant waiting about 300 ms, and no Stat for a struck tap in Pick the Completer.
+
+**2026-12-11, code review of the eye-check changes (be048b1..6afc6fb):** Ready, with no P0–P2. Every reader was Claude (the codex CLI isn't installed). Three P3s, all fixed:
+- The spec still said the toast is for wrong answers only, and that Hint and No Set keep their size. The spec now records both decisions.
+- `PHONE_WIDTH = 700` was written out in two specs. Both now use `BOUNDARIES.sidebarSmallest.width`.
+- `sayWrong(text, ruledOut)` had a boolean flag and a name that covered only one kind. It is now `showToast(text, kind)`, with kind `"wrong"` or `"ruled-out"`.
+
+The Adversarial reader checked every width from 260 to 699 px, 1 px at a time: every line of the button row fills the row.

@@ -49,11 +49,11 @@ test("every base window is still in sizes.js", () => {
 // Every window with a mouse, and the phone-width ones (under the sidebar's
 // 700px) with a touch screen too, where Next is taller (spec "Next and New
 // game").
-const PHONE_WIDTH = 700;
+const SIDEBAR_WIDTH = BOUNDARIES.sidebarSmallest.width;
 for (const touch of [false, true]) {
   test.describe(touch ? "touch" : "mouse", () => {
     if (touch) test.use({ hasTouch: true, isMobile: true });
-    for (const size of ALL_SIZES.filter((s) => BASE.sizes[label(s)] && (!touch || s.width < PHONE_WIDTH))) {
+    for (const size of ALL_SIZES.filter((s) => BASE.sizes[label(s)] && (!touch || s.width < SIDEBAR_WIDTH))) {
       test(`at ${label(size)} no Drill's cards are smaller than before`, async ({ page }) => {
         const base = BASE.sizes[label(size)];
         await page.setViewportSize(size);

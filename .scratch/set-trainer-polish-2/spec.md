@@ -33,7 +33,7 @@ The Set Trainer works, but daily use shows rough edges:
 - **Sizes:**
   - **Mouse or trackpad** (fine pointer): about 52 px tall and at least 160 px wide. Exception: in a window under 700 px wide, Next takes just the width of the action row that the other buttons leave free, which can be under 160 px, so the cards keep their size (Eric's decision, 2026-12-10).
   - **Touch, phone-width window:** Next takes all the width of the action row that Hint and No Set leave free, and is about 56 px tall. Where the board has spare height (the chosen card layout leaves room above or below the cards, whether they're limited by width or by their size cap), Next grows taller into it, up to about 72 px. The cards never get smaller to make room for Next. The status line goes (it reserved about 2.8rem), and that frees more height than Next's extra 12 px of minimum height takes, so Next makes no window's cards smaller. With the status line gone, some small windows that used to scroll now fit without scrolling, with smaller cards (still at least 44 px on their short side), as the card layout rule says (Eric's decision, 2026-12-10).
-  - Hint and No Set stay about as they are.
+  - Hint and No Set stay about as they are. Exception: in a window under 700 px wide, when the row wraps, Hint and No Set share each line's free width so every line fills the row; on Next's line, Next takes that width and the buttons beside it keep their own size (Eric's eye check, 2026-12-11).
 - **Full Game:**
   - The slot holds **New game** instead of Next. It is the same size, green with white text (a green dark enough for readable white text). It is invisible while the game is on, and appears when the deck runs out. Enter starts it.
   - The game-over summary (Time, Sets found, Wrong picks, Wrong No Set calls) still shows, and its own separate New game button goes away.
@@ -62,7 +62,7 @@ The Set Trainer works, but daily use shows rough edges:
 
 ### Feedback without text (fixes the resize bug)
 - **No status line.** Nothing that happens during play changes the size or position of a card. The one exception is Complete the Card's Hint line (below), and its space is always reserved.
-- **Toast, for wrong answers only.**
+- **Toast, for wrong answers and ruled-out explanations.** A wrong answer's toast is red; a tap on a ruled-out option explains why in a calmer grey toast (Eric's eye check, 2026-12-11).
   - It appears just above the action row, over the bottom edge of the board. It drifts up and fades over about 2.5 s. With reduced motion it fades without drifting.
   - It ignores taps (they pass through to whatever is underneath), so it never blocks a button or card.
   - A new toast replaces the one showing.
@@ -232,7 +232,7 @@ The Set Trainer works, but daily use shows rough edges:
 ## Out of Scope
 
 - A history of more than one previous answer.
-- Changing Hint and No Set button sizes beyond what Next's growth needs.
+- Changing Hint and No Set button sizes beyond what Next's growth needs and the wrapped row's balance (above) need.
 - Shrinking cards to make Next bigger.
 - Any icon for pages other than the Set Trainer besides the site-wide redrawn spiral (no per-page icons).
 - Apple Shortcuts app icons (a web page cannot set them).
