@@ -1,6 +1,11 @@
 # The test gate (cd _test && npm test) on every push and pull request.
 # GitHub Pages still deploys master whatever this says: a red run flags a
 # bad push, it does not stop one.
+#
+# The runner matches the machine the card-size baseline
+# (_test/e2e/card-sizes-base.json) was recorded on: Ubuntu 24.04 with
+# fonts-inter, which the page's system-ui resolves to. Another OS or font
+# lays text out wider, and the cards come out smaller than the baseline.
 name: test
 
 on:
@@ -9,7 +14,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: _test
@@ -20,6 +25,9 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: _test/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y fonts-inter
+        working-directory: .
+      - run: fc-match system-ui
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm test
