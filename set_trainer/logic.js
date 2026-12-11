@@ -735,10 +735,11 @@
   const CARD_SHAPES = { portrait: [100, 140], landscape: [140, 100] };
 
   // The biggest card scale (1 = 100 x 140) at which `count` cards and the
-  // tray fit width x height in this direction and orientation: every edge
-  // of the layout is a + b * scale, so each gives a limit on the scale.
-  function fitScale({ width, height, count, given }, lines, orientation) {
-    const { gap, trayPadding, trayGap, trayScale } = LAYOUT;
+  // tray fit width x height in this direction and orientation, cards gap
+  // apart: every edge of the layout is a + b * scale, so each gives a limit
+  // on the scale. page.js also sizes the Previous answer's table with it.
+  function fitScale({ width, height, count, given }, lines, orientation, gap = LAYOUT.gap) {
+    const { trayPadding, trayGap, trayScale } = LAYOUT;
     const [w, h] = CARD_SHAPES[orientation];
     const long = Math.ceil(count / SET_SIZE);
     const [cols, rows] = lines === "columns" ? [SET_SIZE, long] : [long, SET_SIZE];
@@ -968,7 +969,7 @@
     createRng, generatePuzzle, checkAnswer, revealAnswer, nextHint,
     statsKey, computeStats,
     newGame, findSet, callNoSet, containsSet,
-    LAYOUT, CARD_SHAPES, chooseLayout, chooseLayoutOrScroll, chooseValuesLayout, placeCards, keysForLayout,
+    LAYOUT, CARD_SHAPES, fitScale, chooseLayout, chooseLayoutOrScroll, chooseValuesLayout, placeCards, keysForLayout,
     hardDecoyCount, pairUpFallback, // exported for their unit tests
   };
 });

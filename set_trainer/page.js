@@ -1436,11 +1436,8 @@
   // The biggest short side (whole pixels) at which `count` cards fit room,
   // in lines of 3 and orientation as on the board, gap apart.
   function previousFit(room, count, lines, orientation, gap) {
-    const shape = T.CARD_SHAPES[orientation];
-    const long = Math.ceil(count / T.SET_SIZE);
-    const [cols, rows] = lines === "columns" ? [T.SET_SIZE, long] : [long, T.SET_SIZE];
-    const scale = Math.min((room.width - (cols - 1) * gap) / (cols * shape[0]), (room.height - (rows - 1) * gap) / (rows * shape[1]));
-    return Math.floor(scale * Math.min(...shape));
+    const { scale } = T.fitScale({ width: room.width, height: room.height, count, given: false }, lines, orientation, gap);
+    return Math.floor(scale * Math.min(...T.CARD_SHAPES[orientation]));
   }
 
   // --- Popovers ---
