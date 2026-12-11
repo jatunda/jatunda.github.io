@@ -400,10 +400,11 @@
   }
 
   // Restart the shake on what was wrong only (picked cards, a Value, No
-  // Set), when Shake is on.
+  // Set), when Shake is on. A card still glowing from the deal (Full Game)
+  // loses the glow, which would outrank the shake and hold it back.
   function shake(els) {
     if (!resolved.shake) return;
-    for (const el of els) el.classList.remove("shake");
+    for (const el of els) el.classList.remove("shake", "dealt");
     void spreadEl.offsetWidth; // reflow so the animation replays
     for (const el of els) el.classList.add("shake");
   }

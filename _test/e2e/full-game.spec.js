@@ -96,6 +96,51 @@ test("a card just dealt shakes on a wrong pick, and stops shaking after", async 
   await expect(spreadCards(page).nth(fresh)).not.toHaveClass(/shake/);
 });
 
+// Takes the first Set on the table and, while the 3 cards dealt for it
+// still glow (the page's animations held still, so a slow machine can't
+// end the glow first), picks a wrong trio that holds one of them. Returns
+// that card's animation and classes read at once, then restarts the clock.
+async function pickWrongWhileGlowing(page) {
+  const trio = findTrio((await cardNames(page)).map(parse), true);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Animation.enable");
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 0 });
+  for (const i of trio) await pressCard(page, i);
+  await expect(status(page)).toHaveText("Set! 1 found.");
+  const fresh = trio[0];
+  await expect(spreadCards(page).nth(fresh)).toHaveClass(/dealt/);
+  const values = (await cardNames(page)).map(parse);
+  const others = [...values.keys()].filter((i) => i !== fresh);
+  let wrong;
+  for (let a = 0; !wrong && a < others.length; a++)
+    for (let b = a + 1; !wrong && b < others.length; b++)
+      if (!isSet(values[fresh], values[others[a]], values[others[b]])) wrong = [fresh, others[a], others[b]];
+  const read = await page.evaluate((wrong) => {
+    const cards = [...document.querySelectorAll("#spread .card")];
+    for (const i of wrong) cards[i].click();
+    return { animation: getComputedStyle(cards[wrong[0]]).animationName, classes: cards[wrong[0]].className };
+  }, wrong);
+  await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
+  return read;
+}
+
+test("a card still glowing from the deal shakes at once on a wrong pick", async ({ page }) => {
+  await open(page, "f2");
+  const read = await pickWrongWhileGlowing(page);
+  expect(read.animation).toBe("shake");
+  expect(read.classes).not.toMatch(/dealt/);
+});
+
+test("with Shake Off, a wrong pick leaves the deal's glow on the card", async ({ page }) => {
+  await open(page, "f2");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("dialog", { name: "Settings" }).getByRole("group", { name: "Shake" }).getByRole("radio", { name: "Off" }).check();
+  await page.keyboard.press("Escape");
+  const read = await pickWrongWhileGlowing(page);
+  expect(read.animation).toBe("dealt");
+  expect(read.classes).not.toMatch(/shake/);
+});
+
 test("a correct No Set call deals 3 more cards", async ({ page }) => {
   await open(page, "f3");
   // Take Sets until a table has none.
