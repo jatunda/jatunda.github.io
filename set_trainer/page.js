@@ -1366,14 +1366,12 @@
   // The popover's cards. A Puzzle's answer: the given cards in a tray, then
   // the answer cards, at a fixed size. A whole Spread or Full Game table:
   // laid out in the lines and orientation it had on the board, the cards as
-  // big as fit the window (T.chooseLayout), but no bigger than
-  // PREVIOUS_MAX_SHORT_SIDE and no smaller than PREVIOUS_MIN_SHORT_SIDE
-  // (the popover scrolls instead), with the Set marked (Reveal's outline)
-  // or every card struck through.
+  // big as fit the popover's room in the window (previousFit), but no
+  // bigger than PREVIOUS_MAX_SHORT_SIDE and no smaller than
+  // PREVIOUS_MIN_SHORT_SIDE (the popover scrolls instead), with the Set
+  // marked (Reveal's outline) or every card struck through.
   const PREVIOUS_MAX_SHORT_SIDE = 64;
   const PREVIOUS_MIN_SHORT_SIDE = 36;
-  // Room the popover's padding, border and heading take from the window.
-  const PREVIOUS_CHROME = { width: 48, height: 96 };
   function renderPrevious() {
     if (!previous) return;
     const { given, cards, outline, strike: struck, whole, layout } = previous;
@@ -1396,11 +1394,8 @@
       return el;
     };
     let side = PREVIOUS_MAX_SHORT_SIDE;
-    const parts = [];
     if (whole) {
-      const area = { width: innerWidth - PREVIOUS_CHROME.width, height: innerHeight - PREVIOUS_CHROME.height };
-      const fit = T.chooseLayout({ ...area, count: cards.length, lines, orientation });
-      side = Math.max(PREVIOUS_MIN_SHORT_SIDE, Math.min(side, fit.cardWidth, fit.cardHeight));
+      const room = previousRoom();
       const els = cards.map((card, i) => {
         const marked = outline.includes(i);
         return picture(card, "card" + (marked ? " revealed" : ""), marked ? `${T.cardName(card)}, in the Set` : null);
@@ -1409,17 +1404,42 @@
       const label = struck.length ? "No Set" : "The Set, outlined";
       const table = group("previous-table", label, els);
       table.dataset.lines = lines;
-      parts.push(table);
+      previousCardsEl.replaceChildren(table);
+      const fit = previousFit(room, cards.length, lines, orientation, parseFloat(getComputedStyle(table).columnGap));
+      side = Math.max(PREVIOUS_MIN_SHORT_SIDE, Math.min(side, fit));
     } else {
+      const parts = [];
       if (given.length) parts.push(group("previous-given", "Given cards", given.map((card) => picture(card, "card given-card"))));
       parts.push(group("previous-answers", "Answer", cards.map((card) => picture(card, "card"))));
+      previousCardsEl.replaceChildren(...parts);
     }
     // The card's shape at a short side of `side`.
     const shape = T.CARD_SHAPES[orientation];
     const [w, h] = shape.map((x) => Math.floor((side * x) / Math.min(...shape)));
     previousCardsEl.style.setProperty("--previous-w", w + "px");
     previousCardsEl.style.setProperty("--previous-h", h + "px");
-    previousCardsEl.replaceChildren(...parts);
+  }
+
+  // The cards' room in the Previous answer popover: its largest size
+  // (style.css keeps it inside the window) less what its padding, border
+  // and heading take, measured with no cards in it (it shows as it renders).
+  function previousRoom() {
+    previousCardsEl.replaceChildren();
+    const panel = getComputedStyle(previousEl);
+    return {
+      width: parseFloat(panel.maxWidth) - (previousEl.offsetWidth - previousCardsEl.offsetWidth),
+      height: parseFloat(panel.maxHeight) - (previousEl.offsetHeight - previousCardsEl.offsetHeight),
+    };
+  }
+
+  // The biggest short side (whole pixels) at which `count` cards fit room,
+  // in lines of 3 and orientation as on the board, gap apart.
+  function previousFit(room, count, lines, orientation, gap) {
+    const shape = T.CARD_SHAPES[orientation];
+    const long = Math.ceil(count / T.SET_SIZE);
+    const [cols, rows] = lines === "columns" ? [T.SET_SIZE, long] : [long, T.SET_SIZE];
+    const scale = Math.min((room.width - (cols - 1) * gap) / (cols * shape[0]), (room.height - (rows - 1) * gap) / (rows * shape[1]));
+    return Math.floor(scale * Math.min(...shape));
   }
 
   // --- Popovers ---
@@ -1449,8 +1469,9 @@
         openPopover = pop;
         pop.anchor = anchor;
         pop.returnTo = returnTo && { el: returnTo, byKeyboard: focusByKeyboard };
-        render();
+        // Drawn once showing, so it can measure itself (Previous answer).
         panel.hidden = false;
+        render();
         // The anchor too: Settings opened it, on a phone.
         for (const b of [button, anchor]) b.setAttribute("aria-expanded", "true");
         placePopover(pop);

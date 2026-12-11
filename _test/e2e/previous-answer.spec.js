@@ -325,6 +325,38 @@ test(`on a very short window (${label(SIZES.veryShortSmall)}) the popover's card
   expect(Math.min(...sides)).toBeGreaterThanOrEqual(36);
 });
 
+// Where the window limits them, the table's cards are as big as fit the
+// popover's room: the window less 16px.
+for (const [size, edge] of [
+  [SIZES.veryShortWide, "height"],
+  [SIZES.tiny, "width"],
+]) {
+  test(`at ${label(size)} the popover's cards are as big as the window's ${edge} allows`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const set = [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1])];
+    await openGame(page, { top: [...set, ...CAP_18.slice(2)] });
+    const trio = findTrio((await cardNames(page)).map(parse), true);
+    for (const i of trio) await pressCard(page, i);
+    await page.keyboard.press("Backspace");
+    await expect(popover(page)).toBeVisible();
+    const m = await popover(page).evaluate((el) => {
+      const card = el.querySelector(".card");
+      return {
+        width: el.offsetWidth,
+        height: el.offsetHeight,
+        scrolls: el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth,
+        side: Math.min(card.offsetWidth, card.offsetHeight),
+      };
+    });
+    expect(m.side, "between the smallest and largest").toBeGreaterThan(36);
+    expect(m.side).toBeLessThan(64);
+    expect(m.scrolls, "it shows the whole table").toBe(false);
+    // 3 cards along that edge: a pixel more on their short side, up to
+    // 2px more each, would not fit.
+    expect(size[edge] - 16 - m[edge]).toBeLessThan(6);
+  });
+}
+
 test(`where even 36px cards don't fit (${label(BOUNDARIES.previousScrolls)}), the popover scrolls`, async ({ page }) => {
   await page.setViewportSize(BOUNDARIES.previousScrolls);
   const set = [CAP_18[0], CAP_18[1], completer(CAP_18[0], CAP_18[1])];
