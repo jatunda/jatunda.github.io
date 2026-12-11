@@ -20,7 +20,7 @@ integration branch `claude/focused-lovelace-g3o66m`, and read this file first.
 | 07 deal animation | integrated | 13b180d (Full Game tests that read card boxes wait with `helpers.js` `dealDone`) |
 | 08 Stats icon phone bar | integrated | 5aa8f24 (Stats stays in Settings as the chart icon; measurement in the ticket's comments) |
 | 09 icons | integrated | 2b6f12d |
-| 10 eye check + code review | **next**: QA was started and stopped at the usage limit with no report. Restart it in a fresh helper (`supermatt:qa`, report only) against BASE for the whole spec, then `supermatt:code-review` against BASE, fix every finding, then give Eric the screenshots | |
+| 10 eye check + code review | QA passed (no fails); code review found 0 P0/P1, 2 P2 bugs/test gaps + P3s, all fixed in b483ce9..0134e2a; **now**: follow-up QA and follow-up code review from 3afa244; then Eric reviews the screenshots in `/tmp/claude-0/s/225763320010/scratchpad/run/qa/shots/` (local to this container) | |
 
 ## Decisions Eric made (2026-12-10): both applied (4b8fe6e, spec updated)
 
