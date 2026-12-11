@@ -1,6 +1,6 @@
 # 03: Wrong answers as a toast, no status line, Complete the Card Hint line
 
-Status: ready-for-agent
+Status: closed
 
 **What to build:** Fixes the bug where a long wrong-answer message resizes the cards. Nothing that happens during play changes a card's size or position.
 - The status line goes. A visually hidden live region keeps announcing every message (wrong answers, Hints with card names, solves, Reveals, No Set results) to screen readers.
@@ -29,3 +29,5 @@ See the spec's "Feedback without text".
 ## Comments
 
 **2026-12-10, Eric's decision (implementation):** the criterion "each Drill's card size is at least today's" has one exception. With the status line gone, 17 states (QA counted 17; the follow-up reported 16) at 6 small windows (320x480, 568x320, 640x360, 280x400, 500x400, 400x480) used to scroll and now fit, with smaller cards (Spread cards at least 44 px, tray cards at least 33 px). The spec carries this. `_test/e2e/card-size.spec.js` allows exactly those states, and only when the page no longer scrolls (commit 4b8fe6e). The Hint line sits beside the buttons where both fit, and under them where they don't.
+
+**2026-12-11:** closed. Shipped to master and deployed to GitHub Pages in c069852.

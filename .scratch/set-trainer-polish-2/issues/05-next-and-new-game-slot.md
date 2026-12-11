@@ -1,6 +1,6 @@
 # 05: Next / New game slot
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 03
 
 **What to build:** A bigger, easier Next that never moves anything.
@@ -24,3 +24,5 @@ See the spec's "Next and New game".
 - Full Game at phone width (under 700 px): the slot never widens the row, so the row stays on one line during the game. On the narrowest phones New game is narrow: "(Enter)" drops and it shows a smaller "New / game" on two lines.
 - "Phone width" means under 700 px wide (the compact bar's width). Touch phones held sideways at 740–844 px get the mouse sizes.
 - With a mouse in a window under 700 px wide, Next may take just the row's free width, even under 160 px, so the cards keep their size: the current behaviour stays (2026-12-10, after code review). `_test/e2e/next-slot.spec.js` pins it ("with a mouse at 280x400" and "500x400").
+
+**2026-12-11:** closed. Shipped to master and deployed to GitHub Pages in c069852.

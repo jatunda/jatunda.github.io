@@ -1,6 +1,6 @@
 # 04: Strike-through for ruled-out options
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 03
 
 **What to build:** One "ruled out" look everywhere: a faint diagonal strike-through with the content a little faded (prototype option b), replacing every dimmed look.
@@ -17,3 +17,7 @@ See the spec's "Feedback without text".
 - [ ] E2E: a tap or key on a struck card or Value shows its explanation and changes no pick, wrong-pick count or Stats
 - [ ] E2E: a no-Set Full Game Hint, a no-Set Reveal and a correct No Set call in Set or No Set strike every card
 - [ ] No dimmed look remains on the page
+
+## Comments
+
+**2026-12-11:** closed. Shipped to master and deployed to GitHub Pages in c069852.

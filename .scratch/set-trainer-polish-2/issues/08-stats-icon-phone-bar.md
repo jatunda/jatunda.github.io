@@ -1,6 +1,6 @@
 # 08: Stats icon in the phone bar
 
-Status: ready-for-agent
+Status: closed
 
 **What to build:** On a phone, Stats becomes the chart icon. It goes in the top bar next to ⚙ if the Drill select still shows full Drill names at 360 px wide; otherwise it stays inside Settings, shown as the chart icon instead of the word. See the spec's "Stats on a phone".
 
@@ -17,3 +17,5 @@ Status: ready-for-agent
 - With a Stats icon next to ⚙: 110 px wide, 74 px for the name. "Pick the Completer" (129.3) and "Set or No Set" (90.3) are cut short; "Find a Set" (67.8) and "Pair Up" (49.7) fit.
 - Decision: full names don't fit, so Stats stays inside Settings, shown as the chart icon (commit 5aa8f24).
 - Follow-up, not in this round: "Pick the Completer" is cut short at 360 px before this change; fixing it needs a phone bar change (smaller select font, tighter Level buttons, or a shorter name).
+
+**2026-12-11:** closed. Shipped to master and deployed to GitHub Pages in c069852.

@@ -1,6 +1,6 @@
 # 10: Eye check before going live
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 01, 02, 06, 07, 08, 09
 
 **What to build:** One QA pass by eye over the whole round, with the committed tools in `_test/qa/` (screenshots, pixel compare against the base ref), at the window sizes each screen change touches, plus one code review of the round. Eric reviews the screenshots before anything goes live. See the spec's Testing Decisions ("Eye check").
@@ -34,3 +34,5 @@ Blocked by: 01, 02, 06, 07, 08, 09
 - `sayWrong(text, ruledOut)` had a boolean flag and a name that covered only one kind. It is now `showToast(text, kind)`, with kind `"wrong"` or `"ruled-out"`.
 
 The Adversarial reader checked every width from 260 to 699 px, 1 px at a time: every line of the button row fills the row.
+
+**2026-12-11:** closed. Shipped to master and deployed to GitHub Pages in c069852.

@@ -1,6 +1,6 @@
 # 06: Previous answer
 
-Status: ready-for-agent
+Status: closed
 Blocked by: 04, 05
 
 **What to build:** Look back at the **Previous answer** after the page has moved on.
@@ -27,3 +27,5 @@ See the spec's "Previous answer" and the glossary's **Previous answer**.
   - Under 360 px wide, No Set drops "(Space)". This only matters with Key labels on, just as New game drops "(Enter)".
   - The Hint line's basis went from 14em to 10em.
 - The popover's cards are 36–64 px on their short side; below 36 px the popover scrolls.
+
+**2026-12-11:** closed. Shipped to master and deployed to GitHub Pages in c069852.
