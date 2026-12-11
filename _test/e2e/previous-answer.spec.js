@@ -328,7 +328,8 @@ test(`on a very short window (${label(SIZES.veryShortSmall)}) the popover's card
 });
 
 // Where the window limits them, the table's cards are as big as fit the
-// popover's room: the window less 16px.
+// popover's room: its largest size in the window (its max-width and
+// max-height).
 for (const [size, edge] of [
   [SIZES.veryShortWide, "height"],
   [SIZES.tiny, "width"],
@@ -344,6 +345,7 @@ for (const [size, edge] of [
         height: el.offsetHeight,
         scrolls: el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth,
         side: Math.min(card.offsetWidth, card.offsetHeight),
+        max: { width: parseFloat(getComputedStyle(el).maxWidth), height: parseFloat(getComputedStyle(el).maxHeight) },
       };
     });
     expect(m.side, "between the smallest and largest").toBeGreaterThan(36);
@@ -351,7 +353,8 @@ for (const [size, edge] of [
     expect(m.scrolls, "it shows the whole table").toBe(false);
     // 3 cards along that edge: a pixel more on their short side, up to
     // 2px more each, would not fit.
-    expect(size[edge] - 16 - m[edge]).toBeLessThan(6);
+    expect(m.max[edge], "the popover has a largest size").toBeLessThan(size[edge]);
+    expect(m.max[edge] - m[edge]).toBeLessThan(6);
   });
 }
 

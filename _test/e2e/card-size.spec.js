@@ -17,7 +17,11 @@ const { LAYOUT } = require("../../set_trainer/logic.js");
 // 44px on their short side, and tray cards as big as 44px cards make them.
 // A state that still scrolls, or never did, keeps the base's floor.
 const TOLERANCE = 0.5; // sub-pixel rounding
-const FITS_NOW_FLOOR = { smallestCard: LAYOUT.minCardSide, smallestTrayCard: LAYOUT.minCardSide * LAYOUT.trayScale };
+// The floor is the spec's ("Card layout" and "Next and New game": at least
+// 44 px on their short side), not read from the code under test; the tray's
+// is what the layout's tray scale makes of it.
+const MIN_CARD_SIDE = 44;
+const FITS_NOW_FLOOR = { smallestCard: MIN_CARD_SIDE, smallestTrayCard: MIN_CARD_SIDE * LAYOUT.trayScale };
 
 // The smallest short side a state's key (smallestCard, ...) may have now:
 // the base's, or where the page stopped scrolling, the layout rules'.
@@ -34,6 +38,10 @@ test.use({ reducedMotion: "reduce" });
 
 // Every window of sizes.js at the base (a size added since has no base
 // to compare with).
+test("the layout's smallest card is the spec's 44px", () => {
+  expect(LAYOUT.minCardSide).toBe(MIN_CARD_SIDE);
+});
+
 test("every base window is still in sizes.js", () => {
   expect(ALL_SIZES.map(label)).toEqual(expect.arrayContaining(Object.keys(BASE.sizes)));
 });
