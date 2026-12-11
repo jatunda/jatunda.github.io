@@ -69,6 +69,41 @@ test.describe("with a mouse", () => {
   });
 });
 
+// With a mouse in a phone-width window (under 700px), Next takes just the
+// row's free width, even under 160px, so the row stays on one line and the
+// cards keep their size (Eric's decision, 2026-12-10).
+for (const [drill, viewport] of [
+  ["Find a Set", SIZES.tiny],
+  ["Set or No Set", SIZES.smallWindow],
+]) {
+  test.describe(`with a mouse at ${label(viewport)}`, () => {
+    test.use({ viewport });
+
+    test(`${drill}: Next fills the row's free width, under 160px, with no second line`, async ({ page }) => {
+      await open(page, { drill });
+      expect(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches), "a fine pointer").toBe(true);
+      await solve(page);
+      await afterLayout(page);
+      const m = await page.evaluate(() => {
+        const r = (el) => el.getBoundingClientRect().toJSON();
+        const shown = [...document.querySelectorAll(".actions button")].filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== "hidden");
+        const next = document.getElementById("next");
+        return { next: r(next), before: shown.slice(0, shown.indexOf(next)).map(r), controls: r(document.querySelector(".controls")) };
+      });
+      expect(m.before.length, "buttons before Next").toBeGreaterThan(0);
+      for (const b of m.before) {
+        const middle = b.top + b.height / 2;
+        expect(middle > m.next.top && middle < m.next.bottom, "on Next's line").toBe(true);
+      }
+      expect(m.before[0].left, "the row starts at its left edge").toBeCloseTo(m.controls.left, 0);
+      expect(m.next.left - m.before[m.before.length - 1].right, "Next starts after the button before it").toBeLessThanOrEqual(8 + TOLERANCE);
+      expect(m.next.right, "Next reaches the row's right edge").toBeCloseTo(m.controls.right, 0);
+      expect(m.next.width).toBeLessThan(FINE_MIN_WIDTH);
+      expect(m.next.height).toBeGreaterThanOrEqual(FINE_MIN_HEIGHT);
+    });
+  });
+}
+
 test.describe("on a touch screen", () => {
   test.use({ hasTouch: true, isMobile: true });
 

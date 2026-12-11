@@ -31,7 +31,7 @@ The Set Trainer works, but daily use shows rough edges:
 ### Next and New game
 - **Next is invisible while it can't be used, but keeps its space.** When it becomes usable it appears in place, and nothing on the page moves. While invisible it is also hidden from screen readers, and Enter does nothing (as today).
 - **Sizes:**
-  - **Mouse or trackpad** (fine pointer): about 52 px tall and at least 160 px wide.
+  - **Mouse or trackpad** (fine pointer): about 52 px tall and at least 160 px wide. Exception: in a window under 700 px wide, Next takes just the width of the action row that the other buttons leave free, which can be under 160 px, so the cards keep their size (Eric's decision, 2026-12-10).
   - **Touch, phone-width window:** Next takes all the width of the action row that Hint and No Set leave free, and is about 56 px tall. Where the board has spare height (the chosen card layout leaves room above or below the cards, whether they're limited by width or by their size cap), Next grows taller into it, up to about 72 px. The cards never get smaller to make room for Next. The status line goes (it reserved about 2.8rem), and that frees more height than Next's extra 12 px of minimum height takes, so Next makes no window's cards smaller. With the status line gone, some small windows that used to scroll now fit without scrolling, with smaller cards (still at least 44 px on their short side), as the card layout rule says (Eric's decision, 2026-12-10).
   - Hint and No Set stay about as they are.
 - **Full Game:**
