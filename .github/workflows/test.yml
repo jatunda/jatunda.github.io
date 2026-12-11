@@ -4,8 +4,9 @@
 #
 # The runner matches the machine the card-size baseline
 # (_test/e2e/card-sizes-base.json) was recorded on: Ubuntu 24.04 with
-# fonts-inter, which the page's system-ui resolves to. Another OS or font
-# lays text out wider, and the cards come out smaller than the baseline.
+# fonts-inter, and _test/ci/56-prefer-inter.conf (a copy of that machine's
+# fontconfig rule) so the page's system-ui is Inter. Another font lays text
+# out wider, and the cards come out smaller than the baseline.
 name: test
 
 on:
@@ -25,7 +26,10 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: _test/package-lock.json
-      - run: sudo apt-get update && sudo apt-get install -y fonts-inter
+      - run: |
+          sudo apt-get update && sudo apt-get install -y fonts-inter
+          sudo cp _test/ci/56-prefer-inter.conf /etc/fonts/conf.d/
+          fc-cache -f
         working-directory: .
       - run: fc-match system-ui
       - run: npm ci
