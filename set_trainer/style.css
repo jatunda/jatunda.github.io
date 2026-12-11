@@ -746,8 +746,9 @@ h1,
 }
 /* The toast for a wrong answer: just above the buttons, over the board's
    bottom edge. It takes no room and ignores taps, so it never moves or
-   blocks a card or button. It drifts up and fades (page.js hides it after
-   the animation's 2.5s); with reduced motion it only fades. */
+   blocks a card or button. It drifts up and fades (page.js sets the
+   animation's length, and hides it after); with reduced motion it only
+   fades. */
 .toast {
   position: absolute;
   bottom: calc(100% + 8px);
@@ -764,7 +765,7 @@ h1,
   background: var(--wrong);
   border-radius: 8px;
   pointer-events: none;
-  animation: toast 2.5s ease-out forwards;
+  animation: toast ease-out forwards;
 }
 @keyframes toast {
   0% { opacity: 0; transform: translateY(6px); }

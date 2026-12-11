@@ -8,7 +8,8 @@
   const INK = { red: "#c8102e", green: "#1b7f3a", purple: "#6b2c91" };
   const COLORS = T.VALUES.color.map((name) => INK[name]);
   const WRONG_FLASH_MS = 900;
-  // How long a toast shows: its animation's length in style.css.
+  // How long a toast shows: its animation's length too (set on the toast
+  // below, so style.css has no copy of it).
   const TOAST_MS = 2500;
   // Complete the Card's Value keys: one keyboard row per attribute row.
   const VALUE_KEYS = T.keysForLayout({ lines: "columns", cols: 3, rows: T.ATTRIBUTES.length });
@@ -68,6 +69,7 @@
   const valuesEl = document.getElementById("values");
   const statusEl = document.getElementById("status");
   const toastEl = document.getElementById("toast");
+  toastEl.style.animationDuration = `${TOAST_MS}ms`;
   const hintLineEl = document.getElementById("hint-line");
   const hintTextEl = hintLineEl.querySelector(".hint-text");
   const nextBtn = document.getElementById("next");
@@ -495,7 +497,8 @@
   function drawCard(card, orientation = state.layout && state.layout.orientation) {
     const [n, shape, color, shading] = card;
     const landscape = orientation === "landscape";
-    const svg = svgEl("svg", { viewBox: landscape ? "0 0 140 100" : "0 0 100 140", "aria-hidden": "true", focusable: "false" });
+    const [width, height] = T.CARD_SHAPES[landscape ? "landscape" : "portrait"];
+    const svg = svgEl("svg", { viewBox: `0 0 ${width} ${height}`, "aria-hidden": "true", focusable: "false" });
     const fill = shadingFill(shading, COLORS[color], "stripes-" + color);
     for (const at of STACKS[n]) {
       svg.appendChild(
@@ -1411,8 +1414,9 @@
       if (given.length) parts.push(group("previous-given", "Given cards", given.map((card) => picture(card, "card given-card"))));
       parts.push(group("previous-answers", "Answer", cards.map((card) => picture(card, "card"))));
     }
-    const long = Math.floor((side * 140) / 100);
-    const [w, h] = orientation === "landscape" ? [long, side] : [side, long];
+    // The card's shape at a short side of `side`.
+    const shape = T.CARD_SHAPES[orientation];
+    const [w, h] = shape.map((x) => Math.floor((side * x) / Math.min(...shape)));
     previousCardsEl.style.setProperty("--previous-w", w + "px");
     previousCardsEl.style.setProperty("--previous-h", h + "px");
     previousCardsEl.replaceChildren(...parts);

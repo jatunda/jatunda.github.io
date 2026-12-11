@@ -2,6 +2,7 @@ const { test, expect } = require("@playwright/test");
 const { STATES, openSweepPage, playState } = require("./sweep-states");
 const { SIZES, BOUNDARIES, VERY_SHORT, label } = require("./sizes");
 const BASE = require("./card-sizes-base.json");
+const { LAYOUT } = require("../../set_trainer/logic.js");
 
 // No card shrinks (spec "Feedback without text" and "Next and New game"):
 // at every window in sizes.js, each state of the layout sweep (every Drill
@@ -16,9 +17,7 @@ const BASE = require("./card-sizes-base.json");
 // 44px on their short side, and tray cards as big as 44px cards make them.
 // A state that still scrolls, or never did, keeps the base's floor.
 const TOLERANCE = 0.5; // sub-pixel rounding
-const MIN_CARD_SIDE = 44;
-const TRAY_SCALE = 0.75; // tray cards to Spread cards (logic.js LAYOUT.trayScale)
-const FITS_NOW_FLOOR = { smallestCard: MIN_CARD_SIDE, smallestTrayCard: MIN_CARD_SIDE * TRAY_SCALE };
+const FITS_NOW_FLOOR = { smallestCard: LAYOUT.minCardSide, smallestTrayCard: LAYOUT.minCardSide * LAYOUT.trayScale };
 
 // The smallest short side a state's key (smallestCard, ...) may have now:
 // the base's, or where the page stopped scrolling, the layout rules'.

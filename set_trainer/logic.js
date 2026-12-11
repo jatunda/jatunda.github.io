@@ -730,14 +730,16 @@
     // Complete the Card's Value grid and tray (see chooseValuesLayout).
     valueSide: 44, valueGap: 12, valuesTop: 6, trayMaxWidth: 300,
   };
-  const SHAPES_BY_ORIENTATION = { portrait: [100, 140], landscape: [140, 100] };
+  // A card's width and height in each orientation (page.js draws cards
+  // in this shape).
+  const CARD_SHAPES = { portrait: [100, 140], landscape: [140, 100] };
 
   // The biggest card scale (1 = 100 x 140) at which `count` cards and the
   // tray fit width x height in this direction and orientation: every edge
   // of the layout is a + b * scale, so each gives a limit on the scale.
   function fitScale({ width, height, count, given }, lines, orientation) {
     const { gap, trayPadding, trayGap, trayScale } = LAYOUT;
-    const [w, h] = SHAPES_BY_ORIENTATION[orientation];
+    const [w, h] = CARD_SHAPES[orientation];
     const long = Math.ceil(count / SET_SIZE);
     const [cols, rows] = lines === "columns" ? [SET_SIZE, long] : [long, SET_SIZE];
     // [fixed px, px per unit of scale] for the grid, and for the tray along
@@ -758,7 +760,7 @@
   // maxLongSide and its drawn width at maxCardWidth (a card drawn that
   // wide comes back the same size, not a pixel shorter).
   function sized({ scale, ...layout }, maxCardWidth = Infinity) {
-    const [w, h] = SHAPES_BY_ORIENTATION[layout.orientation];
+    const [w, h] = CARD_SHAPES[layout.orientation];
     // The biggest scale that still rounds down to max pixels.
     const upTo = (max, side) => (max + 1 - 2e-6) / side;
     const s = Math.min(scale, LAYOUT.maxLongSide / Math.max(w, h), upTo(maxCardWidth, w));
@@ -853,7 +855,7 @@
   // bigger, even where they were under minCardSide.
   function growLayout({ width, height, count, given = 0, lines, orientation, maxCardWidth }) {
     const area = { width, height, count, given };
-    const minScale = LAYOUT.minCardSide / Math.min(...SHAPES_BY_ORIENTATION.portrait);
+    const minScale = LAYOUT.minCardSide / Math.min(...CARD_SHAPES.portrait);
     const candidates = [];
     for (const l of lines ? [lines] : ["columns", "rows"])
       for (const o of orientation ? [orientation] : ["portrait", "landscape"]) {
@@ -888,7 +890,7 @@
   // usedHeight } (usedHeight: the height the tray and grid take).
   function chooseValuesLayout({ width, height, scrollArea, valuesMinWidth, scroll = false }) {
     const { gap, trayPadding, trayGap, valueSide, valueGap, valuesTop, trayMaxWidth } = LAYOUT;
-    const [w, h] = SHAPES_BY_ORIENTATION.portrait;
+    const [w, h] = CARD_SHAPES.portrait;
     const valuesHeight = valuesTop + 4 * valueSide + 3 * valueGap;
     const scrolled = () => chooseValuesLayout({ ...scrollArea, valuesMinWidth, scroll: true });
     if (!scroll && valuesHeight > height) return scrolled();
@@ -966,7 +968,7 @@
     createRng, generatePuzzle, checkAnswer, revealAnswer, nextHint,
     statsKey, computeStats,
     newGame, findSet, callNoSet, containsSet,
-    LAYOUT, chooseLayout, chooseLayoutOrScroll, chooseValuesLayout, placeCards, keysForLayout,
+    LAYOUT, CARD_SHAPES, chooseLayout, chooseLayoutOrScroll, chooseValuesLayout, placeCards, keysForLayout,
     hardDecoyCount, pairUpFallback, // exported for their unit tests
   };
 });

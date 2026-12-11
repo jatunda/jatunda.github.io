@@ -288,6 +288,8 @@ test("the toast shows a wrong answer, lets taps through to the card under it, is
   const secondText = wrongTrioText(second.map((i) => values[i]));
   await expect(toast(page)).toHaveCount(1);
   await expect(toast(page)).toHaveText(secondText);
+  // Its drift and fade last its whole time on screen.
+  expect(await toast(page).evaluate((el) => el.getAnimations()[0].effect.getComputedTiming().duration)).toBe(TOAST_MS);
   // Read at once: a retrying expect would let the page's clock run on.
   await page.clock.runFor(TOAST_MS - 1000);
   expect(await toast(page).isVisible(), "the second toast still shows").toBe(true);
