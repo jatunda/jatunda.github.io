@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { checkAxe, spreadCards, levelButton } = require("./helpers");
+const { checkAxe, spreadCards, levelButton, chooseDrill, afterLayout } = require("./helpers");
 const { SIZES, BOUNDARIES, label } = require("./sizes");
 
 const box = (locator) => locator.evaluate((e) => e.getBoundingClientRect().toJSON());
@@ -257,3 +257,98 @@ test.describe(`a window just too narrow for the sidebar (${label(BOUNDARIES.belo
     await expect(select).toHaveValue("pick-the-completer");
   });
 });
+
+// The action row on a phone-width window (under the sidebar's 700px), when
+// its buttons wrap to two lines (Reveal answer and No Set, say): each line
+// is balanced (Eric's eye check, 2026-12-11). "Balanced" here: the
+// buttons on a line, from the Previous answer button or Next's slot (each
+// keeping its room while unseen), fill it from the row's left edge to its
+// right edge, the row's 8px gap between neighbours, so no button sits
+// alone at one edge with empty room beside it; on a line without Next,
+// Hint and No Set take an equal share of the line's free room; on Next's
+// line, Next takes it all and the buttons beside it keep their own size
+// (spec "Next and New game"). One line is the same rule. Next's slot keeps
+// its box when Next appears.
+const ROW_GAP = 8;
+const PHONE_WIDTH = 700;
+const ROW_DRILLS = ["Find a Set", "Pair Up", "Pick the Completer", "Set or No Set", "Complete the Card", "Full Game"];
+
+// The row's lines, top to bottom: the boxes (page coordinates) of the
+// buttons and Next's slot that take room, grouped by the lines they share
+// (a taller Next shares a line with buttons it overlaps vertically), each
+// line left to right.
+const actionRow = (page) =>
+  page.evaluate(() => {
+    const r = (el) => {
+      const b = el.getBoundingClientRect();
+      return { id: el.id, left: b.left + scrollX, right: b.right + scrollX, top: b.top + scrollY, bottom: b.bottom + scrollY, own: own(el) };
+    };
+    // A button's own width: a copy of it (its id too, which some rules
+    // go by), out of the row's flow for a moment.
+    const own = (el) => {
+      if (el.tagName !== "BUTTON") return null;
+      const copy = el.cloneNode(true);
+      Object.assign(copy.style, { position: "absolute", visibility: "hidden" });
+      el.parentElement.append(copy);
+      const w = copy.getBoundingClientRect().width;
+      copy.remove();
+      return w;
+    };
+    const row = document.querySelector(".actions");
+    const items = [...row.children].filter((el) => el.getClientRects().length).map(r).sort((a, b) => a.top - b.top);
+    const lines = [];
+    for (const it of items) {
+      const line = lines.find((l) => l.some((o) => it.top < o.bottom && o.top < it.bottom));
+      if (line) line.push(it);
+      else lines.push([it]);
+    }
+    for (const l of lines) l.sort((a, b) => a.left - b.left);
+    return { row: r(row), lines, slot: r(document.getElementById("next-slot")) };
+  });
+
+function expectBalanced(m, what) {
+  for (const [n, line] of m.lines.entries()) {
+    const at = `${what}, line ${n + 1} (${line.map((b) => b.id).join(", ")})`;
+    expect(line[0].left, `${at}: starts at the row's left edge`).toBeCloseTo(m.row.left, 0);
+    expect(line[line.length - 1].right, `${at}: ends at the row's right edge`).toBeCloseTo(m.row.right, 0);
+    for (let i = 1; i < line.length; i++) expect(line[i].left - line[i - 1].right, `${at}: the gap before ${line[i].id}`).toBeCloseTo(ROW_GAP, 0);
+    const grown = line.filter((b) => ["hint", "no-set"].includes(b.id)).map((b) => b.right - b.left - b.own);
+    if (line.some((b) => b.id === "next-slot")) for (const g of grown) expect(g, `${at}: beside Next, a button keeps its own size`).toBeCloseTo(0, 0);
+    else if (grown.length > 1) expect(grown[1], `${at}: Hint and No Set share the free room equally`).toBeCloseTo(grown[0], 0);
+  }
+  expect(m.lines[0][0].id, `${what}: the Previous answer button at the left`).toBe("previous");
+}
+
+const NARROW = Object.values(SIZES).filter((s) => s.width < PHONE_WIDTH);
+for (const touch of [false, true]) {
+  test.describe(`the action row, ${touch ? "touch" : "mouse"}`, () => {
+    if (touch) test.use({ hasTouch: true, isMobile: true });
+    for (const size of NARROW) {
+      test(`at ${label(size)} each line of buttons fills the row, and Next's slot keeps its box`, async ({ page }) => {
+        await page.setViewportSize(size);
+        await page.addInitScript(() => localStorage.setItem("setTrainer.settings", JSON.stringify({ autoAdvance: "off" })));
+        await page.goto("/set_trainer.html?seed=a1");
+        for (const drill of ROW_DRILLS) {
+          await chooseDrill(page, drill);
+          await afterLayout(page);
+          expectBalanced(await actionRow(page), `${drill}, at first`);
+          // Hint until the button reads Reveal answer, its longest label.
+          const hint = page.locator("#hint");
+          for (let n = 0; n < 8 && (await hint.innerText()) !== "Reveal answer"; n++) await hint.click();
+          await expect(hint).toHaveText("Reveal answer");
+          await afterLayout(page);
+          const before = await actionRow(page);
+          expectBalanced(before, `${drill}, Reveal answer`);
+          if (drill === "Full Game") continue; // its slot's New game: next-slot.spec.js
+          await hint.click();
+          await expect(page.locator("#next")).toBeVisible();
+          await afterLayout(page);
+          const after = await actionRow(page);
+          expectBalanced(after, `${drill}, Next shown`);
+          expect(after.slot, `${drill}: Next's slot keeps its box`).toEqual(before.slot);
+          await page.locator("#next").click();
+        }
+      });
+    }
+  });
+}

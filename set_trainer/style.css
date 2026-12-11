@@ -891,7 +891,17 @@ h1,
      width, wrapping its label first. (The Previous answer button took
      that room in some windows.) */
   .next-slot {
-    flex: 1 1 0;
+    flex: 1000000 1 0;
+  }
+  /* Where the buttons wrap to two lines, each line's buttons share its
+     width (Eric's eye check, 2026-12-11), so none sits alone at one edge:
+     Hint and No Set grow too. Next's grow factor dwarfs theirs, so on
+     Next's line it takes all the free width (theirs comes to well under a
+     layout pixel: they keep their size there). Growing never moves a
+     button to another line (lines are filled by size before growing). */
+  #hint,
+  #no-set {
+    flex-grow: 1;
   }
   .next-slot > button {
     min-width: 0;
