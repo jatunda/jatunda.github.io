@@ -135,6 +135,18 @@ test("at 10 the 10 look picked and a tap on one changes nothing; Continue is ena
   await expect(button(page, LOT[9])).not.toHaveAttribute("aria-disabled", "true");
 });
 
+test("a disabled Continue looks greyed, not like the enabled one", async ({ page }) => {
+  await openPare(page);
+  const colours = () => button(page, "Continue").evaluate((b) => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color]);
+  await expect(button(page, "Continue")).toBeDisabled();
+  const off = await colours();
+  await tapInTurn(page, LOT.slice(0, 6));
+  await expect(button(page, "Continue")).toBeEnabled();
+  const on = await colours();
+  expect(off[0], "background").not.toBe(on[0]);
+  expect(off[1], "text").not.toBe(on[1]);
+});
+
 // The window sizes, and how many columns of tiles each has room for.
 for (const [size, columns] of [
   [SIZES.phone, 2],
