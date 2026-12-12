@@ -1,6 +1,6 @@
 # 06: Strong pass
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 03
 
 Parent: `.scratch/values-game/spec.md`

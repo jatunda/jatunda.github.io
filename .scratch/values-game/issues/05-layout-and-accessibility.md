@@ -1,6 +1,6 @@
 # 05: Phone, desktop and accessibility pass
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 03, 04
 
 Parent: `.scratch/values-game/spec.md`

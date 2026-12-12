@@ -1,6 +1,6 @@
 # 03: Shortlist rules
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02
 
 Parent: `.scratch/values-game/spec.md`

@@ -1,6 +1,6 @@
 # 02: First Run, end to end
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 Parent: `.scratch/values-game/spec.md`

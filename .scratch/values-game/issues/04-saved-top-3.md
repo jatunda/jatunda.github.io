@@ -1,6 +1,6 @@
 # 04: Saved Top 3 and Try again
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02
 
 Parent: `.scratch/values-game/spec.md`
