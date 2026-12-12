@@ -1,6 +1,6 @@
 # 01: UI prototype and owner feedback
 
-Status: claimed
+Status: resolved
 
 Parent: `.scratch/values-game/spec.md`
 
@@ -31,6 +31,8 @@ Waiting for the owner's feedback.
 
 **Round 3** (prototype `3428f2a`): the owner chose **Quicksand** and asked for a **light-mode** palette, with ten to compare. Ten light palettes (each text colour 4.5:1 or more), with an overview of all ten (the screen menu's "All 10 palettes") and ‹ › to try each across the whole page. Same link. Waiting for the owner's pick. Note: light mode only drops the dark theme the spec had planned; confirm with the owner.
 
+**Round 3 verdict:** Quicksand, **Blush & plum** a little more saturated, **light mode only**. Applied to the page and recorded in the spec's **Look** decision.
+
 ## Answer
 
-Look C ("Cards") for every screen; see the spec's **Look** decision. Prototype: branch `prototype/values-game-ui`, commit `dff8b01`.
+Look C ("Cards") for every screen, in Quicksand, with a saturated Blush & plum palette, light only. See the spec's **Look** decision. Prototype: branch `prototype/values-game-ui`, commit `dff8b01`.

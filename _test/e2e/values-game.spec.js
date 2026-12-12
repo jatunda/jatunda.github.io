@@ -82,17 +82,29 @@ test("a full Run: tick a Shortlist, answer every Matchup, see the ranked Top 3",
   await expect(start).toBeDisabled();
 });
 
-test("Figtree is served from the page's own folder", async ({ page }) => {
+test("Quicksand is served from the page's own folder", async ({ page }) => {
   const fonts = [];
   page.on("request", (r) => {
     if (r.resourceType() === "font") fonts.push(new URL(r.url()).pathname);
   });
   await page.goto("/values-game/");
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => ["400", "600", "800"].every((w) => document.fonts.check(`${w} 17px Figtree`)))).toBe(true);
-  expect(await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Figtree"?,/);
+  expect(await page.evaluate(() => ["400", "600", "700"].every((w) => document.fonts.check(`${w} 17px Quicksand`)))).toBe(true);
+  expect(await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Quicksand"?,/);
   expect(fonts.length).toBeGreaterThan(0);
-  for (const path of fonts) expect(path).toMatch(/^\/values-game\/fonts\/figtree-latin-(400|600|800)-normal\.woff2$/);
+  for (const path of fonts) expect(path).toMatch(/^\/values-game\/fonts\/quicksand-latin-(400|600|700)-normal\.woff2$/);
+});
+
+test("the page is light only: a phone set to dark mode still gets the Blush & plum light palette", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/values-game/");
+  const [bg, ink, scheme] = await page.evaluate(() => {
+    const b = getComputedStyle(document.body);
+    return [b.backgroundColor, b.color, getComputedStyle(document.documentElement).colorScheme];
+  });
+  expect(bg).toBe("rgb(253, 244, 247)");
+  expect(ink).toBe("rgb(70, 38, 58)");
+  expect(scheme).toBe("light");
 });
 
 test("the home page links to the Values game in both of its page lists", async ({ page }) => {

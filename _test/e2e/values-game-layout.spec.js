@@ -306,6 +306,7 @@ test(`a whole Run, then Try again, with the keyboard alone at ${label(PHONE)}`, 
   await expect(top3Heading(page)).toBeFocused();
 });
 
+// Light only, but a phone set to dark mode must still pass.
 for (const colorScheme of ["light", "dark"])
   for (const [screen, reach] of Object.entries(SCREENS))
     test(`${screen}, ${colorScheme}: axe finds no violations`, async ({ page }) => {

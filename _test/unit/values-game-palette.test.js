@@ -1,6 +1,6 @@
 // The Values game's palette and font are swapped in one place: every
-// colour and the font family are custom properties set on :root (light,
-// and dark under prefers-color-scheme). Anywhere else in
+// colour and the font family are custom properties set on :root (light
+// only). Anywhere else in
 // values-game/style.css, a colour literal (#hex, rgb(), hsl(), a named
 // colour) or a font family named outside @font-face fails here.
 const { test } = require("node:test");
@@ -32,7 +32,7 @@ function looseStyles(css) {
 
 test("values-game/style.css sets every colour and the font only on :root", () => {
   const loose = looseStyles(fs.readFileSync(CSS, "utf8"));
-  assert.deepEqual(loose, [], "Put the colour or font in a custom property on :root (and its dark twin), and use var() here:\n" + loose.join("\n"));
+  assert.deepEqual(loose, [], "Put the colour or font in a custom property on :root, and use var() here:\n" + loose.join("\n"));
 });
 
 test("the check finds a stray colour or font, and passes custom properties", () => {

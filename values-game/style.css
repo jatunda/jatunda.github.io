@@ -1,62 +1,49 @@
 /* The Values game: look C ("Cards"), mobile-first. The phone layout is
-   the default; a wider window gets the same column, centred. Every colour
-   and the font family are set here on :root, light and dark, so the
-   palette and font can be swapped in one place. */
+   the default; a wider window gets the same column, centred. Light only.
+   Every colour and the font family are set here on :root, so the palette
+   and font can be swapped in one place. */
 
 @font-face {
-  font-family: "Figtree";
+  font-family: "Quicksand";
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url(fonts/figtree-latin-400-normal.woff2) format("woff2");
+  src: url(fonts/quicksand-latin-400-normal.woff2) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Figtree";
+  font-family: "Quicksand";
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url(fonts/figtree-latin-600-normal.woff2) format("woff2");
+  src: url(fonts/quicksand-latin-600-normal.woff2) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: "Figtree";
+  font-family: "Quicksand";
   font-style: normal;
-  font-weight: 800;
+  font-weight: 700;
   font-display: swap;
-  src: url(fonts/figtree-latin-800-normal.woff2) format("woff2");
+  src: url(fonts/quicksand-latin-700-normal.woff2) format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
-  color-scheme: light dark;
-  --font: Figtree, system-ui, sans-serif;
-  --bg: #ffffff;
-  --ink: #16262b;
-  --soft: #5b6b70; /* secondary text */
-  --line: #dfe6e7;
-  --primary: #0f6b63; /* teal: ticked and primary things */
-  --primary-bg: #e3f3f1;
+  color-scheme: light;
+  --font: Quicksand, system-ui, sans-serif;
+  /* Blush & plum (ticket 01, round 3), a little more saturated. Light only:
+     every text colour has 4.5:1 contrast or more. */
+  --bg: #fdf4f7;
+  --ink: #46263a;
+  --soft: #725767; /* secondary text */
+  --line: #e3d7dd;
+  --primary: #9c3d6b; /* plum: ticked and primary things */
+  --primary-bg: #edd7e1;
   --on-primary: #ffffff;
-  --accent: #e2531b; /* orange: the second card, progress, ranks */
-  --on-accent: #ffffff;
-  --card: #f5f8f8;
-  --shadow: rgb(0 0 0 / 0.08);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #101a1d;
-    --ink: #eef3f2;
-    --soft: #9fb0b3;
-    --line: #2a3a3e;
-    --primary: #4cc3b5;
-    --primary-bg: #15312f;
-    --on-primary: #101a1d;
-    --accent: #ff8a5c;
-    --on-accent: #101a1d;
-    --card: #18262a;
-    --shadow: rgb(0 0 0 / 0.4);
-  }
+  --accent: #f7aabd; /* blush: the second card, progress, ranks */
+  --on-accent: #46263a;
+  --card: #fefbfc;
+  --shadow: rgb(70 38 58 / 0.08);
 }
 
 *,
@@ -82,7 +69,7 @@ main {
 h1 {
   font-size: 34px;
   line-height: 1.05;
-  font-weight: 800;
+  font-weight: 700;
   margin: 8px 0 6px;
 }
 
@@ -91,7 +78,7 @@ h1 {
 h1.screen-title {
   font-size: 26px;
   line-height: 1.1;
-  font-weight: 800;
+  font-weight: 700;
   margin: 0 0 8px;
 }
 
@@ -129,7 +116,7 @@ button:focus-visible {
   border-radius: 14px;
   background: var(--primary);
   color: var(--on-primary);
-  font-weight: 800;
+  font-weight: 700;
   font-size: 18px;
 }
 
@@ -178,7 +165,7 @@ button:focus-visible {
   top: 4px;
   right: 8px;
   color: var(--primary);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .start-bar {
@@ -234,8 +221,8 @@ html:has(.start-bar) main {
   border-radius: 20px;
   background: var(--card);
   box-shadow: 0 2px 0 var(--line), 0 8px 24px var(--shadow);
-  font-size: clamp(17px, 5vw, 24px);
-  font-weight: 800;
+  font-size: clamp(16px, 5vw, 24px);
+  font-weight: 700;
   overflow-wrap: anywhere;
   hyphens: auto;
 }
@@ -257,7 +244,7 @@ html:has(.start-bar) main {
   background: var(--ink);
   color: var(--bg);
   font-size: 14px;
-  font-weight: 800;
+  font-weight: 700;
   pointer-events: none;
 }
 
@@ -291,7 +278,7 @@ html:has(.start-bar) main {
   border-radius: 18px;
   background: var(--card);
   font-size: 24px;
-  font-weight: 800;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
