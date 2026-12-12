@@ -16,3 +16,9 @@ Parent: `.scratch/values-game/spec.md`
 - [ ] E2E: during a Run, every request leaving the page's own origin is aborted and counted, and the count is 0. Storage holds nothing but the saved Top 3 key.
 - [ ] One-off QA pass done and noted under `## Comments` in this ticket.
 - [ ] The full gate passes.
+
+## Comments
+
+**One-off QA pass** (whole spec, at e7ca16b against 0cd9c29). The page was driven in Chromium by a throwaway Playwright script at `phoneSmall`, `phone`, `laptop` and `desktop`, light and dark. 176 of 178 checks passed. Every story passed except **28**: Tabbing through the Shortlist put focus on tiles hidden under the fixed Start bar (12 Tab steps at `phone`). That is being fixed, with a test, together with the code review's findings. Not covered: real phone browsers, Firefox and Safari.
+
+The extra unit test `_test/unit/values-game-palette.test.js` (colours and the font only on `:root`) was added on purpose. It keeps ticket 01's round 2 colour and font swap a one-place edit.
