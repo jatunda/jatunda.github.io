@@ -8,9 +8,6 @@
   const VALUES = window.VALUES_LIST;
   const app = document.getElementById("app");
 
-  // The fewest ticks that can start a Run.
-  const MIN_SHORTLIST = 3;
-
   // The one storage key the page writes: the latest Top 3.
   const SAVED_KEY = "values-game:top3";
 
@@ -53,13 +50,13 @@
   // "2 ticked · tick at least 3 to start".
   function countLine() {
     const n = `${ticked.size} ticked`;
-    return ticked.size < MIN_SHORTLIST ? `${n} · tick at least ${MIN_SHORTLIST} to start` : n;
+    return ticked.size < VG.MIN_SHORTLIST ? `${n} · tick at least ${VG.MIN_SHORTLIST} to start` : n;
   }
 
   function showShortlist() {
     const count = el("p", { class: "count", "aria-live": "polite", text: countLine() });
     const start = el("button", { class: "primary", type: "button", text: "Start" });
-    start.disabled = ticked.size < MIN_SHORTLIST;
+    start.disabled = ticked.size < VG.MIN_SHORTLIST;
     start.addEventListener("click", startRun);
     const grid = el("div", { class: "tiles" });
     for (const value of VALUES) {
@@ -69,7 +66,7 @@
         else ticked.add(value);
         tile.setAttribute("aria-pressed", String(ticked.has(value)));
         count.textContent = countLine();
-        start.disabled = ticked.size < MIN_SHORTLIST;
+        start.disabled = ticked.size < VG.MIN_SHORTLIST;
       });
       grid.append(tile);
     }
@@ -151,8 +148,8 @@
   function showTop3(top3, heading) {
     const items = top3.values.map((value, i) =>
       top3.ranked
-        ? el("li", { class: "ranked", "aria-label": `${i + 1}. ${value}` }, el("span", { class: "rank", "aria-hidden": "true", text: String(i + 1) }), renderValue(value))
-        : el("li", { class: "ranked", "aria-label": value }, renderValue(value)),
+        ? el("li", { class: "top3-item", "aria-label": `${i + 1}. ${value}` }, el("span", { class: "rank", "aria-hidden": "true", text: String(i + 1) }), renderValue(value))
+        : el("li", { class: "top3-item", "aria-label": value }, renderValue(value)),
     );
     const again = el("button", { class: "ghost", type: "button", text: "Try again" });
     again.addEventListener("click", () => {

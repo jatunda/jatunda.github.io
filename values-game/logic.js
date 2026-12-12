@@ -14,7 +14,7 @@
   // 3. A knockout of the Values, other than #1 and #2, that lost only to
   //    #1 or #2: #3. Anything that lost to another Value has that Value
   //    above it as well as #1 and #2.
-  function* method(order) {
+  function* findTop3(order) {
     const beat = new Map(order.map((v) => [v, []]));
     const lostTo = new Map(order.map((v) => [v, []]));
     function* knockout(players) {
@@ -53,7 +53,7 @@
   // from 1) or the Top 3. The method is replayed from the start on each
   // choice, so a Run is plain data that no choice changes.
   function replay(order, winners) {
-    const steps = method(order);
+    const steps = findTop3(order);
     let step = steps.next();
     for (const w of winners) step = steps.next(w);
     const atMost = matchupBound(order.length);
@@ -71,12 +71,15 @@
     return out;
   }
 
+  // The fewest Values a Shortlist needs to start a Run.
+  const MIN_SHORTLIST = 3;
+
   // Starts a Run from a Shortlist (3 or more Values) and a random source
   // (a function giving numbers in [0, 1), like Math.random). Fewer than 3
   // cannot start. Exactly 3 needs no Matchups: the Run is done at once,
   // with those 3, in the order given, as an unranked Top 3.
   function startRun(shortlist, random) {
-    if (shortlist.length < 3) throw new RangeError(`A Run needs at least 3 Values, not ${shortlist.length}`);
+    if (shortlist.length < MIN_SHORTLIST) throw new RangeError(`A Run needs at least ${MIN_SHORTLIST} Values, not ${shortlist.length}`);
     if (shortlist.length === 3) return { order: shortlist.slice(), winners: [], atMost: 0, matchup: null, top3: { values: shortlist.slice(), ranked: false } };
     return replay(shuffled(shortlist, random), []);
   }
@@ -109,5 +112,5 @@
     return { values, ranked: saved.ranked };
   }
 
-  return { startRun, choose, top3ToText, top3FromText };
+  return { MIN_SHORTLIST, startRun, choose, top3ToText, top3FromText };
 });

@@ -4,27 +4,11 @@
 // page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
+const { guardValuesGame, pickByPreference } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
-let errors;
-let outside;
-test.beforeEach(async ({ page }) => {
-  errors = [];
-  outside = [];
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => {
-    outside.push(route.request().url());
-    return route.abort();
-  });
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
-});
-test.afterEach(() => {
-  expect(errors).toEqual([]);
-  expect(outside).toEqual([]);
-});
+guardValuesGame(test);
 
 // A Shortlist, listed in the hidden order this test's chooser prefers:
 // it always picks the Value earlier here.
@@ -78,8 +62,7 @@ test("a full Run: tick a Shortlist, answer every Matchup, see the ranked Top 3",
     const [a, b] = (await cards.allTextContents()).map((t) => t.trim());
     expect(PREFERENCE).toContain(a);
     expect(PREFERENCE).toContain(b);
-    const pick = PREFERENCE.indexOf(a) < PREFERENCE.indexOf(b) ? a : b;
-    await page.getByRole("button", { name: pick, exact: true }).click();
+    await page.getByRole("button", { name: await pickByPreference(page, PREFERENCE), exact: true }).click();
     await expect(page.getByText(`Choice ${choice + 1} · at most`).or(page.getByRole("heading", { name: "Your top 3", exact: true }))).toBeVisible();
   }
   expect(choice).toBeGreaterThanOrEqual(PREFERENCE.length - 1);

@@ -1,23 +1,14 @@
 // The Values game's saved Top 3 (values-game/, ticket 04): a finished Run
 // saves its Top 3 in this browser, a returning visitor opens on it with
 // Try again, and a Run left partway is discarded. Each test ends with no
-// console errors.
+// console errors and no request outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
+const { VALUES_GAME_KEY: KEY, guardValuesGame, pickByPreference } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
-let errors;
-test.beforeEach(async ({ page }) => {
-  errors = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
-});
-test.afterEach(() => {
-  expect(errors).toEqual([]);
-});
+guardValuesGame(test);
 
 // Ticks a Shortlist and answers every Matchup by preference (a list, best
 // first: the chooser always picks the Value earlier in it).
@@ -29,9 +20,7 @@ async function playRun(page, preference) {
   await expect(heading.or(top3)).toBeVisible();
   while (await heading.isVisible()) {
     const choice = await page.getByText(/^Choice \d+/).textContent();
-    const [a, b] = (await page.locator("[data-choice]").allTextContents()).map((t) => t.trim());
-    const pick = preference.indexOf(a) < preference.indexOf(b) ? a : b;
-    await page.getByRole("button", { name: pick, exact: true }).click();
+    await page.getByRole("button", { name: await pickByPreference(page, preference), exact: true }).click();
     await expect(page.getByText(choice, { exact: true })).toBeHidden();
   }
   await expect(top3).toBeVisible();
@@ -53,7 +42,6 @@ test("after a finished Run, reloading shows the same Top 3 and Try again", async
   await expect(page.locator("[data-value]")).toHaveCount(0);
 });
 
-const KEY = "values-game:top3";
 const savedText = (page) => page.evaluate((key) => localStorage.getItem(key), KEY);
 
 test("reloading mid-Run shows the earlier saved Top 3, no Matchup, and leaves it unchanged", async ({ page }) => {

@@ -5,27 +5,13 @@
 // the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
+const { guardValuesGame } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
-let errors;
-let outside;
+guardValuesGame(test);
 test.beforeEach(async ({ page }) => {
-  errors = [];
-  outside = [];
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => {
-    outside.push(route.request().url());
-    return route.abort();
-  });
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
   await page.goto("/values-game/");
-});
-test.afterEach(() => {
-  expect(errors).toEqual([]);
-  expect(outside).toEqual([]);
 });
 
 const tile = (page, value) => page.getByRole("button", { name: value, exact: true });

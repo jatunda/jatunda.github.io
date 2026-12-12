@@ -206,4 +206,41 @@ async function checkAxe(page, { include } = {}) {
   return results;
 }
 
-module.exports = { checkAxe, CAP_18, NO_SET_15, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };
+// The Values game (values-game/).
+
+// The one storage key the Values game writes: the saved Top 3.
+const VALUES_GAME_KEY = "values-game:top3";
+
+// The Values game specs' harness: registers a beforeEach that aborts and
+// counts every request outside the page's own origin and collects console
+// errors, and an afterEach that expects none of either. Returns the
+// current test's { errors, outside }.
+function guardValuesGame(test) {
+  const seen = { errors: [], outside: [] };
+  test.beforeEach(async ({ page }) => {
+    seen.errors = [];
+    seen.outside = [];
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => {
+      seen.outside.push(route.request().url());
+      return route.abort();
+    });
+    page.on("pageerror", (e) => seen.errors.push(e.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") seen.errors.push(msg.text());
+    });
+  });
+  test.afterEach(() => {
+    expect(seen.errors).toEqual([]);
+    expect(seen.outside).toEqual([]);
+  });
+  return seen;
+}
+
+// The Value a chooser with this preference (a list, best first) picks
+// from the Matchup shown: the one earlier in the list.
+async function pickByPreference(page, preference) {
+  const [a, b] = (await page.locator("[data-choice]").allTextContents()).map((t) => t.trim());
+  return preference.indexOf(a) < preference.indexOf(b) ? a : b;
+}
+
+module.exports = { VALUES_GAME_KEY, guardValuesGame, pickByPreference, checkAxe, CAP_18, NO_SET_15, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };

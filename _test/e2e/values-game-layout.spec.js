@@ -9,49 +9,26 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const { SIZES, label } = require("./sizes");
+const { VALUES_GAME_KEY: KEY, guardValuesGame, pickByPreference } = require("./helpers");
 
-const KEY = "values-game:top3";
 // The content column's maximum width, 40rem at the page's 16px root.
 const COLUMN_MAX = 640;
 // The phone and desktop sizes every screen is checked at.
 const PHONE = SIZES.phoneSmall;
 const DESKTOP = SIZES.desktop;
 
-let errors;
-let outside;
-test.beforeEach(async ({ page }) => {
-  errors = [];
-  outside = [];
-  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) => {
-    outside.push(route.request().url());
-    return route.abort();
-  });
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (msg) => {
-    if (msg.type() === "error") errors.push(msg.text());
-  });
-});
-test.afterEach(() => {
-  expect(errors).toEqual([]);
-  expect(outside).toEqual([]);
-});
+const seen = guardValuesGame(test);
 
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const matchupHeading = (page) => page.getByRole("heading", { name: "Which matters more?", exact: true });
 const top3Heading = (page) => page.getByRole("heading", { name: "Your top 3", exact: true });
-
-// Picks the Value earlier in preference from the Matchup shown.
-async function pickFor(page, preference) {
-  const [a, b] = (await page.locator("[data-choice]").allTextContents()).map((t) => t.trim());
-  return preference.indexOf(a) < preference.indexOf(b) ? a : b;
-}
 
 // Answers every Matchup by preference (best first), with the mouse.
 async function answerAll(page, preference) {
   await expect(matchupHeading(page).or(top3Heading(page))).toBeVisible();
   while (await matchupHeading(page).isVisible()) {
     const choice = await page.getByText(/^Choice \d+/).textContent();
-    await button(page, await pickFor(page, preference)).click();
+    await button(page, await pickByPreference(page, preference)).click();
     await expect(page.getByText(choice, { exact: true })).toBeHidden();
   }
   await expect(top3Heading(page)).toBeVisible();
@@ -177,7 +154,7 @@ test.describe(`a long Value at ${label(SIZES.phoneSmall)}`, () => {
         await expectFits(page, LONG);
       }
       const choice = await page.getByText(/^Choice \d+/).textContent();
-      await button(page, await pickFor(page, preference)).click();
+      await button(page, await pickByPreference(page, preference)).click();
       await expect(page.getByText(choice, { exact: true })).toBeHidden();
     }
     expect(seen).toBeGreaterThan(0);
@@ -245,7 +222,7 @@ test(`a whole Run, then Try again, with the keyboard alone at ${label(PHONE)}`, 
     choices++;
     const [first, second] = (await page.locator("[data-choice]").allTextContents()).map((t) => t.trim());
     expect(await focused(page), `Choice ${choices} opens on its first card`).toBe(first);
-    const pick = await pickFor(page, preference);
+    const pick = await pickByPreference(page, preference);
     if (pick === second) await page.keyboard.press("Tab");
     expect(await focused(page)).toBe(pick);
     await page.keyboard.press("Enter");
@@ -326,7 +303,7 @@ test("a whole Run makes no request outside the page's own origin and stores only
   await page.getByRole("button", { name: "Try again" }).click();
   await page.evaluate(() => document.fonts.ready);
   // Every outside request is aborted and counted (beforeEach): none.
-  expect(outside).toHaveLength(0);
+  expect(seen.outside).toHaveLength(0);
   expect(requests.length).toBeGreaterThan(0);
   for (const url of requests) expect(new URL(url).origin).toBe(new URL(page.url()).origin);
   expect(await storedByPage(page)).toEqual({ localStorage: [KEY], sessionStorage: [], cookies: "", indexedDB: [], caches: [] });
