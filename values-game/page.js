@@ -9,7 +9,7 @@
   const app = document.getElementById("app");
 
   // The fewest ticks that can start a Run.
-  const MIN_SHORTLIST = 4;
+  const MIN_SHORTLIST = 3;
 
   // The one storage key the page writes: the latest Top 3.
   const SAVED_KEY = "values-game:top3";
@@ -40,8 +40,11 @@
     app.replaceChildren(...nodes);
   }
 
+  // The count under the tiles: "6 ticked", or, below the minimum,
+  // "2 ticked · tick at least 3 to start".
   function countLine() {
-    return `${ticked.size} ticked`;
+    const n = `${ticked.size} ticked`;
+    return ticked.size < MIN_SHORTLIST ? `${n} · tick at least ${MIN_SHORTLIST} to start` : n;
   }
 
   function showShortlist() {
@@ -119,9 +122,13 @@
     );
   }
 
+  // A ranked Top 3 shows its ranks 1 to 3; an unranked one (a Shortlist
+  // of exactly 3) shows none, and says why.
   function showTop3(top3, heading) {
     const items = top3.values.map((value, i) =>
-      el("li", { class: "ranked", "aria-label": `${i + 1}. ${value}` }, el("span", { class: "rank", "aria-hidden": "true", text: String(i + 1) }), renderValue(value)),
+      top3.ranked
+        ? el("li", { class: "ranked", "aria-label": `${i + 1}. ${value}` }, el("span", { class: "rank", "aria-hidden": "true", text: String(i + 1) }), renderValue(value))
+        : el("li", { class: "ranked", "aria-label": value }, renderValue(value)),
     );
     const again = el("button", { class: "ghost", type: "button", text: "Try again" });
     again.addEventListener("click", () => {
@@ -130,7 +137,9 @@
       showShortlist();
       window.scrollTo(0, 0);
     });
-    show(el("h2", { text: heading }), el("ol", { class: "ranks" }, ...items), again);
+    const list = el(top3.ranked ? "ol" : "ul", { class: "ranks" }, ...items);
+    const note = top3.ranked ? [] : [el("p", { class: "muted", text: "You picked exactly 3, so they aren't ranked." })];
+    show(el("h2", { text: heading }), list, ...note, again);
   }
 
   // A returning visitor opens on their latest Top 3; anyone else on the

@@ -71,11 +71,13 @@
     return out;
   }
 
-  // Starts a Run from a Shortlist (4 or more Values) and a random source
-  // (a function giving numbers in [0, 1), like Math.random). Fewer than 4
-  // cannot start (the exactly-3 Shortlist, with no Matchups, is ticket 03).
+  // Starts a Run from a Shortlist (3 or more Values) and a random source
+  // (a function giving numbers in [0, 1), like Math.random). Fewer than 3
+  // cannot start. Exactly 3 needs no Matchups: the Run is done at once,
+  // with those 3, in the order given, as an unranked Top 3.
   function startRun(shortlist, random) {
-    if (shortlist.length < 4) throw new RangeError(`A Run needs at least 4 Values, not ${shortlist.length}`);
+    if (shortlist.length < 3) throw new RangeError(`A Run needs at least 3 Values, not ${shortlist.length}`);
+    if (shortlist.length === 3) return { order: shortlist.slice(), winners: [], atMost: 0, matchup: null, top3: { values: shortlist.slice(), ranked: false } };
     return replay(shuffled(shortlist, random), []);
   }
 
