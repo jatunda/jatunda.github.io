@@ -115,8 +115,14 @@ test("no pair of Values is shown twice, and every Matchup holds two Shortlist Va
     }
 });
 
-test("a Shortlist of fewer than 4 cannot start a ranked Run", () => {
-  for (const n of [0, 1, 2, 3]) assert.throws(() => VG.startRun(shortlistOf(n), seeded(1)), RangeError, `n=${n}`);
+test("a Shortlist of exactly 3 gives those 3 as an unranked Top 3, with no Matchups", () => {
+  const run = VG.startRun(["Peace", "Fun", "Trust"], seeded(1));
+  assert.equal(run.matchup, null);
+  assert.deepEqual(run.top3, { values: ["Peace", "Fun", "Trust"], ranked: false });
+});
+
+test("a Shortlist of fewer than 3 is rejected", () => {
+  for (const n of [0, 1, 2]) assert.throws(() => VG.startRun(shortlistOf(n), seeded(1)), RangeError, `n=${n}`);
 });
 
 test("only a Value in the current Matchup can win it", () => {
