@@ -86,7 +86,9 @@ h1 {
   margin: 8px 0 6px;
 }
 
-h2 {
+/* The Matchup and Top 3 headings: each screen's one h1, smaller than
+   the page title. */
+h1.screen-title {
   font-size: 26px;
   line-height: 1.1;
   font-weight: 800;
@@ -106,6 +108,12 @@ button {
   font: inherit;
   color: inherit;
   cursor: pointer;
+}
+
+/* A heading takes focus only when its screen opens (for screen readers
+   and the Tab order), never by Tab: no ring. */
+[tabindex="-1"]:focus {
+  outline: none;
 }
 
 button:focus-visible {
@@ -206,7 +214,9 @@ button:focus-visible {
 
 .card {
   aspect-ratio: 3 / 4;
-  padding: 10px 14px;
+  /* Narrow side padding: a long Value ("Responsibility") keeps to one
+     line on the smallest phone. */
+  padding: 10px 8px;
   border: 0;
   border-top: 8px solid var(--primary);
   border-radius: 20px;

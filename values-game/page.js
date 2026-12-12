@@ -40,6 +40,15 @@
     app.replaceChildren(...nodes);
   }
 
+  // After a screen change the focused control is gone: focus moves to the
+  // new screen's heading, so a screen reader says where it is and Tab
+  // goes on from there.
+  function focusHeading() {
+    const heading = app.querySelector("h1");
+    heading.tabIndex = -1;
+    heading.focus();
+  }
+
   // The count under the tiles: "6 ticked", or, below the minimum,
   // "2 ticked · tick at least 3 to start".
   function countLine() {
@@ -83,6 +92,7 @@
     if (run.top3) {
       saveTop3(run.top3);
       showTop3(run.top3, "Your top 3");
+      focusHeading();
     } else showMatchup();
   }
 
@@ -115,11 +125,15 @@
     });
     const done = (run.choice - 1) / run.atMost;
     show(
-      el("h2", { text: "Which matters more?" }),
-      el("div", { class: "versus" }, ...cards, el("span", { class: "vs", "aria-hidden": "true", text: "vs" })),
+      el("h1", { class: "screen-title", id: "matchup-question", text: "Which matters more?" }),
+      // The question names the pair, so a screen reader says it with each card.
+      el("div", { class: "versus", role: "group", "aria-labelledby": "matchup-question" }, ...cards, el("span", { class: "vs", "aria-hidden": "true", text: "vs" })),
       el("div", { class: "progress", "aria-hidden": "true" }, el("div", { class: "progress-fill", style: `width: ${Math.min(100, done * 100)}%` })),
       el("p", { class: "muted", text: `Choice ${run.choice} · at most ${run.atMost}` }),
     );
+    // The chosen card is gone: a keyboard user carries on from the first
+    // of the new pair.
+    cards[0].focus();
   }
 
   // A ranked Top 3 shows its ranks 1 to 3; an unranked one (a Shortlist
@@ -135,11 +149,13 @@
       ticked = new Set();
       run = null;
       showShortlist();
+      focusHeading();
       window.scrollTo(0, 0);
     });
-    const list = el(top3.ranked ? "ol" : "ul", { class: "ranks" }, ...items);
+    // The list is named by the heading above it.
+    const list = el(top3.ranked ? "ol" : "ul", { class: "ranks", "aria-labelledby": "top3-heading" }, ...items);
     const note = top3.ranked ? [] : [el("p", { class: "muted", text: "You picked exactly 3, so they aren't ranked." })];
-    show(el("h2", { text: heading }), list, ...note, again);
+    show(el("h1", { class: "screen-title", id: "top3-heading", text: heading }), list, ...note, again);
   }
 
   // A returning visitor opens on their latest Top 3; anyone else on the
