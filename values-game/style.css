@@ -191,6 +191,12 @@ button:focus-visible {
   border-top: 1px solid var(--line);
 }
 
+/* A control Tab scrolls to stops above the Start bar, not under it
+   (page.js keeps --start-bar-height). */
+html:has(.start-bar) {
+  scroll-padding-bottom: var(--start-bar-height);
+}
+
 .start-bar-inner {
   max-width: 40rem;
   margin: 0 auto;

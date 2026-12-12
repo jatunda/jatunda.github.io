@@ -42,6 +42,7 @@ for (const text of [
   JSON.stringify({ values: ["Wisdom", "Courage", 3], ranked: true }),
   JSON.stringify({ values: ["Wisdom", "Courage", ""], ranked: true }),
   JSON.stringify({ values: ["Wisdom", "Wisdom", "Family"], ranked: true }),
+  JSON.stringify({ values: ["Wisdom", "Courage", "Family", "Wisdom"], ranked: true }),
 ])
   test(`wrong-shaped stored text reads as nothing saved: ${text}`, () => {
     let read;

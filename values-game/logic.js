@@ -104,7 +104,7 @@
     }
     if (typeof saved?.ranked !== "boolean") return null;
     const values = saved.values;
-    if (!Array.isArray(values)) return null;
+    if (!Array.isArray(values) || values.length !== 3) return null;
     if (!values.every((v) => typeof v === "string" && v !== "") || new Set(values).size !== 3) return null;
     return { values, ranked: saved.ranked };
   }

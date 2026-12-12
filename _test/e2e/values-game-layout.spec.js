@@ -201,6 +201,25 @@ async function tabTo(page, name, limit = 80) {
   throw new Error(`Tab never reached ${name}`);
 }
 
+for (const size of [SIZES.phone, DESKTOP])
+  test(`Tab through the Shortlist at ${label(size)}: each focused tile is fully above the Start bar`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto("/values-game/");
+    const tiles = await page.locator("[data-value]").count();
+    expect(tiles).toBeGreaterThan(0);
+    const hidden = [];
+    for (let i = 0; i < tiles; i++) {
+      await page.keyboard.press("Tab");
+      const [name, top, bottom, barTop] = await page.evaluate(() => {
+        const tile = document.activeElement.getBoundingClientRect();
+        return [document.activeElement.dataset.value, tile.top, tile.bottom, document.querySelector(".start-bar").getBoundingClientRect().top];
+      });
+      expect(name, `Tab ${i + 1} reaches a tile`).toBeTruthy();
+      if (top < 0 || bottom > barTop) hidden.push(`${name}: ${top}..${bottom}, bar at ${barTop}`);
+    }
+    expect(hidden).toEqual([]);
+  });
+
 test(`a whole Run, then Try again, with the keyboard alone at ${label(PHONE)}`, async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto("/values-game/");

@@ -128,8 +128,16 @@ test("a Shortlist of fewer than 3 is rejected", () => {
 test("only a Value in the current Matchup can win it", () => {
   const run = VG.startRun(shortlistOf(6), seeded(1));
   const outsider = shortlistOf(6).find((v) => !run.matchup.includes(v));
-  assert.throws(() => VG.choose(run, outsider));
-  assert.throws(() => VG.choose(run, "Nope"));
+  assert.throws(() => VG.choose(run, outsider), /is not in this Matchup/);
+  assert.throws(() => VG.choose(run, "Nope"), /is not in this Matchup/);
+});
+
+test("a finished Run takes no more choices", () => {
+  let run = VG.startRun(shortlistOf(4), seeded(1));
+  while (run.matchup) run = VG.choose(run, run.matchup[0]);
+  assert.throws(() => VG.choose(run, run.top3.values[0]), /is not in this Matchup/);
+  const exactly3 = VG.startRun(shortlistOf(3), seeded(1));
+  assert.throws(() => VG.choose(exactly3, exactly3.top3.values[0]), /is not in this Matchup/);
 });
 
 test("the Shortlist passed in is left as it was", () => {

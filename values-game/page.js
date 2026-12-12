@@ -73,12 +73,16 @@
       });
       grid.append(tile);
     }
-    show(
-      el("h1", { text: "Values game" }),
-      el("p", { class: "muted", text: "Pick any values that resonate with you." }),
-      grid,
-      el("div", { class: "start-bar" }, el("div", { class: "start-bar-inner" }, count, start)),
-    );
+    const bar = el("div", { class: "start-bar" }, el("div", { class: "start-bar-inner" }, count, start));
+    show(el("h1", { text: "Values game" }), el("p", { class: "muted", text: "Pick any values that resonate with you." }), grid, bar);
+    keepClearOf(bar);
+  }
+
+  // Scrolling to a focused control (Tab) keeps it above the fixed bar:
+  // the stylesheet pads the page's scrolling at the foot by the bar's
+  // height, kept here.
+  function keepClearOf(bar) {
+    new ResizeObserver(() => document.documentElement.style.setProperty("--start-bar-height", `${bar.getBoundingClientRect().height}px`)).observe(bar);
   }
 
   function startRun() {
@@ -117,9 +121,15 @@
   function showMatchup() {
     const cards = run.matchup.map((value) => {
       const card = el("button", { class: "card", type: "button", "data-choice": "" }, renderValue(value));
-      card.addEventListener("click", () => {
+      // One choice per press: the second click of a double-click, and the
+      // repeats of a held Enter or Space, would land on the next pair.
+      card.addEventListener("click", (e) => {
+        if (e.detail > 1) return;
         run = VG.choose(run, value);
         showRun();
+      });
+      card.addEventListener("keydown", (e) => {
+        if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
       });
       return card;
     });

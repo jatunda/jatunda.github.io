@@ -122,3 +122,26 @@ test("the home page links to the Values game in both of its page lists", async (
   await expect(page).toHaveURL(/\/values-game\/$/);
   await expect(page).toHaveTitle("Values game");
 });
+
+// Starts a Run on the whole PREFERENCE Shortlist: the Matchup shows Choice 1.
+async function startLongRun(page) {
+  await page.goto("/values-game/");
+  for (const value of PREFERENCE) await page.getByRole("button", { name: value, exact: true }).click();
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByText(`Choice 1 · at most ${AT_MOST_FOR_10}`)).toBeVisible();
+}
+
+test("a double-click on a Matchup card makes one choice, not two", async ({ page }) => {
+  await startLongRun(page);
+  await page.locator("[data-choice]").first().dblclick();
+  await expect(page.getByText(`Choice 2 · at most ${AT_MOST_FOR_10}`)).toBeVisible();
+});
+
+test("holding Enter on a Matchup card makes one choice, not one per repeat", async ({ page }) => {
+  await startLongRun(page);
+  await expect(page.locator("[data-choice]").first()).toBeFocused();
+  // The first keydown, then 5 repeats while the key is held.
+  for (let i = 0; i < 6; i++) await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  await expect(page.getByText(`Choice 2 · at most ${AT_MOST_FOR_10}`)).toBeVisible();
+});
