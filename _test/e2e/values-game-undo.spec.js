@@ -88,6 +88,27 @@ test("Undo in the Order, Back from the Order to Your 10 and on to the last card,
   await expect(undoBack(page)).toBeDisabled();
 });
 
+test("after Undo on the Sort, and Back to it, the polite live region says the card on screen", async ({ page }) => {
+  await page.goto("/values-game/");
+  const live = page.locator('[aria-live="polite"]');
+  await sortCards(page, straight, 3);
+  await undoBack(page).click();
+  await expect(page.getByText("3 of 72", { exact: true })).toBeVisible();
+  await expect(live).toHaveText(await currentCard(page));
+  await undoBack(page).click();
+  await expect(page.getByText("2 of 72", { exact: true })).toBeVisible();
+  await expect(live).toHaveText(await currentCard(page));
+  // Back from Your 10 to the last card, then Undo to the one before it.
+  await sortCards(page, straight, 71);
+  await expect(heading(page, "Your 10")).toBeVisible();
+  await undoBack(page).click();
+  await expect(page.getByText("72 of 72", { exact: true })).toBeVisible();
+  await expect(live).toHaveText(await currentCard(page));
+  await undoBack(page).click();
+  await expect(page.getByText("71 of 72", { exact: true })).toBeVisible();
+  await expect(live).toHaveText(await currentCard(page));
+});
+
 test("focus is never lost: it stays on the answer pressed, goes to the new screen's heading, the first tile left, or Undo", async ({ page }) => {
   await page.goto("/values-game/");
   await sortCards(page, straight, 1);

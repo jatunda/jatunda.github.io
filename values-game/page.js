@@ -10,8 +10,11 @@
   const VALUES = window.VALUES_LIST;
   const app = document.getElementById("app");
   // Says the Sort's new card to a screen reader (the card itself is
-  // redrawn with each answer).
+  // redrawn with each answer, and with each Undo or Back to it).
   const announce = document.getElementById("announce");
+  function sayCard() {
+    if (run.stage === "sort") announce.textContent = run.deck[run.i];
+  }
 
   // The Run, and the stack of earlier Runs that Undo/Back returns to:
   // every action pushes the Run it was given.
@@ -274,6 +277,7 @@
     if (leaving) return;
     const before = run.stage;
     run = history.pop();
+    sayCard();
     settle(true);
     show(
       run.stage !== before,
@@ -371,7 +375,7 @@
         const card = app.querySelector('[data-card="top"]');
         const box = card.getBoundingClientRect();
         act(() => VG.answer(run, pile, columns()), () => app.querySelector(`.pile.${pile}`));
-        if (run.stage === "sort") announce.textContent = run.deck[run.i];
+        sayCard();
         toss(card, box, app.querySelector(`.pile.${pile}`));
       }),
     );
