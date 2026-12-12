@@ -197,6 +197,12 @@ html:has(.start-bar) {
   scroll-padding-bottom: var(--start-bar-height);
 }
 
+/* The page's foot room grows with the bar (large text, a wrapped count
+   line), so the last row of tiles can always scroll clear of it. */
+html:has(.start-bar) main {
+  padding-bottom: max(150px, calc(var(--start-bar-height, 0px) + 16px));
+}
+
 .start-bar-inner {
   max-width: 40rem;
   margin: 0 auto;

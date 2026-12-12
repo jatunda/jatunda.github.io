@@ -9,10 +9,10 @@ Parent: `.scratch/values-game/spec.md`
 
 **Seams:** Seam 1 (logic module) and Seam 2 (page in a browser).
 
-- [ ] The logic module turns stored text into a Top 3, or nothing, and turns a Top 3 into stored text.
-- [ ] Unit test: a ranked and an unranked Top 3 each survive the round trip. Missing, malformed or wrong-shaped text reads as nothing saved.
-- [ ] E2E: after a finished Run, reloading shows the same Top 3 and Try again.
-- [ ] E2E: reloading mid-Run shows the earlier saved Top 3 (or the Shortlist screen if none was saved) and no Matchup. The saved Top 3 is unchanged.
-- [ ] E2E: Try again opens a Shortlist with nothing ticked. Finishing that Run replaces the saved Top 3.
-- [ ] E2E: a visitor with nothing saved, or with garbage under the key, opens on the Shortlist screen with no console errors.
-- [ ] The full gate passes.
+- [x] The logic module turns stored text into a Top 3, or nothing, and turns a Top 3 into stored text.
+- [x] Unit test: a ranked and an unranked Top 3 each survive the round trip. Missing, malformed or wrong-shaped text reads as nothing saved.
+- [x] E2E: after a finished Run, reloading shows the same Top 3 and Try again.
+- [x] E2E: reloading mid-Run shows the earlier saved Top 3 (or the Shortlist screen if none was saved) and no Matchup. The saved Top 3 is unchanged.
+- [x] E2E: Try again opens a Shortlist with nothing ticked. Finishing that Run replaces the saved Top 3.
+- [x] E2E: a visitor with nothing saved, or with garbage under the key, opens on the Shortlist screen with no console errors.
+- [x] The full gate passes.

@@ -78,8 +78,11 @@
   // Scrolling to a focused control (Tab) keeps it above the fixed bar:
   // the stylesheet pads the page's scrolling at the foot by the bar's
   // height, kept here.
+  // One observer, moved to each new bar, so none is left on a removed one.
+  const barObserver = new ResizeObserver(([entry]) => document.documentElement.style.setProperty("--start-bar-height", `${entry.target.getBoundingClientRect().height}px`));
   function keepClearOf(bar) {
-    new ResizeObserver(() => document.documentElement.style.setProperty("--start-bar-height", `${bar.getBoundingClientRect().height}px`)).observe(bar);
+    barObserver.disconnect();
+    barObserver.observe(bar);
   }
 
   function startRun() {

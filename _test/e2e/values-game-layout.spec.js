@@ -147,17 +147,17 @@ test.describe(`a long Value at ${label(SIZES.phoneSmall)}`, () => {
     const preference = [LONG, "Honesty", "Peace", "Fun"];
     // The long Value always wins, so it is in a Matchup in each round.
     await expect(matchupHeading(page)).toBeVisible();
-    let seen = 0;
+    let shown = 0;
     while (await matchupHeading(page).isVisible()) {
       if ((await page.locator("[data-choice]", { hasText: LONG }).count()) > 0) {
-        seen++;
+        shown++;
         await expectFits(page, LONG);
       }
       const choice = await page.getByText(/^Choice \d+/).textContent();
       await button(page, await pickByPreference(page, preference)).click();
       await expect(page.getByText(choice, { exact: true })).toBeHidden();
     }
-    expect(seen).toBeGreaterThan(0);
+    expect(shown).toBeGreaterThan(0);
   });
 
   test("fits its Top 3 card without breaking mid-word", async ({ page }) => {
@@ -196,6 +196,21 @@ for (const size of [SIZES.phone, DESKTOP])
     }
     expect(hidden).toEqual([]);
   });
+
+test(`a taller Start bar (large text) still lets the last tile scroll clear of it at ${label(SIZES.phoneSmall)}`, async ({ page }) => {
+  await page.setViewportSize(SIZES.phoneSmall);
+  await page.goto("/values-game/");
+  // Large text makes the bar taller than any fixed room at the foot.
+  await page.addStyleTag({ content: ".start-bar, .start-bar * { font-size: 40px; }" });
+  const barHeight = await page.evaluate(() => document.querySelector(".start-bar").getBoundingClientRect().height);
+  expect(barHeight, "the bar is taller than the page's 150px of fixed foot room").toBeGreaterThan(150);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const [bottom, barTop] = await page.evaluate(() => {
+    const tiles = document.querySelectorAll("[data-value]");
+    return [tiles[tiles.length - 1].getBoundingClientRect().bottom, document.querySelector(".start-bar").getBoundingClientRect().top];
+  });
+  expect(bottom).toBeLessThanOrEqual(barTop);
+});
 
 test(`a whole Run, then Try again, with the keyboard alone at ${label(PHONE)}`, async ({ page }) => {
   await page.setViewportSize(PHONE);
