@@ -313,6 +313,13 @@ button:focus-visible {
   align-content: start;
 }
 
+/* Columns dealt for a wider window (before a phone is turned upright)
+   keep their number: their tiles shrink, and a word too long for one
+   breaks, rather than push the page wider. */
+.cols .tile {
+  overflow-wrap: anywhere;
+}
+
 /* A group's label: "Let go", "Matter a lot" and the like. */
 .group-label {
   margin: 18px 0 8px;

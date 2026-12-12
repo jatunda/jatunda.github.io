@@ -5,7 +5,7 @@
 // Each test ends with no console errors and no request outside the
 // page's own origin.
 const { test, expect } = require("@playwright/test");
-const { SIZES } = require("./sizes");
+const { SIZES, label } = require("./sizes");
 const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
@@ -160,6 +160,21 @@ for (const [size, columns] of [
     // Each at least 9rem (144px) wide.
     for (const w of await kept(page).evaluateAll((ts) => ts.map((t) => t.getBoundingClientRect().width))) expect(w).toBeGreaterThanOrEqual(144);
   });
+
+test(`turned from ${label(SIZES.landscapeWide)} to ${label(SIZES.phoneTall)} mid Narrow it to 10, its 4 columns stay, their tiles shrink, and the page does not scroll sideways`, async ({ page }) => {
+  await page.setViewportSize(SIZES.landscapeWide);
+  await openPare(page);
+  const columns = () => kept(page).evaluateAll((ts) => new Set(ts.map((t) => Math.round(t.getBoundingClientRect().left))).size);
+  expect(await columns()).toBe(4);
+  await page.setViewportSize(SIZES.phoneTall);
+  expect(await columns()).toBe(4);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(SIZES.phoneTall.width);
+  // Each tile inside the window, and still a 44px target.
+  for (const box of await kept(page).evaluateAll((ts) => ts.map((t) => t.getBoundingClientRect().toJSON()))) {
+    expect(box.right).toBeLessThanOrEqual(SIZES.phoneTall.width);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+  }
+});
 
 const undoBack = (page) => page.locator(".foot").getByRole("button", { name: /^(Undo|Back)$/ });
 
