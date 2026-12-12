@@ -63,8 +63,9 @@ body {
 main {
   max-width: 40rem;
   margin: 0 auto;
-  /* Room at the foot for the fixed foot (page.js keeps --foot-height). */
-  padding: 20px 16px max(150px, calc(var(--foot-height, 0px) + 16px));
+  /* Room at the foot for the fixed foot (page.js keeps --foot-height):
+     no more, so a screen that fits above the foot does not scroll. */
+  padding: 20px 16px calc(var(--foot-height, 134px) + 16px);
 }
 
 /* A control Tab scrolls to stops above the fixed foot, not under it. */
@@ -314,12 +315,14 @@ button:focus-visible {
   font-weight: 700;
 }
 
-/* A Value let go: greyed, with a dashed outline. */
+/* A Value let go: greyed, with a dashed outline. Faded by its colours,
+   not by opacity: it still takes a tap (to bring it back), so its text
+   keeps 4.5:1 contrast. */
 .tile.let-go {
   border-style: dashed;
   background: none;
   color: var(--soft);
-  opacity: 0.6;
+  font-weight: 400;
 }
 
 /* A picked tile: a plum edge and a tick. Make it 10's picks, and Narrow
@@ -408,11 +411,12 @@ button:focus-visible {
   font-weight: 700;
 }
 
-/* Your top 10: compact, so all 10 fit above the foot; the first a little
-   larger. */
+/* Your top 10: compact, so all 10 fit above the foot without scrolling
+   in a 320x480 window (main's padding keeps it clear of the foot); the
+   first a little larger. */
 .top10 {
   gap: 4px;
-  margin: 6px 0 16px;
+  margin: 6px 0 0;
 }
 
 .top10 li {
