@@ -1,7 +1,7 @@
-# 04: Phone, desktop and accessibility pass
+# 05: Phone, desktop and accessibility pass
 
 Status: ready-for-agent
-Blocked by: 02, 03
+Blocked by: 03, 04
 
 Parent: `.scratch/values-game/spec.md`
 

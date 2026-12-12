@@ -1,0 +1,18 @@
+# 01: UI prototype and owner feedback
+
+Status: ready-for-agent
+
+Parent: `.scratch/values-game/spec.md`
+
+**What to build:** A throwaway, clickable prototype of the three screens (Shortlist, Matchup, Top 3, plus the unranked Top 3 and the returning-visitor Top 3) for the owner to look at on a phone and on a desktop and give feedback on. It is built mobile-first with the placeholder Values, and a fake Run is fine: a few Matchups, then a canned Top 3. It is not the real page, and nothing from it is merged. Offer two or three contrasting looks for the Matchup screen (the one people spend the most time on) and one look for the others. Iterate on the owner's feedback until they approve a look. This ticket stops for that feedback: it is not done until the owner says the look is right.
+
+The chosen look is then written down where the build tickets will read it. It goes in the spec's **Look** decision (colours, type size, spacing, button shape and placement, how a Value is drawn, what each screen shows), and in any user story or later ticket the feedback changes.
+
+**Seams:** none (throwaway; no tests).
+
+- [ ] The prototype lives on a `prototype/values-game-ui` branch, never on the working branch. It shows every screen listed above.
+- [ ] The owner can open it on their phone (a published, private page or another link they can reach) and on a desktop.
+- [ ] Two or three Matchup looks are offered side by side or switchable.
+- [ ] Each round of the owner's feedback is noted under `## Comments` here, with what changed.
+- [ ] The owner approves a look.
+- [ ] The spec's **Look** decision, and any affected user story or ticket (02 to 05), is updated to match. Screenshots of the approved screens at a phone size and a desktop size from `sizes.js` are kept with the spec.

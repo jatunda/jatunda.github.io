@@ -1,6 +1,6 @@
 # Values game
 
-Tickets: `issues/01` to `issues/04`.
+Tickets: `issues/01` to `issues/05`. Ticket 01 is a UI prototype pass that settles the **Look** decision with the owner's feedback before the page is built.
 
 Glossary: `values-game/CONTEXT.md` (Value, Shortlist, Matchup, Run, Top 3). Context map: `CONTEXT-MAP.md`.
 
