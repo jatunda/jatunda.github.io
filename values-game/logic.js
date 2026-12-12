@@ -86,5 +86,26 @@
     return replay(run.order, [...run.winners, winner]);
   }
 
-  return { startRun, choose };
+  // The saved Top 3 as stored text, and back: { values, ranked } as JSON.
+  function top3ToText(top3) {
+    return JSON.stringify(top3);
+  }
+
+  // Stored text that is missing, malformed or the wrong shape (not three
+  // different, non-empty Values and a ranked flag) reads as nothing: null.
+  function top3FromText(text) {
+    let saved;
+    try {
+      saved = JSON.parse(text);
+    } catch {
+      return null;
+    }
+    if (typeof saved?.ranked !== "boolean") return null;
+    const values = saved.values;
+    if (!Array.isArray(values)) return null;
+    if (!values.every((v) => typeof v === "string" && v !== "") || new Set(values).size !== 3) return null;
+    return { values, ranked: saved.ranked };
+  }
+
+  return { startRun, choose, top3ToText, top3FromText };
 });

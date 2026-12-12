@@ -11,6 +11,9 @@
   // The fewest ticks that can start a Run.
   const MIN_SHORTLIST = 4;
 
+  // The one storage key the page writes: the latest Top 3.
+  const SAVED_KEY = "values-game:top3";
+
   let ticked = new Set();
   let run = null;
 
@@ -74,8 +77,28 @@
   }
 
   function showRun() {
-    if (run.top3) showTop3(run.top3);
-    else showMatchup();
+    if (run.top3) {
+      saveTop3(run.top3);
+      showTop3(run.top3, "Your top 3");
+    } else showMatchup();
+  }
+
+  // The saved Top 3, or null if there is none or storage can't be read.
+  function loadTop3() {
+    try {
+      return VG.top3FromText(localStorage.getItem(SAVED_KEY));
+    } catch {
+      return null;
+    }
+  }
+
+  // Replaces the saved Top 3; a browser that blocks storage keeps none.
+  function saveTop3(top3) {
+    try {
+      localStorage.setItem(SAVED_KEY, VG.top3ToText(top3));
+    } catch {
+      // Nothing saved: the Run still shows its Top 3.
+    }
   }
 
   function showMatchup() {
@@ -96,7 +119,7 @@
     );
   }
 
-  function showTop3(top3) {
+  function showTop3(top3, heading) {
     const items = top3.values.map((value, i) =>
       el("li", { class: "ranked", "aria-label": `${i + 1}. ${value}` }, el("span", { class: "rank", "aria-hidden": "true", text: String(i + 1) }), renderValue(value)),
     );
@@ -107,8 +130,12 @@
       showShortlist();
       window.scrollTo(0, 0);
     });
-    show(el("h2", { text: "Your top 3" }), el("ol", { class: "ranks" }, ...items), again);
+    show(el("h2", { text: heading }), el("ol", { class: "ranks" }, ...items), again);
   }
 
-  showShortlist();
+  // A returning visitor opens on their latest Top 3; anyone else on the
+  // Shortlist.
+  const saved = loadTop3();
+  if (saved) showTop3(saved, "Your last top 3");
+  else showShortlist();
 })();
