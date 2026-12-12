@@ -171,3 +171,123 @@ test("Order is refused off Confirm, and placing is refused off the Order or on a
   // Not one of the 10, made up, or placed already.
   for (const value of ["Thrift", "Nothing", "Honesty"]) assert.throws(() => VG.place(order, value), new RegExp(value));
 });
+
+// The Pare-down: a Run with n Values in A lot (the first n of the list
+// from 20), dealt into columns.
+const pareRun = (n, columns = COLUMNS) => {
+  const lot = first(n, 20);
+  let run = VG.startRun(VALUES, seeded(11));
+  for (let k = 0; k < VALUES.length; k++) run = VG.answer(run, sorter(lot)(run.deck[run.i]), columns);
+  return { run, lot };
+};
+
+test("letting a Value go takes it out of its column and puts it at the end of Let go", () => {
+  const { run, lot } = pareRun(14);
+  // Columns: [0 3 6 9 12] [1 4 7 10 13] [2 5 8 11].
+  let next = VG.letGo(run, lot[3]);
+  assert.equal(next.stage, "pare");
+  assert.deepEqual(next.cols, [
+    [lot[0], lot[6], lot[9], lot[12]],
+    [lot[1], lot[4], lot[7], lot[10], lot[13]],
+    [lot[2], lot[5], lot[8], lot[11]],
+  ]);
+  assert.deepEqual(next.letGo, [lot[3]]);
+  next = VG.letGo(next, lot[2]);
+  assert.deepEqual(next.letGo, [lot[3], lot[2]]);
+});
+
+test("the columns stay balanced: when one is 2 longer than the shortest, its last Value moves to the end of the shortest", () => {
+  const { run, lot } = pareRun(14);
+  // [0 3 6 9 12] [1 4 7 10 13] [2 5 8 11]: letting 2 go leaves the third
+  // column 2 short of the others, so the first column's last moves across.
+  let next = VG.letGo(run, lot[2]);
+  assert.deepEqual(next.cols, [
+    [lot[0], lot[3], lot[6], lot[9]],
+    [lot[1], lot[4], lot[7], lot[10], lot[13]],
+    [lot[5], lot[8], lot[11], lot[12]],
+  ]);
+  // A Value from the long column: no column is 2 longer, nothing moves.
+  next = VG.letGo(next, lot[4]);
+  assert.deepEqual(next.cols, [
+    [lot[0], lot[3], lot[6], lot[9]],
+    [lot[1], lot[7], lot[10], lot[13]],
+    [lot[5], lot[8], lot[11], lot[12]],
+  ]);
+  // Two from the first column: its 2 short, so the second's last moves across.
+  next = VG.letGo(VG.letGo(next, lot[0]), lot[9]);
+  assert.deepEqual(next.cols, [
+    [lot[3], lot[6], lot[13]],
+    [lot[1], lot[7], lot[10]],
+    [lot[5], lot[8], lot[11], lot[12]],
+  ]);
+  assert.deepEqual(next.letGo, [lot[2], lot[4], lot[0], lot[9]]);
+});
+
+test("bringing a Value back takes it out of Let go and puts it at the end of the shortest column", () => {
+  const { run, lot } = pareRun(14);
+  // [0 3 6 9 12] [1 4 7 10 13] [2 5 8 11]: let 4, 2 and 0 go.
+  let next = VG.letGo(VG.letGo(VG.letGo(run, lot[4]), lot[2]), lot[0]);
+  assert.deepEqual(next.cols, [
+    [lot[3], lot[6], lot[9]],
+    [lot[1], lot[7], lot[10], lot[13]],
+    [lot[5], lot[8], lot[11], lot[12]],
+  ]);
+  // 4 comes back to the shortest column, not its own.
+  next = VG.bringBack(next, lot[4]);
+  assert.deepEqual(next.cols, [
+    [lot[3], lot[6], lot[9], lot[4]],
+    [lot[1], lot[7], lot[10], lot[13]],
+    [lot[5], lot[8], lot[11], lot[12]],
+  ]);
+  assert.deepEqual(next.letGo, [lot[2], lot[0]]);
+  // With all as short, the first of them.
+  next = VG.bringBack(next, lot[0]);
+  assert.deepEqual(next.cols[0], [lot[3], lot[6], lot[9], lot[4], lot[0]]);
+  assert.deepEqual(next.letGo, [lot[2]]);
+});
+
+test("at 10 kept, letting go is refused", () => {
+  const { run, lot } = pareRun(12);
+  const ten = VG.letGo(VG.letGo(run, lot[0]), lot[1]);
+  assert.equal(ten.cols.flat().length, 10);
+  assert.throws(() => VG.letGo(ten, lot[2]), /10/);
+  // Bringing one back opens it again.
+  assert.equal(VG.letGo(VG.bringBack(ten, lot[0]), lot[2]).cols.flat().length, 10);
+});
+
+test("letting go and bringing back are refused off the Pare-down, and on a Value not kept or not let go", () => {
+  assert.throws(() => VG.letGo(VG.startRun(VALUES, seeded(1)), "Honesty"), /Sort/);
+  assert.throws(() => VG.bringBack(confirmRun(), "Honesty"), /Confirm/);
+  const { run, lot } = pareRun(14);
+  const one = VG.letGo(run, lot[0]);
+  // Not in A lot, made up, or let go already.
+  for (const value of [VALUES[0], "Nothing", lot[0]]) assert.throws(() => VG.letGo(one, value), new RegExp(value));
+  // Not in A lot, made up, or kept.
+  for (const value of [VALUES[0], "Nothing", lot[1]]) assert.throws(() => VG.bringBack(one, value), new RegExp(value));
+});
+
+test("continuing from the Pare-down at 10 goes to Confirm with the 10 kept, in the list's own order", () => {
+  const { run, lot } = pareRun(13);
+  const ten = VG.letGo(VG.letGo(VG.letGo(run, lot[5]), lot[0]), lot[11]);
+  const next = VG.toContinue(ten);
+  assert.equal(next.stage, "confirm");
+  assert.deepEqual(next.ten, lot.filter((v) => ![lot[5], lot[0], lot[11]].includes(v)));
+});
+
+test("continuing is refused above 10 kept, and off the Pare-down", () => {
+  const { run, lot } = pareRun(12);
+  assert.throws(() => VG.toContinue(run), /10/);
+  assert.throws(() => VG.toContinue(VG.letGo(run, lot[0])), /10/);
+  assert.throws(() => VG.toContinue(VG.startRun(VALUES, seeded(1))), /Sort/);
+  assert.throws(() => VG.toContinue(confirmRun()), /Confirm/);
+});
+
+test("letting go, bringing back and continuing leave the Run they were given alone", () => {
+  const { run, lot } = pareRun(12);
+  // [0 3 6 9] [1 4 7 10] [2 5 8 11]: letting 2 and 5 go moves 9 across.
+  let next = leavesAlone(run, (r) => VG.letGo(r, lot[2]));
+  next = leavesAlone(next, (r) => VG.letGo(r, lot[5]));
+  next = leavesAlone(next, (r) => VG.bringBack(r, lot[2]));
+  next = VG.letGo(next, lot[8]);
+  leavesAlone(next, VG.toContinue);
+});

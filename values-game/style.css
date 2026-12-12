@@ -44,6 +44,7 @@
   --on-accent: #46263a;
   --card: #fefbfc;
   --shadow: rgb(70 38 58 / 0.08);
+  --picked-shadow: rgb(156 61 107 / 0.25); /* plum, under a picked tile */
 }
 
 *,
@@ -290,6 +291,56 @@ button:focus-visible {
   border-radius: 14px;
   background: var(--card);
   font-weight: 600;
+}
+
+/* Narrow it to 10: the kept Values in columns kept by hand (page.js sets
+   how many), so letting one go moves only its own column. */
+.cols {
+  display: grid;
+  gap: 8px;
+}
+
+.col {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+/* A group's label, such as "Let go". */
+.group-label {
+  margin: 18px 0 8px;
+  color: var(--soft);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* A Value let go: greyed, with a dashed outline. */
+.tile.let-go {
+  border-style: dashed;
+  background: none;
+  color: var(--soft);
+  opacity: 0.6;
+}
+
+/* At 10, the 10 look picked: a plum edge, a blush ring, a soft shadow and
+   a tick. */
+.complete .tile {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+  box-shadow: 0 0 0 3px var(--accent), 0 6px 18px var(--picked-shadow);
+}
+
+.complete .tile::after {
+  content: "\2713" / "";
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.complete .tile[aria-disabled="true"] {
+  cursor: default;
 }
 
 /* Your 10: the 10 in a two-column grid. */

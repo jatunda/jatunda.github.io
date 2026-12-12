@@ -81,5 +81,53 @@
     return { ...run, stage: "done", ranked: ranked.concat(run.ten.filter((v) => !ranked.includes(v))) };
   }
 
-  return { startRun, answer, startOrder, place };
+  // Keeps the Pare-down columns (changed in place) balanced: while one is
+  // 2 or more longer than the shortest, its last Value moves to the end of
+  // the shortest.
+  function balance(cols) {
+    for (;;) {
+      const lens = cols.map((c) => c.length);
+      const L = lens.indexOf(Math.max(...lens));
+      const S = lens.indexOf(Math.min(...lens));
+      if (lens[L] - lens[S] < 2) return;
+      cols[S].push(cols[L].pop());
+    }
+  }
+
+  // The Run after value, kept in a Pare-down column, is let go: it leaves
+  // its column, the columns are balanced, and it goes to the end of Let go.
+  // Refused at 10 kept: a Run never holds fewer.
+  function letGo(run, value) {
+    inStage(run, "pare", "Letting go");
+    if (!run.cols.some((c) => c.includes(value))) throw new Error(`${value} is not kept in the Pare-down`);
+    if (run.cols.flat().length <= GOAL) throw new Error(`Letting go is refused at ${GOAL} kept`);
+    const cols = run.cols.map((c) => c.filter((v) => v !== value));
+    balance(cols);
+    return { ...run, cols, letGo: run.letGo.concat(value) };
+  }
+
+  // The Run after value, let go, is brought back to the end of the
+  // shortest column (the first, when several are as short).
+  function bringBack(run, value) {
+    inStage(run, "pare", "Bringing back");
+    if (!run.letGo.includes(value)) throw new Error(`${value} is not let go in the Pare-down`);
+    const lens = run.cols.map((c) => c.length);
+    const S = lens.indexOf(Math.min(...lens));
+    const cols = run.cols.map((c, k) => (k === S ? c.concat(value) : c));
+    return { ...run, cols, letGo: run.letGo.filter((v) => v !== value) };
+  }
+
+  // The Values a Run keeps on a stage that ends at 10, by stage.
+  const KEPT = { pare: (run) => run.cols.flat() };
+
+  // From the Pare-down to Confirm, with the 10 kept, in the list's own
+  // order. Refused unless exactly 10 are kept.
+  function toContinue(run) {
+    if (!KEPT[run.stage]) throw new Error(`Continuing is only allowed on the Pare-down, not on ${STAGE_NAMES[run.stage]}`);
+    const kept = KEPT[run.stage](run);
+    if (kept.length !== GOAL) throw new Error(`Continuing needs exactly ${GOAL} kept, not ${kept.length}`);
+    return { ...run, stage: "confirm", ten: run.values.filter((v) => kept.includes(v)) };
+  }
+
+  return { startRun, answer, letGo, bringBack, toContinue, startOrder, place };
 });

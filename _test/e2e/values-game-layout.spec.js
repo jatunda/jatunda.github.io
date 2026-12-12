@@ -19,9 +19,16 @@ const heading = (page, name) => page.getByRole("heading", { level: 1, name, exac
 // Every screen of a Run, each reached from a fresh page: its name, and how to get there.
 const SCREENS = {
   "Sort": async () => {},
-  "Stand-in": async (page) => {
+  "Narrow it to 10": async (page) => {
     await sortCards(page, () => "lot");
     await expect(heading(page, "Narrow it to 10")).toBeVisible();
+  },
+  "Narrow it to 10 at 10": async (page) => {
+    const twelve = TEN.concat("Fun", "Wisdom");
+    await sortCards(page, (v) => (twelve.includes(v) ? "lot" : "some"));
+    await button(page, "Fun").click();
+    await button(page, "Wisdom").click();
+    await expect(page.getByText("Your 10", { exact: true })).toBeVisible();
   },
   "Your 10": async (page) => {
     await sortCards(page, (v) => (TEN.includes(v) ? "lot" : "some"));

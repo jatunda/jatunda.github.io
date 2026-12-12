@@ -1,5 +1,5 @@
-// The Values game page: draws each stage of a Run (the Sort, Your 10, the
-// Order, Your top 10, and for now a stand-in for the Pare-down and the
+// The Values game page: draws each stage of a Run (the Sort, Narrow it
+// to 10, Your 10, the Order, Your top 10, and for now a stand-in for the
 // Top-up) and wires it to the logic module (window.ValuesGame) and the
 // list of Values (window.VALUES_LIST). A Run lives only in memory.
 (function () {
@@ -72,7 +72,7 @@
   // brings the screen's top into view;
   // within a stage, focus goes to the control focus() gives, if any.
   function render(stageBefore, focus) {
-    const screens = { sort: drawSort, pare: drawStandIn, topup: drawStandIn, confirm: drawConfirm, order: drawOrder, done: drawDone };
+    const screens = { sort: drawSort, pare: drawPare, topup: drawStandIn, confirm: drawConfirm, order: drawOrder, done: drawDone };
     app.replaceChildren(...screens[run.stage]());
     keepClearOf(app.querySelector(".foot"));
     const target = run.stage === stageBefore && focus ? focus() : null;
@@ -148,12 +148,57 @@
     ];
   }
 
-  // The Pare-down and the Top-up are still to come: a plain screen that
-  // says so, with Back.
+  // A Value as a tile to tap, with its class(es).
+  function tile(value, cls, onClick) {
+    const t = el("button", { class: `tile ${cls}`, type: "button" }, renderValue(value));
+    t.addEventListener("click", onClick);
+    return t;
+  }
+
+  // Narrow it to 10 (the Pare-down): the kept Values in their columns,
+  // each let go by a tap; under them, the greyed "Let go" group, each
+  // brought back by a tap (focus follows it to its new place).
+  function drawPare() {
+    const left = run.cols.flat().length;
+    const atTen = left === 10;
+    // At 10 the 10 look picked and refuse taps, announced as unavailable
+    // (aria-disabled, so each keeps its focus).
+    // After letting one go, focus moves to the tile that now fills its
+    // place in its column, or to the column's last tile.
+    const keptTile = (v, row, c) => {
+      const t = tile(v, "kept", () => {
+        if (atTen) return;
+        act(VG.letGo(run, v), () => {
+          const col = app.querySelectorAll(".col")[c].querySelectorAll(".tile");
+          return col[row] || col[col.length - 1];
+        });
+      });
+      if (atTen) t.setAttribute("aria-disabled", "true");
+      return t;
+    };
+    const cols = el("div", { class: atTen ? "cols complete" : "cols", style: `grid-template-columns: repeat(${run.cols.length}, minmax(0, 1fr))` }, ...run.cols.map((col, c) => el("div", { class: "col" }, ...col.map((v, row) => keptTile(v, row, c)))));
+    const out = [
+      stepLabel("Step 2 of 4"),
+      el("h1", { class: "screen-title", text: "Narrow it to 10" }),
+      el("p", { class: "muted", text: "These all matter a lot to you. Tap one to let it go, until 10 are left. Tap a greyed one to bring it back." }),
+      cols,
+    ];
+    if (run.letGo.length)
+      out.push(
+        el("p", { class: "group-label", id: "let-go-label", text: "Let go" }),
+        el("div", { class: "tiles", role: "group", "aria-labelledby": "let-go-label" }, ...run.letGo.map((v) => tile(v, "let-go", () => act(VG.bringBack(run, v), () => [...app.querySelectorAll(".cols .tile")].find((t) => t.textContent === v))))),
+      );
+    const go = button("primary", "Continue", () => act(VG.toContinue(run)));
+    go.disabled = !atTen;
+    out.push(foot([el("p", { class: "count", text: atTen ? "Your 10" : `${left} left · let go of ${left - 10} more` })], [go]));
+    return out;
+  }
+
+  // The Top-up is still to come: a plain screen that says so, with Back.
   function drawStandIn() {
     return [
       stepLabel("Step 2 of 4"),
-      el("h1", { class: "screen-title", text: run.stage === "pare" ? "Narrow it to 10" : "Make it 10" }),
+      el("h1", { class: "screen-title", text: "Make it 10" }),
       el("p", { class: "muted", text: "This step is coming soon. Use Back to change your answers." }),
       foot([], []),
     ];
