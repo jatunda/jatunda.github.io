@@ -169,13 +169,6 @@
     ];
   }
 
-  // A Value as a tile to tap, with its class(es).
-  function tile(value, cls, onClick) {
-    const t = el("button", { class: `tile ${cls}`, type: "button" }, renderValue(value));
-    t.addEventListener("click", onClick);
-    return t;
-  }
-
   // Narrow it to 10 (the Pare-down): the kept Values in their columns,
   // each let go by a tap; under them, the greyed "Let go" group, each
   // brought back by a tap (focus follows it to its new place).
@@ -187,7 +180,7 @@
     // After letting one go, focus moves to the tile that now fills its
     // place in its column, or to the column's last tile.
     const keptTile = (v, row, c) => {
-      const t = tile(v, "kept", () => {
+      const t = tile(v, atTen ? "kept picked" : "kept", () => {
         if (atTen) return;
         act(VG.letGo(run, v), () => {
           const col = app.querySelectorAll(".col")[c].querySelectorAll(".tile");
@@ -204,15 +197,19 @@
       el("p", { class: "muted", text: "These all matter a lot to you. Tap one to let it go, until 10 are left. Tap a greyed one to bring it back." }),
       cols,
     ];
-    if (run.letGo.length)
-      out.push(
-        el("p", { class: "group-label", id: "let-go-label", text: "Let go" }),
-        el("div", { class: "tiles", role: "group", "aria-labelledby": "let-go-label" }, ...run.letGo.map((v) => tile(v, "let-go", () => act(VG.bringBack(run, v), () => [...app.querySelectorAll(".cols .tile")].find((t) => t.textContent === v))))),
-      );
+    if (run.letGo.length) out.push(...tileGroup("group-let-go", "Let go", run.letGo.map((v) => tile(v, "let-go", () => act(VG.bringBack(run, v), () => tileFor(v))))));
     const go = button("primary", "Continue", () => act(VG.toContinue(run)));
     go.disabled = !atTen;
     out.push(foot([el("p", { class: "count", text: atTen ? "Your 10" : `${left} left · let go of ${left - 10} more` })], [go]));
     return out;
+  }
+
+  // A Value as a tile to tap: its classes besides "tile" (cls) and what a
+  // tap does.
+  function tile(value, cls, onClick) {
+    const t = el("button", { class: cls ? `tile ${cls}` : "tile", type: "button" }, renderValue(value));
+    t.addEventListener("click", onClick);
+    return t;
   }
 
   // A labelled group of tiles: its label above, the tiles under it.
@@ -230,11 +227,11 @@
     const have = run.chosen.length;
     const done = have === 10;
     // At 10, the tiles not picked close.
-    const tile = (v) => {
+    const pickTile = (v) => {
       const on = run.chosen.includes(v);
-      const t = el("button", { class: "tile", type: "button", "aria-pressed": String(on) }, renderValue(v));
+      const t = tile(v, on ? "picked" : "", () => act(VG.toggle(run, v), () => tileFor(v)));
+      t.setAttribute("aria-pressed", String(on));
       t.disabled = done && !on;
-      t.addEventListener("click", () => act(VG.toggle(run, v), () => tileFor(v)));
       return t;
     };
     const inPile = (pile) => run.values.filter((v) => run.pile[v] === pile);
@@ -251,7 +248,7 @@
     for (const [pile, label] of groups) {
       const values = inPile(pile);
       // At 10, the picked ones glow (the stylesheet's .complete).
-      if (values.length) out.push(...tileGroup(`group-${pile}`, label, values.map(tile), done ? "tiles complete" : "tiles"));
+      if (values.length) out.push(...tileGroup(`group-${pile}`, label, values.map(pickTile), done ? "tiles complete" : "tiles"));
     }
     const go = button("primary", "Continue", () => act(VG.toContinue(run)));
     go.disabled = !done;
@@ -281,12 +278,8 @@
       el("p", { class: "muted", text: "Tap the one that matters most of those left." }),
     ];
     if (run.ranked.length) out.push(el("ol", { class: "placed", "aria-label": "Placed so far" }, ...run.ranked.map(rankedItem)));
-    const tiles = left.map((v) => {
-      const tile = el("button", { class: "tile", type: "button" }, renderValue(v));
-      // Focus moves to the first tile left.
-      tile.addEventListener("click", () => act(VG.place(run, v), () => app.querySelector(".tile")));
-      return tile;
-    });
+    // Focus moves to the first tile left.
+    const tiles = left.map((v) => tile(v, "", () => act(VG.place(run, v), () => app.querySelector(".tile"))));
     out.push(el("div", { class: "tiles" }, ...tiles), foot([el("p", { class: "count", text: `${run.ranked.length} of 10 placed` })], []));
     return out;
   }

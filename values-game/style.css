@@ -322,31 +322,16 @@ button:focus-visible {
   opacity: 0.6;
 }
 
-/* At 10, the 10 look picked: a plum edge, a blush ring, a soft shadow and
-   a tick. */
-.complete .tile.kept {
-  border-color: var(--primary);
-  background: var(--primary-bg);
-  box-shadow: 0 0 0 3px var(--accent), 0 6px 18px var(--glow);
-}
-
-.complete .tile.kept::after {
-  content: "\2713" / "";
-  position: absolute;
-  top: 4px;
-  right: 8px;
-  color: var(--primary);
-  font-weight: 700;
-}
-
-/* A picked tile: a plum edge and a tick. */
-.tile[aria-pressed="true"] {
+/* A picked tile: a plum edge and a tick. Make it 10's picks, and Narrow
+   it to 10's 10 kept once it is down to 10. */
+.tile.picked {
   border-color: var(--primary);
   background: var(--primary-bg);
 }
 
-.tile[aria-pressed="true"]::after {
-  /* Empty alt text: aria-pressed already says it's picked. */
+/* Empty alt text: the tile's state (aria-pressed, or the 10 left) already
+   says it's picked. */
+.tile.picked::after {
   content: "\2713";
   content: "\2713" / "";
   position: absolute;
@@ -356,14 +341,14 @@ button:focus-visible {
   font-weight: 700;
 }
 
-.complete .tile[aria-disabled="true"] {
-  cursor: default;
+/* At 10, the 10 glow too (a blush ring and a soft shadow). */
+.complete .tile.picked {
+  box-shadow: 0 0 0 3px var(--accent), 0 6px 18px var(--glow);
 }
 
-/* At 10, the 10 look picked (a blush ring and a soft shadow), and the
-   rest close. */
-.complete .tile[aria-pressed="true"] {
-  box-shadow: 0 0 0 3px var(--accent), 0 6px 18px var(--glow);
+/* Narrow it to 10's 10 refuse taps; Make it 10's other tiles close. */
+.complete .tile[aria-disabled="true"] {
+  cursor: default;
 }
 
 .tile:disabled {
