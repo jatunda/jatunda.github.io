@@ -1,6 +1,6 @@
 # Values game: Sort to a Top 10
 
-Status: ready-for-agent
+Tickets: `issues/01` to `06` (this spec is their parent).
 
 Builds on `.scratch/values-game/spec.md` (the live Values game) and its glossary `values-game/CONTEXT.md`. This spec replaces that page's flow: the Shortlist, Strong pass, Matchups and Top 3 go, and the Sort, Pare-down or Top-up, Confirm, Order and Top 10 come in. The look stays: look C, Quicksand, saturated Blush & plum, light only.
 
