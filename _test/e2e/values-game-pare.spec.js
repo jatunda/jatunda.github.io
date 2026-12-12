@@ -6,7 +6,7 @@
 // page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
@@ -56,7 +56,7 @@ test("a Run with 16 in A lot narrows to 10, continues to Your 10, and ends on a 
   await expect(heading(page, "Your 10")).toBeVisible();
   await expect(page.getByRole("listitem")).toHaveText(ten);
   await button(page, "Put them in order").click();
-  for (const v of ten.slice(0, 9)) await button(page, v).click();
+  await tapInTurn(page, ten.slice(0, 9));
   await expect(heading(page, "Your top 10")).toBeVisible();
   await expect(page.getByRole("list", { name: "Your top 10" }).getByRole("listitem")).toHaveText(ten.map((v, i) => `${i + 1}${v}`));
 });
@@ -100,12 +100,14 @@ test("at 10 the 10 look picked and a tap on one changes nothing; Continue is ena
   expect(notPicked.edge).not.toBe(PLUM);
   expect(notPicked.shadow).toBe("none");
   expect(notPicked.tick).toBe("none");
-  for (const v of LOT.slice(0, 5)) await button(page, v).click();
+  await tapInTurn(page, LOT.slice(0, 5));
   await expect(button(page, "Continue")).toBeDisabled();
   await expect(kept(page).first()).not.toHaveAttribute("aria-disabled", "true");
   await button(page, LOT[5]).click();
   await expect(count(page)).toHaveText("Your 10");
   await expect(button(page, "Continue")).toBeEnabled();
+  // Once the 10 have glided into their picked look.
+  await motionSettled(page);
 
   // The 10: a plum edge, a ring and a shadow, a tick; announced unavailable.
   for (const v of LOT.slice(6)) {
@@ -128,6 +130,7 @@ test("at 10 the 10 look picked and a tap on one changes nothing; Continue is ena
   await button(page, LOT[0]).click();
   await expect(count(page)).toHaveText("11 left · let go of 1 more");
   await expect(button(page, "Continue")).toBeDisabled();
+  await motionSettled(page);
   expect((await look(button(page, LOT[9]))).edge).not.toBe(PLUM);
   await expect(button(page, LOT[9])).not.toHaveAttribute("aria-disabled", "true");
 });

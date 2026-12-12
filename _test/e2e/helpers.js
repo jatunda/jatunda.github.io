@@ -252,4 +252,19 @@ async function sortCards(page, pileOf, n = 72) {
   }
 }
 
-module.exports = { guardValuesGame, currentCard, sortCards, checkAxe, CAP_18, NO_SET_15, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };
+// Resolves once the Values game is still: no stage fade, toss, fade or
+// glide is running, so what a test reads (contrast, places) is where the
+// page comes to rest.
+const motionSettled = (page) => page.waitForFunction(() => document.getAnimations().length === 0);
+
+// Taps the buttons named in names in turn, as a visitor who lets each
+// glide end: the page still first, so Playwright does not wait out a
+// moving tile on its slower retries (about 0.9s a tap, not 0.5s).
+async function tapInTurn(page, names) {
+  for (const name of names) {
+    await motionSettled(page);
+    await page.getByRole("button", { name, exact: true }).click();
+  }
+}
+
+module.exports = { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, checkAxe, CAP_18, NO_SET_15, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };

@@ -5,7 +5,7 @@
 // the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, tapInTurn } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
@@ -60,7 +60,7 @@ test("Undo in the Order, Back from the Order to Your 10 and on to the last card,
   await expect(page.getByRole("list", { name: "Placed so far" }).getByRole("listitem")).toHaveText(["1Love"]);
 
   // Finish, then Back from Your top 10 to the Order before the ninth tap.
-  for (const v of ["Family", "Honesty", "Health", "Kindness", "Integrity", "Growth", "Compassion", "Humor"]) await button(page, v).click();
+  await tapInTurn(page, ["Family", "Honesty", "Health", "Kindness", "Integrity", "Growth", "Compassion", "Humor"]);
   await expect(heading(page, "Your top 10")).toBeVisible();
   await expect(undoBack(page)).toHaveText("Back");
   await undoBack(page).click();

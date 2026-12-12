@@ -4,7 +4,7 @@
 // console errors and no request outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, sortCards } = require("./helpers");
+const { guardValuesGame, sortCards, tapInTurn } = require("./helpers");
 const VG = require("../../values-game/logic.js");
 
 test.use({ viewport: SIZES.phone });
@@ -23,7 +23,7 @@ const firstCard = (page) => heading(page, "How much does this matter to you?");
 async function finishRun(page, ranked) {
   await sortCards(page, (v) => (ranked.includes(v) ? "lot" : "some"));
   await button(page, "Put them in order").click();
-  for (const value of ranked.slice(0, 9)) await button(page, value).click();
+  await tapInTurn(page, ranked.slice(0, 9));
   await expect(heading(page, "Your top 10")).toBeVisible();
 }
 
@@ -51,6 +51,8 @@ test("after a finished Run, reloading shows Your last top 10 in the same order, 
 const storage = (page) => page.evaluate(() => ({ ...localStorage }));
 
 test("Try again from Your last top 10 opens the first card with nothing to undo, and finishing that Run replaces the saved Top 10", async ({ page }) => {
+  // Two whole Runs, each with its screen fades and glides.
+  test.slow();
   await page.goto("/values-game/");
   await finishRun(page, A);
   await page.reload();
@@ -73,7 +75,7 @@ test("reloading mid-Run opens on the saved Top 10 and leaves it unchanged", asyn
   // Partway through a second Run: into the Order, three placed.
   await sortCards(page, (v) => (B.includes(v) ? "lot" : "some"));
   await button(page, "Put them in order").click();
-  for (const value of B.slice(0, 3)) await button(page, value).click();
+  await tapInTurn(page, B.slice(0, 3));
   await expect(page.getByText("3 of 10 placed", { exact: true })).toBeVisible();
   await page.reload();
   await expectTop10(page, "Your last top 10", A);
@@ -92,6 +94,8 @@ test("reloading mid-Run with nothing saved opens on the first card and saves not
 });
 
 test("Back from Your top 10 into the Order keeps the saved Top 10; finishing again replaces it", async ({ page }) => {
+  // Two whole Runs, each with its screen fades and glides.
+  test.slow();
   await page.goto("/values-game/");
   await finishRun(page, A);
   await button(page, "Back").click();

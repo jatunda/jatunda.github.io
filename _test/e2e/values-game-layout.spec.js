@@ -5,7 +5,7 @@
 // request outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES, label } = require("./sizes");
-const { guardValuesGame, sortCards } = require("./helpers");
+const { guardValuesGame, sortCards, tapInTurn } = require("./helpers");
 
 // The content column's maximum width, 40rem at the page's 16px root.
 const COLUMN_MAX = 640;
@@ -42,13 +42,13 @@ const SCREENS = {
   "Order": async (page) => {
     await sortCards(page, (v) => (TEN.includes(v) ? "lot" : "some"));
     await button(page, "Put them in order").click();
-    for (const v of TEN.slice(0, 3)) await button(page, v).click();
+    await tapInTurn(page, TEN.slice(0, 3));
     await expect(heading(page, "Which comes next? (#4)")).toBeVisible();
   },
   "Your top 10": async (page) => {
     await sortCards(page, (v) => (TEN.includes(v) ? "lot" : "some"));
     await button(page, "Put them in order").click();
-    for (const v of TEN.slice(0, 9)) await button(page, v).click();
+    await tapInTurn(page, TEN.slice(0, 9));
     await expect(heading(page, "Your top 10")).toBeVisible();
   },
 };
@@ -80,7 +80,7 @@ test(`a new screen opens at the top, its step label in view: Back from the foot 
   await page.goto("/values-game/");
   await sortCards(page, (v) => (TEN.includes(v) ? "lot" : "some"));
   await button(page, "Put them in order").click();
-  for (const v of TEN.slice(0, 9)) await button(page, v).click();
+  await tapInTurn(page, TEN.slice(0, 9));
   await expect(heading(page, "Your top 10")).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(0);

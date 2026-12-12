@@ -41,6 +41,192 @@
     history = [];
   }
 
+  // Motion: every timing and easing (spec "Motion"), the one place to
+  // tune them. Under reduced motion only opacity ever changes.
+  const MOTION = {
+    // A change of screen: fade out, swap and scroll to the top, fade in.
+    stageFade: 600,
+    // The Sort toss: its length, where in it the card tops its hop (up
+    // 36px, a quarter of the way to the button plus 18px to a random
+    // side, scale 0.62, half its 14 to 24 degree spin), the easings up
+    // and down, and the button's squash and wobble after it.
+    toss: 560,
+    tossPeak: 0.33,
+    tossUp: "cubic-bezier(.2,.8,.5,.92)",
+    tossDown: "cubic-bezier(.4,.12,.8,.6)",
+    catchDelay: 500,
+    catch: 480,
+    // Fades in or out within a screen.
+    fade: 350,
+    // Narrow it to 10: a let-go tile fades out in place (to scale 0.94);
+    // only then does what moved glide to its new place.
+    letGoFade: 400,
+    // Within a screen, tiles glide to their new places and ease into
+    // their new look.
+    glide: 450,
+    glideEase: "cubic-bezier(.2,.7,.2,1)",
+  };
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  // True while the old screen fades out: taps on it are ignored.
+  let leaving = false;
+  // True while a let-go tile fades out: the kept tiles ignore taps, and
+  // say so (aria-disabled).
+  let holding = false;
+
+  // A change of screen: the old one fades out, then swap() draws the new
+  // one (scrolled to the top), which fades in. Motion within the old
+  // screen first finishes. Reduced motion keeps these fades. The swap
+  // keeps time by the clock, not by the fade: a browser can be slow to
+  // start an animation (headless Chromium, after a reload, waits for
+  // something else to ask for a frame), and the new screen must not wait
+  // on it.
+  function changeScreen(swap) {
+    settle();
+    leaving = true;
+    const out = app.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.stageFade, easing: "ease", fill: "forwards" });
+    setTimeout(() => {
+      leaving = false;
+      swap();
+      app.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOTION.stageFade, easing: "ease" });
+      out.cancel();
+    }, MOTION.stageFade);
+  }
+
+  // Finishes the motion on the screen (all: and the Sort's tosses too),
+  // so what comes next starts from where things come to rest: a tap
+  // during a glide first finishes it.
+  function settle(all) {
+    for (const a of document.getAnimations()) if (all || app.contains(a.effect.target)) a.finish();
+    holding = false;
+  }
+
+  function endHold() {
+    holding = false;
+    for (const t of app.querySelectorAll(".cols .tile:not(.picked)")) t.removeAttribute("aria-disabled");
+  }
+
+  // Where each tile (anything with a data-key) is on screen, and how it
+  // looks.
+  const LOOK = ["backgroundColor", "borderColor", "opacity", "boxShadow", "color"];
+  function where() {
+    const was = new Map();
+    for (const n of app.querySelectorAll("[data-key]")) {
+      const cs = getComputedStyle(n);
+      was.set(n.dataset.key, { box: n.getBoundingClientRect(), look: Object.fromEntries(LOOK.map((p) => [p, cs[p]])) });
+    }
+    return was;
+  }
+
+  // After a redraw within a screen: every tile glides from where it was
+  // (was, from where()) to its new place and eases into its new look;
+  // new ones fade in. With letGo ({ value, tile }: the tapped tile) the
+  // tapped tile first fades out in place while its greyed copy fades in
+  // with its group, and everything else waits, then glides.
+  // Under reduced motion a tile that moved fades in at its new place
+  // (after the let-go fade), and looks change at once.
+  function glide(was, letGo) {
+    const still = reducedMotion.matches;
+    const hold = letGo ? MOTION.letGoFade : 0;
+    const span = still ? MOTION.fade : MOTION.glide;
+    const h = hold / (hold + span);
+    if (letGo) fadeOutInPlace(letGo.tile, was.get(letGo.value).box, still);
+    // How far the "Let go" label moved: a new greyed tile waits with its
+    // group until the glide.
+    const label = app.querySelector('[data-key="group-let-go"]');
+    const lw = label && was.get("group-let-go");
+    const lb = label && label.getBoundingClientRect();
+    const lt = lw ? `translate(${lw.box.left - lb.left}px, ${lw.box.top - lb.top}px)` : "none";
+    for (const n of app.querySelectorAll("[data-key]")) {
+      const before = letGo && n.dataset.key === letGo.value ? null : was.get(n.dataset.key);
+      const cs = getComputedStyle(n);
+      const box = n.getBoundingClientRect();
+      const opacity = cs.opacity;
+      const moved = before && (Math.abs(before.box.left - box.left) > 0.5 || Math.abs(before.box.top - box.top) > 0.5);
+      if (!before || (still && moved)) {
+        // Fades in at its new place (with a let-go: under full motion
+        // during the fade, under reduced motion after it).
+        const frames = !hold
+          ? [{ opacity: 0 }, { opacity }]
+          : still
+            ? [{ opacity: 0 }, { opacity: 0, offset: h }, { opacity }]
+            : [
+                { opacity: 0, transform: lt, offset: 0 },
+                { opacity, transform: lt, offset: h, easing: MOTION.glideEase },
+                { opacity, transform: "none", offset: 1 },
+              ];
+        n.animate(frames, { duration: hold ? hold + span : MOTION.fade, easing: hold ? "linear" : "ease" });
+        continue;
+      }
+      const now = Object.fromEntries(LOOK.map((p) => [p, cs[p]]));
+      if (still || (!moved && LOOK.every((p) => now[p] === before.look[p]))) continue;
+      const from = { ...before.look, transform: `translate(${before.box.left - box.left}px, ${before.box.top - box.top}px)` };
+      const to = { ...now, transform: "none" };
+      n.animate(hold ? [{ ...from, offset: 0 }, { ...from, offset: h, easing: MOTION.glideEase }, { ...to, offset: 1 }] : [from, to], { duration: hold + span, easing: hold ? "linear" : MOTION.glideEase });
+    }
+  }
+
+  // The let-go tile's fade: a copy of it (of tile, at box) fades out where
+  // it was, over the new screen, while the kept tiles ignore taps.
+  function fadeOutInPlace(tile, box, still) {
+    const copy = tile.cloneNode(true);
+    copy.removeAttribute("data-key");
+    copy.setAttribute("aria-hidden", "true");
+    copy.inert = true;
+    Object.assign(copy.style, { position: "absolute", left: `${box.left + scrollX}px`, top: `${box.top + scrollY}px`, width: `${box.width}px`, height: `${box.height}px`, margin: 0, pointerEvents: "none", zIndex: 1 });
+    app.append(copy);
+    copy
+      .animate(still ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.94)" }], { duration: MOTION.letGoFade, easing: "ease" })
+      .finished.then(() => {
+        copy.remove();
+        endHold();
+      });
+  }
+
+  // The Sort toss: a copy of the answered card (card, its box read before
+  // the answer) flies off over the new top card and into, and behind, the
+  // pressed button (pile), which squashes and wobbles as it lands. Under
+  // reduced motion the copy fades out over the new card. The copy lives
+  // outside the screen, so further answers redraw without stopping it.
+  function toss(card, box, pile) {
+    const ghost = card.cloneNode(true);
+    ghost.removeAttribute("data-card");
+    ghost.setAttribute("aria-hidden", "true");
+    ghost.classList.add("toss");
+    Object.assign(ghost.style, { position: "fixed", left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, margin: 0, pointerEvents: "none", zIndex: 1 });
+    document.body.append(ghost);
+    const gone = () => ghost.remove();
+    if (reducedMotion.matches) {
+      ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.fade, easing: "ease" }).finished.then(gone);
+      return;
+    }
+    const b = pile.getBoundingClientRect();
+    const dx = b.left + b.width / 2 - (box.left + box.width / 2);
+    const dy = b.top + b.height / 2 - (box.top + box.height / 2);
+    const side = Math.random() < 0.5 ? -1 : 1;
+    const spin = side * (14 + Math.random() * 10);
+    ghost
+      .animate(
+        [
+          { transform: "none", offset: 0, easing: MOTION.tossUp },
+          { transform: `translate(${dx * 0.25 + side * 18}px, -36px) rotate(${spin * 0.5}deg) scale(0.62)`, offset: MOTION.tossPeak, easing: MOTION.tossDown },
+          { transform: `translate(${dx}px, ${dy}px) rotate(${spin}deg) scale(0.2)`, offset: 1 },
+        ],
+        { duration: MOTION.toss },
+      )
+      .finished.then(gone);
+    pile.animate(
+      [
+        { transform: "none" },
+        { transform: "scale(1.12, 0.86)", offset: 0.25 },
+        { transform: "scale(0.95, 1.06) rotate(-2deg)", offset: 0.55 },
+        { transform: "scale(1.02, 0.98) rotate(1deg)", offset: 0.8 },
+        { transform: "none" },
+      ],
+      { duration: MOTION.catch, delay: MOTION.catchDelay, easing: "ease-out" },
+    );
+  }
+
   // An element: tag, attributes ({ class, text, and any attribute }) and
   // children.
   function el(tag, attrs, ...children) {
@@ -66,43 +252,66 @@
     return el("span", { class: "value", text: value });
   }
 
-  // Takes the action: next is the Run it gives. focus picks the control
-  // to focus when the stage stays the same.
-  function act(next, focus) {
+  // Takes the action step() gives (the Run after it), unless the screen
+  // is fading out, when taps on it are ignored. focus picks the control
+  // to focus when the stage stays the same; letGo is a let-go's tile (see
+  // glide).
+  function act(step, focus, letGo) {
+    if (leaving) return;
+    const next = step();
     history.push(run);
     const before = run.stage;
     run = next;
     // A Run that finishes saves its Top 10, replacing any earlier one.
     if (run.stage === "done") save(run.ranked);
-    render(before, focus);
+    show(run.stage !== before, focus, { letGo });
   }
 
   // Undo (a tap on this screen) or Back (the screen before): the Run on
-  // top of the stack comes back.
+  // top of the stack comes back. Undo snaps back at once, with no motion;
+  // Back fades like any change of screen.
   function undo() {
+    if (leaving) return;
     const before = run.stage;
     run = history.pop();
-    render(before, () => {
-      const b = app.querySelector(".undo");
-      return b.disabled ? null : b;
-    });
+    settle(true);
+    show(
+      run.stage !== before,
+      () => {
+        const b = app.querySelector(".undo");
+        return b.disabled ? null : b;
+      },
+      { still: true },
+    );
   }
 
-  // Draws the Run's stage. A change of stage puts focus on the new
-  // screen's heading (so a screen reader says where it is), which also
-  // brings the screen's top into view;
-  // within a stage, focus goes to the control focus() gives, if any.
-  function render(stageBefore, focus) {
+  // Shows the Run: a new screen (changed) fades in place of the old one;
+  // within a screen it is redrawn and its tiles glide (how.letGo: after
+  // a let-go's fade), or with how.still snap at once.
+  function show(changed, focus, how = {}) {
+    if (changed) return changeScreen(() => render(true));
+    settle();
+    const was = how.still ? null : where();
+    if (how.letGo) holding = true;
+    render(false, focus);
+    if (was) glide(was, how.letGo);
+  }
+
+  // Draws the Run's stage. A new screen (changed) puts focus on its
+  // heading (so a screen reader says where it is), scrolled to the top;
+  // within a screen, focus goes to the control focus() gives, if any.
+  function render(changed, focus) {
     const screens = { sort: drawSort, pare: drawPare, topup: drawTopup, confirm: drawConfirm, order: drawOrder, done: drawDone };
     app.replaceChildren(...screens[run.stage]());
     keepClearOf(app.querySelector(".foot"));
-    const target = run.stage === stageBefore && focus ? focus() : null;
+    const target = !changed && focus ? focus() : null;
     if (target) target.focus();
     else {
       const heading = app.querySelector("h1");
       heading.tabIndex = -1;
       heading.focus();
     }
+    if (changed) window.scrollTo(0, 0);
   }
 
   // Scrolling to a focused control (Tab) keeps it above the fixed foot:
@@ -156,8 +365,14 @@
     stack.append(el("div", { class: "sortcard", "data-card": "top" }, renderValue(value)));
     const piles = PILES.map(([pile, name]) =>
       button(`pile ${pile}`, name, () => {
-        act(VG.answer(run, pile, columns()), () => app.querySelector(`.pile.${pile}`));
+        // The answer counts at the tap; then the old card is tossed into
+        // the button now on screen.
+        if (leaving) return;
+        const card = app.querySelector('[data-card="top"]');
+        const box = card.getBoundingClientRect();
+        act(() => VG.answer(run, pile, columns()), () => app.querySelector(`.pile.${pile}`));
         if (run.stage === "sort") announce.textContent = run.deck[run.i];
+        toss(card, box, app.querySelector(`.pile.${pile}`));
       }),
     );
     const done = run.i / run.deck.length;
@@ -180,14 +395,19 @@
     // After letting one go, focus moves to the tile that now fills its
     // place in its column, or to the column's last tile.
     const keptTile = (v, row, c) => {
+      // During a let-go's fade the kept tiles ignore taps too.
       const t = tile(v, atTen ? "kept picked" : "kept", () => {
-        if (atTen) return;
-        act(VG.letGo(run, v), () => {
-          const col = app.querySelectorAll(".col")[c].querySelectorAll(".tile");
-          return col[row] || col[col.length - 1];
-        });
+        if (atTen || holding) return;
+        act(
+          () => VG.letGo(run, v),
+          () => {
+            const col = app.querySelectorAll(".col")[c].querySelectorAll(".tile");
+            return col[row] || col[col.length - 1];
+          },
+          { value: v, tile: t },
+        );
       });
-      if (atTen) t.setAttribute("aria-disabled", "true");
+      if (atTen || holding) t.setAttribute("aria-disabled", "true");
       return t;
     };
     const cols = el("div", { class: atTen ? "cols complete" : "cols", style: `grid-template-columns: repeat(${run.cols.length}, minmax(0, 1fr))` }, ...run.cols.map((col, c) => el("div", { class: "col" }, ...col.map((v, row) => keptTile(v, row, c)))));
@@ -197,8 +417,8 @@
       el("p", { class: "muted", text: "These all matter a lot to you. Tap one to let it go, until 10 are left. Tap a greyed one to bring it back." }),
       cols,
     ];
-    if (run.letGo.length) out.push(...tileGroup("group-let-go", "Let go", run.letGo.map((v) => tile(v, "let-go", () => act(VG.bringBack(run, v), () => tileFor(v))))));
-    const go = button("primary", "Continue", () => act(VG.toContinue(run)));
+    if (run.letGo.length) out.push(...tileGroup("group-let-go", "Let go", run.letGo.map((v) => tile(v, "let-go", () => act(() => VG.bringBack(run, v), () => tileFor(v))))));
+    const go = button("primary", "Continue", () => act(() => VG.toContinue(run)));
     go.disabled = !atTen;
     out.push(foot([el("p", { class: "count", text: atTen ? "Your 10" : `${left} left · let go of ${left - 10} more` })], [go]));
     return out;
@@ -207,14 +427,14 @@
   // A Value as a tile to tap: its classes besides "tile" (cls) and what a
   // tap does.
   function tile(value, cls, onClick) {
-    const t = el("button", { class: cls ? `tile ${cls}` : "tile", type: "button" }, renderValue(value));
+    const t = el("button", { class: cls ? `tile ${cls}` : "tile", type: "button", "data-key": value }, renderValue(value));
     t.addEventListener("click", onClick);
     return t;
   }
 
   // A labelled group of tiles: its label above, the tiles under it.
   function tileGroup(id, label, tiles, cls = "tiles") {
-    return [el("p", { class: "group-label", id, text: label }), el("div", { class: cls, role: "group", "aria-labelledby": id }, ...tiles)];
+    return [el("p", { class: "group-label", id, "data-key": id, text: label }), el("div", { class: cls, role: "group", "aria-labelledby": id }, ...tiles)];
   }
 
   // The tile on screen for value, to keep focus on it after a redraw.
@@ -229,7 +449,7 @@
     // At 10, the tiles not picked close.
     const pickTile = (v) => {
       const on = run.chosen.includes(v);
-      const t = tile(v, on ? "picked" : "", () => act(VG.toggle(run, v), () => tileFor(v)));
+      const t = tile(v, on ? "picked" : "", () => act(() => VG.toggle(run, v), () => tileFor(v)));
       t.setAttribute("aria-pressed", String(on));
       t.disabled = done && !on;
       return t;
@@ -250,7 +470,7 @@
       // At 10, the picked ones glow (the stylesheet's .complete).
       if (values.length) out.push(...tileGroup(`group-${pile}`, label, values.map(pickTile), done ? "tiles complete" : "tiles"));
     }
-    const go = button("primary", "Continue", () => act(VG.toContinue(run)));
+    const go = button("primary", "Continue", () => act(() => VG.toContinue(run)));
     go.disabled = !done;
     out.push(foot([el("p", { class: "count", text: done ? "Your 10" : `${have} of 10 · add ${10 - have} more` })], [go]));
     return out;
@@ -262,12 +482,12 @@
       el("h1", { class: "screen-title", id: "ten-heading", text: "Your 10" }),
       el("p", { class: "muted", text: "Take a moment with these. Next you’ll put them in order." }),
       el("ul", { class: "confirm-list", "aria-labelledby": "ten-heading" }, ...run.ten.map((v) => el("li", {}, renderValue(v)))),
-      foot([], [button("primary", "Put them in order", () => act(VG.startOrder(run)))]),
+      foot([], [button("primary", "Put them in order", () => act(() => VG.startOrder(run)))]),
     ];
   }
 
   // A numbered row: its rank badge and Value, named "1. Value".
-  const rankedItem = (value, i) => el("li", { "aria-label": `${i + 1}. ${value}` }, el("span", { class: "num", "aria-hidden": "true", text: String(i + 1) }), renderValue(value));
+  const rankedItem = (value, i) => el("li", { "aria-label": `${i + 1}. ${value}`, "data-key": value }, el("span", { class: "num", "aria-hidden": "true", text: String(i + 1) }), renderValue(value));
 
   function drawOrder() {
     const left = run.ten.filter((v) => !run.ranked.includes(v));
@@ -279,7 +499,7 @@
     ];
     if (run.ranked.length) out.push(el("ol", { class: "placed", "aria-label": "Placed so far" }, ...run.ranked.map(rankedItem)));
     // Focus moves to the first tile left.
-    const tiles = left.map((v) => tile(v, "", () => act(VG.place(run, v), () => app.querySelector(".tile"))));
+    const tiles = left.map((v) => tile(v, "", () => act(() => VG.place(run, v), () => app.querySelector(".tile"))));
     out.push(el("div", { class: "tiles" }, ...tiles), foot([el("p", { class: "count", text: `${run.ranked.length} of 10 placed` })], []));
     return out;
   }
@@ -292,8 +512,9 @@
       el("ol", { class: "top10", "aria-labelledby": "top10-heading" }, ...ranked.map(rankedItem)),
       foot([], [
         button("ghost", "Try again", () => {
+          if (leaving) return;
           newRun();
-          render(null);
+          show(true);
         }),
       ]),
     ];

@@ -6,7 +6,7 @@
 // outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
@@ -56,7 +56,7 @@ test("a Run with 6 in A lot tops up to 10 from Matter some, and finishes with a 
   await expect(page.getByRole("listitem")).toHaveText(ten);
   await button(page, "Put them in order").click();
   const order = [...ten].reverse();
-  for (const v of order.slice(0, 9)) await button(page, v).click();
+  await tapInTurn(page, order.slice(0, 9));
   await expect(heading(page, "Your top 10")).toBeVisible();
   await expect(page.getByRole("list", { name: "Your top 10" }).getByRole("listitem")).toHaveText(order.map((v, i) => `${i + 1}${v}`));
 });
@@ -76,7 +76,7 @@ test("a Run with 4 in A lot and 3 in Some shows all 7 picked and the Matter a li
   const [someBox, littleBox] = await Promise.all([group(page, "Matter some").last().boundingBox(), group(page, "Matter a little").first().boundingBox()]);
   expect(littleBox.y).toBeGreaterThan(someBox.y + someBox.height);
 
-  for (const v of [little[30], little[5], little[61]]) await button(page, v).click();
+  await tapInTurn(page, [little[30], little[5], little[61]]);
   await expect(count(page)).toHaveText("Your 10");
   await button(page, "Continue").click();
   await expect(heading(page, "Your 10")).toBeVisible();
@@ -95,9 +95,11 @@ test("at 10 the unpicked tiles are disabled, the picked ones glow with a tick, a
   await expect(button(page, LOT6[0])).toHaveAttribute("aria-pressed", "false");
   await expect(count(page)).toHaveText("5 of 10 · add 5 more");
   const [shadowBelow] = await look(button(page, LOT6[1]));
-  for (const v of SOME.slice(0, 5)) await button(page, v).click();
+  await tapInTurn(page, SOME.slice(0, 5));
   await expect(count(page)).toHaveText("Your 10");
   await expect(button(page, "Continue")).toBeEnabled();
+  // Once the 10 have eased into their glow.
+  await motionSettled(page);
   for (const v of [LOT6[0], ...SOME.slice(5)]) await expect(button(page, v)).toBeDisabled();
   for (const v of [...LOT6.slice(1), ...SOME.slice(0, 5)]) {
     await expect(button(page, v)).toBeEnabled();

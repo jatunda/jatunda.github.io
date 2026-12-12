@@ -4,7 +4,7 @@
 // no console errors and no request outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, tapInTurn } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
@@ -43,7 +43,7 @@ test("a full Run with exactly 10 in A lot ends on Your top 10 in the tapped orde
   for (const [k, value] of order.entries()) {
     await expect(heading(page, k === 0 ? "Which matters most?" : `Which comes next? (#${k + 1})`)).toBeVisible();
     await expect(page.getByText(`${k} of 10 placed`, { exact: true })).toBeVisible();
-    await button(page, value).click();
+    await tapInTurn(page, [value]);
     if (k < order.length - 1) await expect(page.getByRole("list", { name: "Placed so far" }).getByRole("listitem")).toHaveText(order.slice(0, k + 1).map((v, i) => `${i + 1}${v}`));
   }
 
