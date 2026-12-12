@@ -74,6 +74,15 @@
   // The fewest Values a Shortlist needs to start a Run.
   const MIN_SHORTLIST = 3;
 
+  // The Shortlist size from which a Strong pass comes before the
+  // Matchups: a second tick step, keeping only the Values that strongly
+  // resonate, so the Matchups are fewer.
+  const STRONG_PASS_FROM = 12;
+
+  function needsStrongPass(shortlist) {
+    return shortlist.length >= STRONG_PASS_FROM;
+  }
+
   // Starts a Run from a Shortlist (3 or more Values) and a random source
   // (a function giving numbers in [0, 1), like Math.random). Fewer than 3
   // cannot start. Exactly 3 needs no Matchups: the Run is done at once,
@@ -112,5 +121,5 @@
     return { values, ranked: saved.ranked };
   }
 
-  return { MIN_SHORTLIST, startRun, choose, top3ToText, top3FromText };
+  return { MIN_SHORTLIST, STRONG_PASS_FROM, needsStrongPass, startRun, choose, top3ToText, top3FromText };
 });

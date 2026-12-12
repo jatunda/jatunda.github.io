@@ -152,3 +152,9 @@ test("any Shortlist Value can open the Run, in either place", () => {
   assert.deepEqual(new Set(firstShown.map((m) => m[0])), new Set(shortlist), "on the left");
   assert.deepEqual(new Set(firstShown.map((m) => m[1])), new Set(shortlist), "on the right");
 });
+
+test("a Shortlist of 12 or more has a Strong pass; 11 or fewer go straight to the Matchups", () => {
+  assert.equal(VG.needsStrongPass(shortlistOf(11)), false);
+  assert.equal(VG.needsStrongPass(shortlistOf(12)), true);
+  assert.equal(VG.needsStrongPass(shortlistOf(72)), true);
+});

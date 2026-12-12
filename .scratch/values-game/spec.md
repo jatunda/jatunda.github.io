@@ -13,7 +13,8 @@ The owner (a teacher) wants people, mainly students, to find out which of their 
 A page at `jatunda.github.io/values-game/`, titled "Values game" and linked from the home page. A Run has two steps:
 
 1. **Shortlist:** you tick every Value from the list that matters to you at all. You must tick at least 3.
-2. **Matchups:** you are shown two Values from your Shortlist and click the one that matters more, again and again, until your Top 3 is known.
+2. **Strong pass** (only for a Shortlist of 12 or more): from your Shortlist, you pick the Values that strongly resonate with you, at least 3. A quick tick here saves many hard Matchups.
+3. **Matchups:** you are shown two Values from your Shortlist (or your Strong pass picks) and click the one that matters more, again and again, until your Top 3 is known.
 
 It is designed for phones first and also works on a desktop. The Top 3 is shown ranked 1, 2, 3. A Shortlist of exactly 3 skips the Matchups and shows those 3 unranked. The browser keeps only the latest Top 3. Coming back shows it, with a "Try again" button that starts a new Run. Nothing is sent to a server.
 
@@ -54,6 +55,9 @@ It is designed for phones first and also works on a desktop. The Top 3 is shown 
 33. As the owner, I want the page to pass this repo's test gate, so that a later change doesn't quietly break it.
 34. As the owner, I want how a Value is shown kept in one place, so that I can later turn plain words into cards with pictures without rewriting the Run.
 35. As a visitor, I want a progress bar and "Choice N · at most M" during the Matchups, so that I know roughly how far I have to go.
+36. As a visitor who ticked 12 or more Values, I want a second step where I pick the ones that strongly resonate, so that I face far fewer hard Matchups (at most 18 for 12 Values instead of 34 for 25).
+37. As a visitor in the Strong pass, I want Continue disabled until I have picked at least 3, with a line saying so, so that I can't go on with too few.
+38. As a visitor, I want only my Strong pass picks in the Matchups, and only my Top 3 on the results, so that the result stays simple.
 
 ## Implementation Decisions
 
@@ -81,6 +85,7 @@ It is designed for phones first and also works on a desktop. The Top 3 is shown 
 
   - A chooser who isn't consistent (A over B, B over C, C over A) still gets a Top 3. The method doesn't try to detect it.
   - A Run's state lives only in memory. Leaving the page discards it.
+- **Strong pass** (added after ticket 05, owner's decision): a Shortlist of 12 or more (`STRONG_PASS_FROM` in the logic module) goes to a second tick screen, "Which strongly resonate?", listing the Shortlist in the list's order, none picked. The line reads "Pick at least 3 that strongly resonate with you." The count reads "N picked · pick at least 3 to continue", and Continue is disabled below 3. The Matchups then play only the picks; exactly 3 picks give an unranked Top 3. The picks are not saved or shown with the Top 3. A Shortlist of 11 or fewer goes straight to the Matchups. The first screen's wording is unchanged. Chosen over a one-at-a-time yes/no step: ticking only the strong ones from a side-by-side list costs fewer decisions.
 - **A Shortlist of exactly 3** produces an unranked Top 3 with no Matchups. Fewer than 3 cannot start.
 - **Saved Top 3:** one local storage key, namespaced to this page, holding the three Values and whether they are ranked. It is written only when a Run finishes, replacing any earlier one. If the stored value is unreadable, the page acts as if nothing was saved.
 - **Look** (approved by the owner in ticket 01: look C, "Cards", from the prototype on the `prototype/values-game-ui` branch, commit `dff8b01`; screenshots in `.scratch/values-game/look/` at the `phone` and `laptop` sizes). Designed mobile-first: the phone layout is the default, and a desktop gets the same column, centred, at most about 40rem wide, with nothing that only works with a mouse. Plain HTML and CSS, no framework, no animation beyond a slight press-in on tap (off under reduced motion). Light only.

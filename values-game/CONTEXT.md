@@ -12,8 +12,12 @@ _Avoid_: option, item, card
 The Values you tick as mattering to you at all, before any Matchup. At least 3.
 _Avoid_: selection, pre-filter
 
+**Strong pass**:
+A second tick step, after a Shortlist of 12 or more: from the Shortlist, you pick the Values that strongly resonate, at least 3. Only those go on to the Matchups. The picks are not shown with the Top 3.
+_Avoid_: second pass, filter, round
+
 **Matchup**:
-One choice between two Values from the Shortlist; you pick the one that matters more.
+One choice between two Values from the Shortlist (or from the Strong pass, when there is one); you pick the one that matters more.
 _Avoid_: round, question, comparison
 
 **Run**:

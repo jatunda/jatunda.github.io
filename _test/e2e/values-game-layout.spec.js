@@ -46,6 +46,10 @@ const SCREENS = {
   "Shortlist, some ticked": async (page) => {
     for (const value of ["Honesty", "Responsibility"]) await button(page, value).click();
   },
+  "Strong pass": async (page) => {
+    await tickAndStart(page, ["Wisdom", "Courage", "Family", "Honesty", "Adventure", "Harmony", "Growth", "Loyalty", "Fun", "Education", "Humor", "Kindness"]);
+    await button(page, "Honesty").click();
+  },
   "Matchup": async (page) => {
     await tickAndStart(page, ["Honesty", "Responsibility", "Harmony", "Fun"]);
     await expect(matchupHeading(page)).toBeVisible();
@@ -157,6 +161,9 @@ test(`every Value wraps only between words, on its tile and its Matchup card, at
   // Every Value plays at least one Matchup in a Run of the whole list.
   for (const value of VALUES) await page.getByRole("button", { name: value, exact: true }).click();
   await page.getByRole("button", { name: "Start", exact: true }).click();
+  // A Shortlist of 12 or more has a Strong pass first: pick them all.
+  for (const value of VALUES) await page.getByRole("button", { name: value, exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   const carded = new Set();
   while (await page.locator("[data-choice]").count()) {
     for (const card of await page.locator("[data-choice] .value").all()) {

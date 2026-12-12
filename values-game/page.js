@@ -1,5 +1,5 @@
-// The Values game page: draws the three screens (Shortlist, Matchup,
-// Top 3) and wires them to the logic module (window.ValuesGame) and the
+// The Values game page: draws the screens (Shortlist, Strong pass,
+// Matchup, Top 3) and wires them to the logic module (window.ValuesGame) and the
 // list of Values (window.VALUES_LIST). A Run lives only in memory.
 (function () {
   "use strict";
@@ -12,6 +12,8 @@
   const SAVED_KEY = "values-game:top3";
 
   let ticked = new Set();
+  // The Values picked in the Strong pass, when there is one.
+  let strong = new Set();
   let run = null;
 
   // An element: tag, attributes ({ class, text, and any attribute }) and
@@ -46,33 +48,69 @@
     heading.focus();
   }
 
-  // The count under the tiles: "6 ticked", or, below the minimum,
-  // "2 ticked · tick at least 3 to start".
-  function countLine() {
-    const n = `${ticked.size} ticked`;
-    return ticked.size < VG.MIN_SHORTLIST ? `${n} · tick at least ${VG.MIN_SHORTLIST} to start` : n;
-  }
-
-  function showShortlist() {
+  // A screen of Value tiles to tick, with a fixed bar at the foot: a live
+  // count and the button to go on, held back below the minimum. The
+  // Shortlist and the Strong pass are both one.
+  // heading: the h1 ({ text, class }); line: the instruction; values: the
+  // tiles, in order; picked: the Set the ticks go into; words: { done,
+  // verb, go } as in "6 ticked", "tick at least 3 to start" and "Start";
+  // onGo: what the button does.
+  function showTicks({ heading, line, values, picked, words, onGo }) {
+    // "6 ticked", or, below the minimum, "2 ticked · tick at least 3 to start".
+    const countLine = () => {
+      const n = `${picked.size} ${words.done}`;
+      return picked.size < VG.MIN_SHORTLIST ? `${n} · ${words.verb} at least ${VG.MIN_SHORTLIST} to ${words.go.toLowerCase()}` : n;
+    };
     const count = el("p", { class: "count", "aria-live": "polite", text: countLine() });
-    const start = el("button", { class: "primary", type: "button", text: "Start" });
-    start.disabled = ticked.size < VG.MIN_SHORTLIST;
-    start.addEventListener("click", startRun);
+    const go = el("button", { class: "primary", type: "button", text: words.go });
+    go.disabled = picked.size < VG.MIN_SHORTLIST;
+    go.addEventListener("click", onGo);
     const grid = el("div", { class: "tiles" });
-    for (const value of VALUES) {
-      const tile = el("button", { class: "tile", type: "button", "data-value": value, "aria-pressed": String(ticked.has(value)) }, renderValue(value));
+    for (const value of values) {
+      const tile = el("button", { class: "tile", type: "button", "data-value": value, "aria-pressed": String(picked.has(value)) }, renderValue(value));
       tile.addEventListener("click", () => {
-        if (ticked.has(value)) ticked.delete(value);
-        else ticked.add(value);
-        tile.setAttribute("aria-pressed", String(ticked.has(value)));
+        if (picked.has(value)) picked.delete(value);
+        else picked.add(value);
+        tile.setAttribute("aria-pressed", String(picked.has(value)));
         count.textContent = countLine();
-        start.disabled = ticked.size < VG.MIN_SHORTLIST;
+        go.disabled = picked.size < VG.MIN_SHORTLIST;
       });
       grid.append(tile);
     }
-    const bar = el("div", { class: "start-bar" }, el("div", { class: "start-bar-inner" }, count, start));
-    show(el("h1", { text: "Values game" }), el("p", { class: "muted", text: "Pick any values that resonate with you." }), grid, bar);
+    const bar = el("div", { class: "start-bar" }, el("div", { class: "start-bar-inner" }, count, go));
+    show(el("h1", heading), el("p", { class: "muted", text: line }), grid, bar);
     keepClearOf(bar);
+  }
+
+  function showShortlist() {
+    showTicks({
+      heading: { text: "Values game" },
+      line: "Pick any values that resonate with you.",
+      values: VALUES,
+      picked: ticked,
+      words: { done: "ticked", verb: "tick", go: "Start" },
+      onGo: afterShortlist,
+    });
+  }
+
+  // A large Shortlist goes to the Strong pass; a smaller one straight to
+  // the Matchups.
+  function afterShortlist() {
+    // The Shortlist in the list's own order; the logic shuffles it.
+    const shortlist = VALUES.filter((v) => ticked.has(v));
+    if (VG.needsStrongPass(shortlist)) {
+      strong = new Set();
+      showTicks({
+        heading: { class: "screen-title", text: "Which strongly resonate?" },
+        line: `Pick at least ${VG.MIN_SHORTLIST} that strongly resonate with you.`,
+        values: shortlist,
+        picked: strong,
+        words: { done: "picked", verb: "pick", go: "Continue" },
+        onGo: () => startRun(shortlist.filter((v) => strong.has(v))),
+      });
+      focusHeading();
+      window.scrollTo(0, 0);
+    } else startRun(shortlist);
   }
 
   // Scrolling to a focused control (Tab) keeps it above the fixed bar:
@@ -85,9 +123,9 @@
     barObserver.observe(bar);
   }
 
-  function startRun() {
-    // The Shortlist in the list's own order; the logic shuffles it.
-    run = VG.startRun(VALUES.filter((v) => ticked.has(v)), Math.random);
+  // values: the ones the Matchups play, in the list's own order.
+  function startRun(values) {
+    run = VG.startRun(values, Math.random);
     showRun();
     window.scrollTo(0, 0);
   }
@@ -157,6 +195,7 @@
     const again = el("button", { class: "ghost", type: "button", text: "Try again" });
     again.addEventListener("click", () => {
       ticked = new Set();
+      strong = new Set();
       run = null;
       showShortlist();
       focusHeading();
