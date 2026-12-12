@@ -12,19 +12,19 @@ guardValuesGame(test);
 
 // A Shortlist, listed in the hidden order this test's chooser prefers:
 // it always picks the Value earlier here.
-const PREFERENCE = ["Wisdom", "Courage", "Family", "Honesty", "Adventure", "Peace", "Growth", "Trust", "Fun", "Learning"];
+const PREFERENCE = ["Wisdom", "Courage", "Family", "Honesty", "Adventure", "Harmony", "Growth", "Loyalty", "Fun", "Education"];
 // The spec's bound for a Shortlist of 10 (its table: 16).
 const AT_MOST_FOR_10 = 16;
 
-test("the page is titled Values game and lists about 50 one-word Values", async ({ page }) => {
+test("the page is titled Values game and lists the owner's Values, in order", async ({ page }) => {
   await page.goto("/values-game/");
   await expect(page).toHaveTitle("Values game");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Values game");
   await expect(page.getByText("Pick any values that resonate with you.")).toBeVisible();
   const names = await page.locator("[data-value]").allTextContents();
-  expect(names.length).toBeGreaterThanOrEqual(45);
-  expect(names.length).toBeLessThanOrEqual(55);
-  for (const name of names) expect(name.trim()).toMatch(/^[A-Z][a-z]+$/);
+  expect(names.map((n) => n.trim())).toEqual(require("../../values-game/values.js"));
+  // A word or short phrase each, once: "Courage", "Civic engagement", "Self-respect".
+  for (const name of names) expect(name.trim()).toMatch(/^[A-Z][a-z]+([ -][a-z]+)*$/);
   expect(new Set(names).size).toBe(names.length);
 });
 
@@ -39,9 +39,9 @@ test("a full Run: tick a Shortlist, answer every Matchup, see the ranked Top 3",
   await expect(start).toBeDisabled();
   for (const value of rest) await page.getByRole("button", { name: value, exact: true }).click();
   await expect(start).toBeEnabled();
-  await page.getByRole("button", { name: "Peace", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Peace", exact: true })).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Peace", exact: true }).click();
+  await page.getByRole("button", { name: "Harmony", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Harmony", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Harmony", exact: true }).click();
   await expect(page.getByRole("button", { name: "Wisdom", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("10 ticked")).toBeVisible();
   await start.click();

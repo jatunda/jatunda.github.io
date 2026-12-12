@@ -48,8 +48,8 @@ It is designed for phones first and also works on a desktop. The Top 3 is shown 
 27. As a visitor on a computer, I want the page readable at a desktop width, so that it doesn't stretch into long lines.
 28. As a keyboard user, I want to tick Values, start, choose in Matchups and press Try again with the keyboard, so that I don't need a mouse.
 29. As a screen-reader user, I want the tick boxes, Matchup buttons and Top 3 labelled, so that I know what each control does.
-30. As the owner, I want the list of Values kept in one plain, editable list, so that I can replace the placeholders with my own list without touching the logic.
-31. As the owner, I want a placeholder list of about 50 one-word Values in place now, so that the page is usable before I send my list.
+30. As the owner, I want the list of Values kept in one plain, editable list, so that I can change my list without touching the logic.
+31. As the owner, I want my own list of 72 Values (words or short phrases, such as "Civic engagement") on the page, so that people choose from the values I picked.
 32. As the owner, I want the Values game in this repo and published by GitHub Pages like my other pages, so that there's nothing new to host or deploy.
 33. As the owner, I want the page to pass this repo's test gate, so that a later change doesn't quietly break it.
 34. As the owner, I want how a Value is shown kept in one place, so that I can later turn plain words into cards with pictures without rewriting the Run.
@@ -59,7 +59,7 @@ It is designed for phones first and also works on a desktop. The Top 3 is shown 
 
 - **Where:** a new `values-game/` folder served by GitHub Pages at `/values-game/`. It has its own page, styles and scripts and shares nothing with Set Trainer. The home page (`index.html`) gets a link in both of its page lists, next to Set Trainer.
 - **Modules** (following Set Trainer's split between a pure logic module and a page module):
-  - **Values list:** the list of Values in the order the owner wrote it, about 50 placeholder one-word Values for now. No logic.
+  - **Values list:** the owner's 72 Values (a word or short phrase each), in the order the owner gave them. No logic. Every Value must wrap only between words on its tile and its Matchup card at `phoneSmall` (tested).
   - **Values game logic:** pure, with no DOM or storage. Loadable in the browser and in Node (the same UMD-style wrapper as Set Trainer's logic module). Interface, in outline:
     - start a Run from a Shortlist and a random source (injectable, so tests can fix it). It returns a state that is either "next Matchup is (A, B)" or "done with Top 3".
     - choose the winner of the current Matchup, which returns the next state.
@@ -117,7 +117,6 @@ It is designed for phones first and also works on a desktop. The Top 3 is shown 
 - A history of past Top 3s. Only the latest is kept.
 - Cards, pictures or animation for Values, and more than one list.
 - Detecting or resolving inconsistent choices.
-- The owner's real list of Values, which replaces the placeholders later.
 
 ## Further Notes
 

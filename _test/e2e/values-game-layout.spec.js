@@ -47,19 +47,19 @@ const SCREENS = {
     for (const value of ["Honesty", "Responsibility"]) await button(page, value).click();
   },
   "Matchup": async (page) => {
-    await tickAndStart(page, ["Honesty", "Responsibility", "Peace", "Fun"]);
+    await tickAndStart(page, ["Honesty", "Responsibility", "Harmony", "Fun"]);
     await expect(matchupHeading(page)).toBeVisible();
   },
   "Top 3": async (page) => {
-    await tickAndStart(page, ["Honesty", "Responsibility", "Peace", "Fun"]);
-    await answerAll(page, ["Responsibility", "Honesty", "Peace", "Fun"]);
+    await tickAndStart(page, ["Honesty", "Responsibility", "Harmony", "Fun"]);
+    await answerAll(page, ["Responsibility", "Honesty", "Harmony", "Fun"]);
   },
   "Top 3, unranked": async (page) => {
-    await tickAndStart(page, ["Honesty", "Responsibility", "Peace"]);
+    await tickAndStart(page, ["Honesty", "Responsibility", "Harmony"]);
     await expect(top3Heading(page)).toBeVisible();
   },
   "Your last top 3": async (page) => {
-    await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ values: ["Responsibility", "Honesty", "Peace"], ranked: true })), KEY);
+    await page.evaluate((key) => localStorage.setItem(key, JSON.stringify({ values: ["Responsibility", "Honesty", "Harmony"], ranked: true })), KEY);
     await page.reload();
     await expect(page.getByRole("heading", { name: "Your last top 3", exact: true })).toBeVisible();
   },
@@ -129,6 +129,48 @@ async function expectFits(page, value) {
   }
 }
 
+// Places where a Value's text wraps inside a word (between two letters,
+// not at a space or a hyphen): none, or the word reads broken.
+const midWordBreaks = (locator) =>
+  locator.evaluate((el) => {
+    const text = el.firstChild && el.firstChild.nodeType === 3 ? el.firstChild : null;
+    if (!text) return [];
+    const top = (i) => {
+      const r = document.createRange();
+      r.setStart(text, i);
+      r.setEnd(text, i + 1);
+      return Math.round(r.getBoundingClientRect().top);
+    };
+    const s = text.data, breaks = [];
+    for (let i = 1; i < s.length; i++)
+      if (/[A-Za-z]/.test(s[i - 1]) && /[A-Za-z]/.test(s[i]) && top(i) > top(i - 1)) breaks.push(`${s.slice(0, i)}|${s.slice(i)}`);
+    return breaks;
+  });
+
+test(`every Value wraps only between words, on its tile and its Matchup card, at ${label(SIZES.phoneSmall)}`, async ({ page }) => {
+  const VALUES = require("../../values-game/values.js");
+  await page.setViewportSize(SIZES.phoneSmall);
+  await page.goto("/values-game/");
+  const broken = [];
+  for (const value of VALUES)
+    for (const b of await midWordBreaks(page.locator(`[data-value="${value}"] .value`))) broken.push(`tile ${b}`);
+  // Every Value plays at least one Matchup in a Run of the whole list.
+  for (const value of VALUES) await page.getByRole("button", { name: value, exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  const carded = new Set();
+  while (await page.locator("[data-choice]").count()) {
+    for (const card of await page.locator("[data-choice] .value").all()) {
+      carded.add((await card.textContent()).trim());
+      for (const b of await midWordBreaks(card)) broken.push(`card ${b}`);
+    }
+    const choice = await page.getByText(/^Choice \d+/).textContent();
+    await page.locator("[data-choice]").first().click();
+    if (await page.locator("[data-choice]").count()) await expect(page.getByText(choice, { exact: true })).toBeHidden();
+  }
+  expect(carded.size).toBe(VALUES.length);
+  expect(broken).toEqual([]);
+});
+
 test.describe(`a long Value at ${label(SIZES.phoneSmall)}`, () => {
   const LONG = "Responsibility";
   test.beforeEach(async ({ page }) => {
@@ -143,8 +185,8 @@ test.describe(`a long Value at ${label(SIZES.phoneSmall)}`, () => {
   });
 
   test("fits its Matchup card without breaking mid-word", async ({ page }) => {
-    await tickAndStart(page, [LONG, "Honesty", "Peace", "Fun"]);
-    const preference = [LONG, "Honesty", "Peace", "Fun"];
+    await tickAndStart(page, [LONG, "Honesty", "Harmony", "Fun"]);
+    const preference = [LONG, "Honesty", "Harmony", "Fun"];
     // The long Value always wins, so it is in a Matchup in each round.
     await expect(matchupHeading(page)).toBeVisible();
     let shown = 0;
@@ -161,7 +203,7 @@ test.describe(`a long Value at ${label(SIZES.phoneSmall)}`, () => {
   });
 
   test("fits its Top 3 card without breaking mid-word", async ({ page }) => {
-    await tickAndStart(page, [LONG, "Honesty", "Peace"]);
+    await tickAndStart(page, [LONG, "Honesty", "Harmony"]);
     await expectFits(page, LONG);
   });
 });
@@ -215,7 +257,7 @@ test(`a taller Start bar (large text) still lets the last tile scroll clear of i
 test(`a whole Run, then Try again, with the keyboard alone at ${label(PHONE)}`, async ({ page }) => {
   await page.setViewportSize(PHONE);
   await page.goto("/values-game/");
-  const preference = ["Wisdom", "Courage", "Family", "Honesty", "Adventure", "Peace"];
+  const preference = ["Wisdom", "Courage", "Family", "Honesty", "Adventure", "Harmony"];
   // Tick with Space, and untick and tick one again with Enter.
   for (const value of preference) {
     await tabTo(page, value);
@@ -223,7 +265,7 @@ test(`a whole Run, then Try again, with the keyboard alone at ${label(PHONE)}`, 
     await expect(button(page, value)).toHaveAttribute("aria-pressed", "true");
   }
   await page.keyboard.press("Enter");
-  await expect(button(page, "Peace")).toHaveAttribute("aria-pressed", "false");
+  await expect(button(page, "Harmony")).toHaveAttribute("aria-pressed", "false");
   await page.keyboard.press("Enter");
   await expect(page.getByText("6 ticked", { exact: true })).toBeVisible();
   await tabTo(page, "Start");
@@ -255,7 +297,7 @@ test(`a whole Run, then Try again, with the keyboard alone at ${label(PHONE)}`, 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Values game");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
   await expect(page.locator('[data-value][aria-pressed="true"]')).toHaveCount(0);
-  for (const value of ["Trust", "Fun", "Peace"]) {
+  for (const value of ["Loyalty", "Fun", "Harmony"]) {
     await tabTo(page, value);
     await page.keyboard.press("Space");
   }
@@ -285,18 +327,18 @@ test("tick boxes, Matchup cards and the Top 3 are labelled for screen readers", 
   await expect(tile).toHaveAttribute("aria-pressed", "true");
   // The Matchup's two cards are named by their Values, in a group named
   // by the question.
-  await tickAndStart(page, ["Responsibility", "Peace", "Fun"]);
+  await tickAndStart(page, ["Responsibility", "Harmony", "Fun"]);
   const group = page.getByRole("group", { name: "Which matters more?", exact: true });
   await expect(group.locator("[data-choice]")).toHaveCount(2);
   const names = (await page.locator("[data-choice]").allTextContents()).map((t) => t.trim());
   for (const name of names) await expect(group.getByRole("button", { name, exact: true })).toBeVisible();
   // The ranked Top 3: a list named by its heading, each item its rank and Value.
-  await answerAll(page, ["Responsibility", "Honesty", "Peace", "Fun"]);
+  await answerAll(page, ["Responsibility", "Honesty", "Harmony", "Fun"]);
   const list = page.getByRole("list", { name: "Your top 3", exact: true });
   await expect(list.getByRole("listitem")).toHaveCount(3);
   await expect(list.getByRole("listitem").nth(0)).toHaveAccessibleName("1. Responsibility");
   await expect(list.getByRole("listitem").nth(1)).toHaveAccessibleName("2. Honesty");
-  await expect(list.getByRole("listitem").nth(2)).toHaveAccessibleName("3. Peace");
+  await expect(list.getByRole("listitem").nth(2)).toHaveAccessibleName("3. Harmony");
 });
 
 // Everything the page could have stored in this browser, by kind.
@@ -313,8 +355,8 @@ test("a whole Run makes no request outside the page's own origin and stores only
   const requests = [];
   page.on("request", (r) => requests.push(r.url()));
   await page.goto("/values-game/");
-  await tickAndStart(page, ["Honesty", "Peace", "Fun", "Trust", "Wisdom"]);
-  await answerAll(page, ["Wisdom", "Trust", "Honesty", "Peace", "Fun"]);
+  await tickAndStart(page, ["Honesty", "Harmony", "Fun", "Loyalty", "Wisdom"]);
+  await answerAll(page, ["Wisdom", "Loyalty", "Honesty", "Harmony", "Fun"]);
   await page.getByRole("button", { name: "Try again" }).click();
   await page.evaluate(() => document.fonts.ready);
   // Every outside request is aborted and counted (beforeEach): none.
@@ -326,13 +368,13 @@ test("a whole Run makes no request outside the page's own origin and stores only
 
 test("a Shortlist of exactly 3, finished, then a reload shows Your last top 3 unranked", async ({ page }) => {
   await page.goto("/values-game/");
-  await tickAndStart(page, ["Trust", "Honesty", "Family"]);
+  await tickAndStart(page, ["Loyalty", "Honesty", "Family"]);
   await expect(top3Heading(page)).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Your last top 3", exact: true })).toBeVisible();
   const items = page.getByRole("list", { name: "Your last top 3", exact: true }).getByRole("listitem");
   await expect(items).toHaveCount(3);
-  expect((await items.allTextContents()).map((t) => t.trim()).sort()).toEqual(["Family", "Honesty", "Trust"]);
+  expect((await items.allTextContents()).map((t) => t.trim()).sort()).toEqual(["Family", "Honesty", "Loyalty"]);
   await expect(page.locator(".rank")).toHaveCount(0);
   await expect(page.getByText("You picked exactly 3, so they aren't ranked.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();

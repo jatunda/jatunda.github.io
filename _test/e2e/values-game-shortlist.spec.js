@@ -26,13 +26,13 @@ test("the count follows ticking and unticking", async ({ page }) => {
   await expect(count(page)).toHaveText("0 ticked · tick at least 3 to start");
   for (const value of ["Honesty", "Courage", "Family"]) await tile(page, value).click();
   await expect(count(page)).toHaveText("3 ticked");
-  for (const value of ["Peace", "Growth", "Trust"]) await tile(page, value).click();
+  for (const value of ["Harmony", "Growth", "Loyalty"]) await tile(page, value).click();
   await expect(count(page)).toHaveText("6 ticked");
   await tile(page, "Courage").click();
   await expect(count(page)).toHaveText("5 ticked");
-  await tile(page, "Peace").click();
+  await tile(page, "Harmony").click();
   await tile(page, "Growth").click();
-  await tile(page, "Trust").click();
+  await tile(page, "Loyalty").click();
   await expect(count(page)).toHaveText("2 ticked · tick at least 3 to start");
 });
 
@@ -44,14 +44,14 @@ test("below 3 ticks Start is disabled and says at least 3 are needed; from 3 it 
     await expect(start(page)).toBeDisabled();
     await expect(needs).toBeVisible();
   }
-  for (const [n, value] of [[3, "Family"], [4, "Peace"]]) {
+  for (const [n, value] of [[3, "Family"], [4, "Harmony"]]) {
     await tile(page, value).click();
     await expect(count(page)).toHaveText(`${n} ticked`);
     await expect(start(page)).toBeEnabled();
     await expect(needs).toHaveCount(0);
   }
   // Back under 3: disabled again, with the message.
-  await tile(page, "Peace").click();
+  await tile(page, "Harmony").click();
   await tile(page, "Family").click();
   await expect(start(page)).toBeDisabled();
   await expect(needs).toBeVisible();
@@ -65,15 +65,15 @@ test("exactly 3 ticked goes straight to an unranked Top 3, with no Matchup", asy
       if (document.querySelector("[data-choice]")) window.sawMatchup();
     }).observe(document.getElementById("app"), { childList: true, subtree: true });
   });
-  for (const value of ["Trust", "Honesty", "Family"]) await tile(page, value).click();
+  for (const value of ["Loyalty", "Honesty", "Family"]) await tile(page, value).click();
   await start(page).click();
 
   await expect(page.getByRole("heading", { name: "Your top 3", exact: true })).toBeVisible();
   await expect(page.getByText("You picked exactly 3, so they aren't ranked.", { exact: true })).toBeVisible();
   const items = page.getByRole("listitem");
   await expect(items).toHaveCount(3);
-  expect((await items.allTextContents()).map((t) => t.trim()).sort()).toEqual(["Family", "Honesty", "Trust"]);
-  for (const name of ["Family", "Honesty", "Trust"]) await expect(page.getByRole("listitem", { name, exact: true })).toHaveCount(1);
+  expect((await items.allTextContents()).map((t) => t.trim()).sort()).toEqual(["Family", "Honesty", "Loyalty"]);
+  for (const name of ["Family", "Honesty", "Loyalty"]) await expect(page.getByRole("listitem", { name, exact: true })).toHaveCount(1);
   await expect(page.locator(".rank")).toHaveCount(0);
   await expect(page.getByRole("list")).not.toHaveJSProperty("tagName", "OL");
   expect(matchupShown).toBe(false);

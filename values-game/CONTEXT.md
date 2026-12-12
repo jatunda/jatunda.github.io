@@ -5,7 +5,7 @@ A page where you narrow a list of personal values down to your Top 3 by choosing
 ## Language
 
 **Value**:
-One word from the list, such as "Honesty". The list is set by the page's owner.
+A word or short phrase from the list, such as "Honesty" or "Civic engagement". The list is set by the page's owner.
 _Avoid_: option, item, card
 
 **Shortlist**:

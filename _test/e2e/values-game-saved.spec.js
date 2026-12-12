@@ -35,10 +35,10 @@ async function expectTop3(page, heading, names) {
 
 test("after a finished Run, reloading shows the same Top 3 and Try again", async ({ page }) => {
   await page.goto("/values-game/");
-  await playRun(page, ["Honesty", "Peace", "Growth", "Fun"]);
-  await expectTop3(page, "Your top 3", ["1. Honesty", "2. Peace", "3. Growth"]);
+  await playRun(page, ["Honesty", "Harmony", "Growth", "Fun"]);
+  await expectTop3(page, "Your top 3", ["1. Honesty", "2. Harmony", "3. Growth"]);
   await page.reload();
-  await expectTop3(page, "Your last top 3", ["1. Honesty", "2. Peace", "3. Growth"]);
+  await expectTop3(page, "Your last top 3", ["1. Honesty", "2. Harmony", "3. Growth"]);
   await expect(page.locator("[data-value]")).toHaveCount(0);
 });
 
@@ -46,22 +46,22 @@ const savedText = (page) => page.evaluate((key) => localStorage.getItem(key), KE
 
 test("reloading mid-Run shows the earlier saved Top 3, no Matchup, and leaves it unchanged", async ({ page }) => {
   await page.goto("/values-game/");
-  await playRun(page, ["Trust", "Fun", "Learning", "Family"]);
+  await playRun(page, ["Loyalty", "Fun", "Education", "Family"]);
   const before = await savedText(page);
   await page.getByRole("button", { name: "Try again" }).click();
-  for (const value of ["Wisdom", "Courage", "Adventure", "Peace", "Growth"]) await page.getByRole("button", { name: value, exact: true }).click();
+  for (const value of ["Wisdom", "Courage", "Adventure", "Harmony", "Growth"]) await page.getByRole("button", { name: value, exact: true }).click();
   await page.getByRole("button", { name: "Start" }).click();
   await page.locator("[data-choice]").first().click();
   await expect(page.getByText(/^Choice 2 /)).toBeVisible();
   await page.reload();
-  await expectTop3(page, "Your last top 3", ["1. Trust", "2. Fun", "3. Learning"]);
+  await expectTop3(page, "Your last top 3", ["1. Loyalty", "2. Fun", "3. Education"]);
   await expect(page.locator("[data-choice]")).toHaveCount(0);
   expect(await savedText(page)).toBe(before);
 });
 
 test("reloading mid-Run with nothing saved opens the Shortlist, no Matchup, and saves nothing", async ({ page }) => {
   await page.goto("/values-game/");
-  for (const value of ["Wisdom", "Courage", "Adventure", "Peace"]) await page.getByRole("button", { name: value, exact: true }).click();
+  for (const value of ["Wisdom", "Courage", "Adventure", "Harmony"]) await page.getByRole("button", { name: value, exact: true }).click();
   await page.getByRole("button", { name: "Start" }).click();
   await page.locator("[data-choice]").first().click();
   await expect(page.getByText(/^Choice 2 /)).toBeVisible();
@@ -74,16 +74,16 @@ test("reloading mid-Run with nothing saved opens the Shortlist, no Matchup, and 
 
 test("Try again from a saved Top 3 opens an empty Shortlist, and finishing that Run replaces the saved Top 3", async ({ page }) => {
   await page.goto("/values-game/");
-  await playRun(page, ["Honesty", "Peace", "Growth", "Fun"]);
+  await playRun(page, ["Honesty", "Harmony", "Growth", "Fun"]);
   await page.reload();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Values game");
   await expect(page.locator("[data-value]").first()).toBeVisible();
   await expect(page.locator('[data-value][aria-pressed="true"]')).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Start" })).toBeDisabled();
-  await playRun(page, ["Learning", "Trust", "Courage", "Wisdom", "Family"]);
+  await playRun(page, ["Education", "Loyalty", "Courage", "Wisdom", "Family"]);
   await page.reload();
-  await expectTop3(page, "Your last top 3", ["1. Learning", "2. Trust", "3. Courage"]);
+  await expectTop3(page, "Your last top 3", ["1. Education", "2. Loyalty", "3. Courage"]);
   // The one key the page writes holds the new Top 3.
   expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([KEY]);
 });
@@ -95,7 +95,7 @@ test("a visitor with nothing saved opens on the Shortlist", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
-for (const garbage of ["{not json", JSON.stringify({ values: ["Honesty", "Peace"], ranked: true }), "42"])
+for (const garbage of ["{not json", JSON.stringify({ values: ["Honesty", "Harmony"], ranked: true }), "42"])
   test(`a visitor with garbage saved (${garbage}) opens on the Shortlist`, async ({ page }) => {
     await page.addInitScript(([key, text]) => localStorage.setItem(key, text), [KEY, garbage]);
     await page.goto("/values-game/");
@@ -114,6 +114,6 @@ test("a browser that blocks storage still opens on the Shortlist and finishes a 
   });
   await page.goto("/values-game/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Values game");
-  await playRun(page, ["Honesty", "Peace", "Growth", "Fun"]);
-  await expectTop3(page, "Your top 3", ["1. Honesty", "2. Peace", "3. Growth"]);
+  await playRun(page, ["Honesty", "Harmony", "Growth", "Fun"]);
+  await expectTop3(page, "Your top 3", ["1. Honesty", "2. Harmony", "3. Growth"]);
 });
