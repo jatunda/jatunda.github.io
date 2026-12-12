@@ -1,6 +1,6 @@
-// The Values game page: draws each stage of a Run (the Sort, Your 10, the
-// Order, Your top 10, and for now a stand-in for the Pare-down and the
-// Top-up) and wires it to the logic module (window.ValuesGame) and the
+// The Values game page: draws each stage of a Run (the Sort, Make it 10,
+// Your 10, the Order, Your top 10, and for now a stand-in for the
+// Pare-down) and wires it to the logic module (window.ValuesGame) and the
 // list of Values (window.VALUES_LIST). A Run lives only in memory.
 (function () {
   "use strict";
@@ -72,7 +72,7 @@
   // brings the screen's top into view;
   // within a stage, focus goes to the control focus() gives, if any.
   function render(stageBefore, focus) {
-    const screens = { sort: drawSort, pare: drawStandIn, topup: drawStandIn, confirm: drawConfirm, order: drawOrder, done: drawDone };
+    const screens = { sort: drawSort, pare: drawStandIn, topup: drawTopup, confirm: drawConfirm, order: drawOrder, done: drawDone };
     app.replaceChildren(...screens[run.stage]());
     keepClearOf(app.querySelector(".foot"));
     const target = run.stage === stageBefore && focus ? focus() : null;
@@ -148,15 +148,58 @@
     ];
   }
 
-  // The Pare-down and the Top-up are still to come: a plain screen that
-  // says so, with Back.
+  // The Pare-down is still to come: a plain screen that says so, with Back.
   function drawStandIn() {
     return [
       stepLabel("Step 2 of 4"),
-      el("h1", { class: "screen-title", text: run.stage === "pare" ? "Narrow it to 10" : "Make it 10" }),
+      el("h1", { class: "screen-title", text: "Narrow it to 10" }),
       el("p", { class: "muted", text: "This step is coming soon. Use Back to change your answers." }),
       foot([], []),
     ];
+  }
+
+  // A labelled group of tiles: its label above, the tiles under it.
+  function tileGroup(id, label, tiles, cls = "tiles") {
+    return [el("p", { class: "group-label", id, text: label }), el("div", { class: cls, role: "group", "aria-labelledby": id }, ...tiles)];
+  }
+
+  // The tile on screen for value, to keep focus on it after a redraw.
+  const tileFor = (value) => [...app.querySelectorAll(".tile")].find((t) => t.textContent === value);
+
+  // Make it 10 (the Top-up): A lot, then Some, and A little when those
+  // two make fewer than 10 (the logic module offers it then); each tile a
+  // toggle.
+  function drawTopup() {
+    const have = run.chosen.length;
+    const done = have === 10;
+    // At 10, the tiles not picked close.
+    const tile = (v) => {
+      const on = run.chosen.includes(v);
+      const t = el("button", { class: "tile", type: "button", "aria-pressed": String(on) }, renderValue(v));
+      t.disabled = done && !on;
+      t.addEventListener("click", () => act(VG.toggle(run, v), () => tileFor(v)));
+      return t;
+    };
+    const inPile = (pile) => run.values.filter((v) => run.pile[v] === pile);
+    const groups = [
+      ["lot", "Matter a lot"],
+      ["some", "Matter some"],
+    ];
+    if (inPile("lot").length + inPile("some").length < 10) groups.push(["little", "Matter a little"]);
+    const out = [
+      stepLabel("Step 2 of 4"),
+      el("h1", { class: "screen-title", text: "Make it 10" }),
+      el("p", { class: "muted", text: "Your top values are already picked. Add more until you have 10." }),
+    ];
+    for (const [pile, label] of groups) {
+      const values = inPile(pile);
+      // At 10, the picked ones glow (the stylesheet's .complete).
+      if (values.length) out.push(...tileGroup(`group-${pile}`, label, values.map(tile), done ? "tiles complete" : "tiles"));
+    }
+    const go = button("primary", "Continue", () => act(VG.toContinue(run)));
+    go.disabled = !done;
+    out.push(foot([el("p", { class: "count", text: done ? "Your 10" : `${have} of 10 · add ${10 - have} more` })], [go]));
+    return out;
   }
 
   function drawConfirm() {

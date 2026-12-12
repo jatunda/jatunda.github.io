@@ -1,7 +1,7 @@
 // The Values game's Sort (values-game/): one card at a time, the next one
 // waiting underneath, three answers, and the fixed foot's progress bar
-// and "N of 72". Then where the last card leads when it isn't exactly 10
-// in A lot: for now a stand-in for the step to come, with Back. Each test
+// and "N of 72". Then where the last card leads with more than 10 in A
+// lot: for now a stand-in for the step to come, with Back. Each test
 // ends with no console errors and no request outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
@@ -54,11 +54,9 @@ test("the Sort shows the question, the three answers left to right, the next car
   await expect(page.locator('[data-card="top"]')).toBeVisible();
 });
 
-// The Run's route by the number in A lot: the stand-in's heading.
-for (const [lot, name] of [
-  [12, "Narrow it to 10"],
-  [7, "Make it 10"],
-])
+// The Run's route by the number in A lot: the stand-in's heading (Make
+// it 10 has its own spec, values-game-topup.spec.js).
+for (const [lot, name] of [[12, "Narrow it to 10"]])
   test(`${lot} in A lot leads to a stand-in, "${name}", saying the step is coming; Back returns to the last card`, async ({ page }) => {
     await page.goto("/values-game/");
     const VALUES = require("../../values-game/values.js");

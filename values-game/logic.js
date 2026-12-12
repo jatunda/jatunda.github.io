@@ -81,5 +81,36 @@
     return { ...run, stage: "done", ranked: ranked.concat(run.ten.filter((v) => !ranked.includes(v))) };
   }
 
-  return { startRun, answer, startOrder, place };
+  // The Values the Top-up offers: A lot and Some, and A little too when
+  // those two make fewer than 10.
+  function offered(run) {
+    const lotAndSome = inPile(run, "lot").length + inPile(run, "some").length;
+    return run.values.filter((v) => run.pile[v] !== "little" || lotAndSome < GOAL);
+  }
+
+  // The Top-up's Run after value is picked, or unpicked if it was picked
+  // already. None is locked: the preselected Values can be unpicked too.
+  // A pick past 10, or of a Value not offered, is refused.
+  function toggle(run, value) {
+    inStage(run, "topup", "Picking");
+    if (!offered(run).includes(value)) throw new Error(`${value} is not offered on the Top-up`);
+    if (run.chosen.includes(value)) return { ...run, chosen: run.chosen.filter((v) => v !== value) };
+    if (run.chosen.length >= GOAL) throw new Error(`${GOAL} are picked already: unpick one before picking ${value}`);
+    return { ...run, chosen: run.chosen.concat(value) };
+  }
+
+  // The Values each stage with a Continue keeps so far: the Top-up's
+  // picks. (The one place to add a stage that ends in Continue.)
+  const KEPT = { topup: (run) => run.chosen };
+
+  // From the Top-up to Confirm, with the 10 kept in the list's own order;
+  // refused until exactly 10 are kept.
+  function toContinue(run) {
+    if (!KEPT[run.stage]) throw new Error(`Continuing is only allowed on ${Object.keys(KEPT).map((stage) => STAGE_NAMES[stage]).join(" or ")}, not on ${STAGE_NAMES[run.stage]}`);
+    const kept = KEPT[run.stage](run);
+    if (kept.length !== GOAL) throw new Error(`Continuing needs exactly ${GOAL}, not ${kept.length}`);
+    return { ...run, stage: "confirm", ten: run.values.filter((v) => kept.includes(v)) };
+  }
+
+  return { startRun, answer, toggle, toContinue, startOrder, place };
 });
