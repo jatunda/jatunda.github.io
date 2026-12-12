@@ -106,3 +106,12 @@ test("the home page links to the Values game in both of its page lists", async (
   await expect(page).toHaveURL(/\/values-game\/$/);
   await expect(page).toHaveTitle("Values game");
 });
+
+test("the words describing the game match the flow: sort your values and find your top 10", async ({ page }) => {
+  await page.goto("/index.html");
+  const item = page.locator("#main_content li").filter({ has: page.getByRole("link", { name: "Values game" }) });
+  await expect(item).toHaveText("Values game - sort your personal values and find your top 10");
+  await expect(page.locator("body")).not.toContainText("two at a time");
+  await page.goto("/values-game/");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", "Sort your personal values and find your top 10.");
+});

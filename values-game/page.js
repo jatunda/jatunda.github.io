@@ -1,7 +1,8 @@
 // The Values game page: draws each stage of a Run (the Sort, Make it 10,
 // Your 10, the Order, Your top 10, and for now a stand-in for the
 // Pare-down) and wires it to the logic module (window.ValuesGame) and the
-// list of Values (window.VALUES_LIST). A Run lives only in memory.
+// list of Values (window.VALUES_LIST). A Run lives only in memory; a
+// finished Run's Top 10 is saved in this browser for the next visit.
 (function () {
   "use strict";
 
@@ -16,6 +17,24 @@
   // every action pushes the Run it was given.
   let run;
   let history;
+
+  // The saved Top 10, under the one key the page uses. Storage can be
+  // blocked or full: every access is wrapped, and then nothing is saved.
+  const SAVED_KEY = "values-game:top10";
+  function readSaved() {
+    try {
+      return VG.top10FromText(localStorage.getItem(SAVED_KEY));
+    } catch {
+      return null;
+    }
+  }
+  function save(top10) {
+    try {
+      localStorage.setItem(SAVED_KEY, VG.top10ToText(top10));
+    } catch {
+      // Not saved; the Run still finishes.
+    }
+  }
 
   function newRun() {
     run = VG.startRun(VALUES, Math.random);
@@ -53,6 +72,8 @@
     history.push(run);
     const before = run.stage;
     run = next;
+    // A Run that finishes saves its Top 10, replacing any earlier one.
+    if (run.stage === "done") save(run.ranked);
     render(before, focus);
   }
 
@@ -234,10 +255,12 @@
     return out;
   }
 
-  function drawDone() {
+  // A ranked Top 10 under title, with Try again: the end of a Run ("Your
+  // top 10"), or a returning visitor's saved one ("Your last top 10").
+  function drawTop10(title, ranked) {
     return [
-      el("h1", { class: "screen-title", id: "top10-heading", text: "Your top 10" }),
-      el("ol", { class: "top10", "aria-labelledby": "top10-heading" }, ...run.ranked.map(rankedItem)),
+      el("h1", { class: "screen-title", id: "top10-heading", text: title }),
+      el("ol", { class: "top10", "aria-labelledby": "top10-heading" }, ...ranked.map(rankedItem)),
       foot([], [
         button("ghost", "Try again", () => {
           newRun();
@@ -247,8 +270,12 @@
     ];
   }
 
-  // Every visit starts a new Run on the first card.
+  const drawDone = () => drawTop10("Your top 10", run.ranked);
+
+  // A visit opens on the saved Top 10, with no Run and so nothing to
+  // undo, or else on a new Run's first card.
+  const saved = readSaved();
   newRun();
-  app.replaceChildren(...drawSort());
+  app.replaceChildren(...(saved ? drawTop10("Your last top 10", saved) : drawSort()));
   keepClearOf(app.querySelector(".foot"));
 })();

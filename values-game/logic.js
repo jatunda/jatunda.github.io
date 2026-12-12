@@ -112,5 +112,24 @@
     return { ...run, stage: "confirm", ten: run.values.filter((v) => kept.includes(v)) };
   }
 
-  return { startRun, answer, toggle, toContinue, startOrder, place };
+  // A finished Top 10 (its 10 Values, ranked) as text to store.
+  function top10ToText(top10) {
+    return JSON.stringify(top10);
+  }
+
+  // The Top 10 stored text holds. Text that is missing, broken or not
+  // exactly 10 different Values (an old Top 3, say) reads as nothing: null.
+  function top10FromText(text) {
+    let saved;
+    try {
+      saved = JSON.parse(text);
+    } catch {
+      return null;
+    }
+    if (!Array.isArray(saved) || saved.length !== GOAL || new Set(saved).size !== GOAL) return null;
+    if (!saved.every((v) => typeof v === "string" && v !== "")) return null;
+    return saved;
+  }
+
+  return { startRun, answer, toggle, toContinue, startOrder, place, top10ToText, top10FromText };
 });
