@@ -5,7 +5,7 @@ Blocked by: 03, 04
 
 Parent: `.scratch/values-game/spec.md`
 
-**What to build:** Every screen (Shortlist, Matchup, Top 3, including the unranked and returning-visitor versions) is designed for a phone first and also works on a desktop. One centred column, at most about 40rem wide. Matchup buttons are large: at least 44px tall and spanning the column on a phone. No sideways scroll. A whole Run, Try again included, works with the keyboard alone. Tick boxes, Matchup buttons and the Top 3 are labelled for screen readers. The page makes no request outside its own site, and writes nothing to storage beyond the saved Top 3 key. QA is one-off: drive the page in a browser at the sizes used here and check every user story in the spec. No new QA tooling.
+**What to build:** Every screen (Shortlist, Matchup, Top 3, including the unranked and returning-visitor versions) is designed for a phone first and also works on a desktop. One centred column, at most about 40rem wide. The two Matchup cards share the column's width side by side, each far larger than 44px. Long Values (such as "Responsibility") fit their card at the `phoneSmall` width without breaking mid-word. No sideways scroll. A whole Run, Try again included, works with the keyboard alone. Tick boxes, Matchup buttons and the Top 3 are labelled for screen readers. The page makes no request outside its own site, and writes nothing to storage beyond the saved Top 3 key. QA is one-off: drive the page in a browser at the sizes used here and check every user story in the spec. No new QA tooling.
 
 **Seams:** Seam 2 (page in a browser).
 

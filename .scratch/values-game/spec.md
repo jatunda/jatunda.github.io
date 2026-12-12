@@ -29,7 +29,7 @@ It is designed for phones first and also works on a desktop. The Top 3 is shown 
 8. As a visitor who ticked exactly 3 Values, I want to go straight to my Top 3, so that I don't answer Matchups that can't change the result.
 9. As a visitor who ticked exactly 3 Values, I want my Top 3 shown without ranks, so that the page doesn't claim an order I never gave.
 10. As a visitor who ticked 4 or more Values, I want to be shown two Values at a time and pick one, so that each choice is easy.
-11. As a visitor, I want each Matchup to show just two words as two large buttons, so that I can choose with one tap on a phone.
+11. As a visitor, I want each Matchup to show two Values as two large cards side by side, so that I can choose with one tap on a phone.
 12. As a visitor, I want the next Matchup to appear as soon as I choose, so that the Run moves quickly.
 13. As a visitor, I want only Values from my Shortlist in the Matchups, so that I never choose between Values I already ruled out.
 14. As a visitor, I want never to be shown the same two Values twice in one Run, so that I'm not asked a question I've already answered.
@@ -53,6 +53,7 @@ It is designed for phones first and also works on a desktop. The Top 3 is shown 
 32. As the owner, I want the Values game in this repo and published by GitHub Pages like my other pages, so that there's nothing new to host or deploy.
 33. As the owner, I want the page to pass this repo's test gate, so that a later change doesn't quietly break it.
 34. As the owner, I want how a Value is shown kept in one place, so that I can later turn plain words into cards with pictures without rewriting the Run.
+35. As a visitor, I want a progress bar and "Choice N · at most M" during the Matchups, so that I know roughly how far I have to go.
 
 ## Implementation Decisions
 
@@ -82,7 +83,11 @@ It is designed for phones first and also works on a desktop. The Top 3 is shown 
   - A Run's state lives only in memory. Leaving the page discards it.
 - **A Shortlist of exactly 3** produces an unranked Top 3 with no Matchups. Fewer than 3 cannot start.
 - **Saved Top 3:** one local storage key, namespaced to this page, holding the three Values and whether they are ranked. It is written only when a Run finishes, replacing any earlier one. If the stored value is unreadable, the page acts as if nothing was saved.
-- **Look:** designed mobile-first: the phone layout is the default, and a desktop gets the same column, centred, with nothing that only works with a mouse. Plain HTML and CSS with no framework and no animation. The column is at most about 40rem wide so lines stay short on a desktop. Matchup buttons are large: each at least 44px tall and spanning the column on a phone.
+- **Look** (approved by the owner in ticket 01: look C, "Cards", from the prototype on the `prototype/values-game-ui` branch, commit `dff8b01`; screenshots in `.scratch/values-game/look/` at the `phone` and `laptop` sizes). Designed mobile-first: the phone layout is the default, and a desktop gets the same column, centred, at most about 40rem wide, with nothing that only works with a mouse. Plain HTML and CSS, no framework, no animation beyond a slight press-in on tap (off under reduced motion). Light and dark themes from the system setting.
+  - **Type and colour:** Figtree (400, 600, 800), served from the page's own folder (no outside requests), falling back to system-ui. 17px body text; titles 26–34px, weight 800. A white ground (dark: #101a1d) and dark ink #16262b. Teal #0f6b63 for ticked or primary things, with a pale teal fill #e3f3f1. Orange #e2531b as the accent, for the second card, progress and ranks. Grey #5b6b70 for secondary text. Cards are a pale grey #f5f8f8 with a soft shadow.
+  - **Shortlist:** a "Values game" title, then one line of instructions, then every Value as a tile in a grid of 2 columns on a phone (tiles at least 9rem wide, so more columns on a wider window). A tile is at least 64px tall, with rounded corners. Ticked tiles turn teal-tinted with a teal border and a ✓ in the corner. A bar fixed at the foot of the screen holds the count ("6 ticked", or "2 ticked · tick at least 3 to start") and a full-width teal Start button, greyed out while it's disabled.
+  - **Matchup:** the heading "Which matters more?", then two Value cards side by side, about 3:4, each with a thick coloured top edge (teal on the left, orange on the right). A dark round "vs" badge sits between them, and the Value is in large bold type in the middle of each card. Tapping a card chooses it. Below are a thin orange progress bar and "Choice 4 · at most 29" (the limit is the bound for this Shortlist).
+  - **Top 3:** the heading "Your top 3" ("Your last top 3" for a returning visitor), then three stacked cards, each with an orange round rank badge (1, 2, 3) and the Value in large bold type. An unranked Top 3 has no badges and the line "You picked exactly 3, so they aren't ranked." Below is a "Try again" button outlined in grey.
 
 ## Testing Decisions
 
@@ -110,7 +115,6 @@ It is designed for phones first and also works on a desktop. The Top 3 is shown 
 - Collecting results on a server, user accounts, names, or a teacher view.
 - Keeping a Run across reloads (resume), and undoing a choice.
 - A history of past Top 3s. Only the latest is kept.
-- A progress bar or count of Matchups left.
 - Cards, pictures or animation for Values, and more than one list.
 - Detecting or resolving inconsistent choices.
 - The owner's real list of Values, which replaces the placeholders later.

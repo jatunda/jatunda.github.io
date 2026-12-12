@@ -1,6 +1,6 @@
 # 01: UI prototype and owner feedback
 
-Status: claimed
+Status: resolved
 
 Parent: `.scratch/values-game/spec.md`
 
@@ -24,3 +24,9 @@ The chosen look is then written down where the build tickets will read it. It go
 - B · Split: wrapping chips; the screen split into two tappable halves; a podium.
 - C · Cards: a 2-column tile grid; two cards side by side with "vs"; rank cards.
 Waiting for the owner's feedback.
+
+**Round 1 verdict:** the owner picked **look C ("Cards") for every screen**, with no changes. It is written into the spec's **Look** decision. Screenshots at the `phone` and `laptop` sizes from `sizes.js` are in `.scratch/values-game/look/`. One addition made while recording it: Figtree is served from the page's own folder, to keep ticket 05's "no outside requests".
+
+## Answer
+
+Look C ("Cards") for every screen; see the spec's **Look** decision. Prototype: branch `prototype/values-game-ui`, commit `dff8b01`.
