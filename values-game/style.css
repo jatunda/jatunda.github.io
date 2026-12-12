@@ -1,0 +1,294 @@
+/* The Values game: look C ("Cards"), mobile-first. The phone layout is
+   the default; a wider window gets the same column, centred. Every colour
+   and the font family are set here on :root, light and dark, so the
+   palette and font can be swapped in one place. */
+
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/figtree-latin-400-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/figtree-latin-600-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Figtree";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url(fonts/figtree-latin-800-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  color-scheme: light dark;
+  --font: Figtree, system-ui, sans-serif;
+  --bg: #ffffff;
+  --ink: #16262b;
+  --soft: #5b6b70; /* secondary text */
+  --line: #dfe6e7;
+  --primary: #0f6b63; /* teal: ticked and primary things */
+  --primary-bg: #e3f3f1;
+  --on-primary: #ffffff;
+  --accent: #e2531b; /* orange: the second card, progress, ranks */
+  --on-accent: #ffffff;
+  --card: #f5f8f8;
+  --shadow: rgb(0 0 0 / 0.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101a1d;
+    --ink: #eef3f2;
+    --soft: #9fb0b3;
+    --line: #2a3a3e;
+    --primary: #4cc3b5;
+    --primary-bg: #15312f;
+    --on-primary: #101a1d;
+    --accent: #ff8a5c;
+    --on-accent: #101a1d;
+    --card: #18262a;
+    --shadow: rgb(0 0 0 / 0.4);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 17px/1.5 var(--font);
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  /* Room at the foot for the Shortlist's Start bar. */
+  padding: 20px 16px 150px;
+}
+
+h1 {
+  font-size: 34px;
+  line-height: 1.05;
+  font-weight: 800;
+  margin: 8px 0 6px;
+}
+
+h2 {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 800;
+  margin: 0 0 8px;
+}
+
+p {
+  margin: 0 0 14px;
+}
+
+.muted {
+  color: var(--soft);
+  font-size: 15px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.primary {
+  display: block;
+  width: 100%;
+  min-height: 52px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 800;
+  font-size: 18px;
+}
+
+.primary:disabled {
+  background: var(--line);
+  color: var(--soft);
+  cursor: not-allowed;
+}
+
+.ghost {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: none;
+  font-weight: 600;
+}
+
+/* Shortlist: a grid of tiles, 2 columns on a phone, more when wider. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 8px;
+}
+
+.tile {
+  position: relative;
+  min-height: 64px;
+  padding: 8px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  font-weight: 600;
+}
+
+.tile[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+}
+
+.tile[aria-pressed="true"]::after {
+  /* Empty alt text: aria-pressed already says it's ticked. */
+  content: "\2713";
+  content: "\2713" / "";
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  color: var(--primary);
+  font-weight: 800;
+}
+
+.start-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+
+.start-bar-inner {
+  max-width: 40rem;
+  margin: 0 auto;
+}
+
+.count {
+  margin: 0 0 6px;
+  text-align: center;
+  color: var(--soft);
+  font-size: 15px;
+}
+
+/* Matchup: two cards side by side, "vs" between them. */
+.versus {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.card {
+  aspect-ratio: 3 / 4;
+  padding: 10px 14px;
+  border: 0;
+  border-top: 8px solid var(--primary);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: 0 2px 0 var(--line), 0 8px 24px var(--shadow);
+  font-size: clamp(17px, 5vw, 24px);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+
+.card + .card {
+  border-top-color: var(--accent);
+}
+
+.vs {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.progress {
+  height: 6px;
+  margin: 6px 0 18px;
+  border-radius: 3px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Top 3: three stacked cards, each with its rank. */
+.ranks {
+  display: grid;
+  gap: 12px;
+  margin: 24px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranked {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--card);
+  font-size: 24px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.rank {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition: transform 0.1s;
+  }
+  .card:active {
+    transform: scale(0.98);
+  }
+}

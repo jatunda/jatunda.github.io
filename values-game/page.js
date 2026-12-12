@@ -1,0 +1,114 @@
+// The Values game page: draws the three screens (Shortlist, Matchup,
+// Top 3) and wires them to the logic module (window.ValuesGame) and the
+// list of Values (window.VALUES_LIST). A Run lives only in memory.
+(function () {
+  "use strict";
+
+  const VG = window.ValuesGame;
+  const VALUES = window.VALUES_LIST;
+  const app = document.getElementById("app");
+
+  // The fewest ticks that can start a Run.
+  const MIN_SHORTLIST = 4;
+
+  let ticked = new Set();
+  let run = null;
+
+  // An element: tag, attributes ({ class, text, and any attribute }) and
+  // children.
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === "class") node.className = v;
+      else if (k === "text") node.textContent = v;
+      else node.setAttribute(k, v);
+    }
+    node.append(...children);
+    return node;
+  }
+
+  // How a Value is drawn, wherever it shows: the one place to change for
+  // a card look with pictures.
+  function renderValue(value) {
+    return el("span", { class: "value", text: value });
+  }
+
+  function show(...nodes) {
+    app.replaceChildren(...nodes);
+  }
+
+  function countLine() {
+    return `${ticked.size} ticked`;
+  }
+
+  function showShortlist() {
+    const count = el("p", { class: "count", "aria-live": "polite", text: countLine() });
+    const start = el("button", { class: "primary", type: "button", text: "Start" });
+    start.disabled = ticked.size < MIN_SHORTLIST;
+    start.addEventListener("click", startRun);
+    const grid = el("div", { class: "tiles" });
+    for (const value of VALUES) {
+      const tile = el("button", { class: "tile", type: "button", "data-value": value, "aria-pressed": String(ticked.has(value)) }, renderValue(value));
+      tile.addEventListener("click", () => {
+        if (ticked.has(value)) ticked.delete(value);
+        else ticked.add(value);
+        tile.setAttribute("aria-pressed", String(ticked.has(value)));
+        count.textContent = countLine();
+        start.disabled = ticked.size < MIN_SHORTLIST;
+      });
+      grid.append(tile);
+    }
+    show(
+      el("h1", { text: "Values game" }),
+      el("p", { class: "muted", text: "Pick any values that resonate with you." }),
+      grid,
+      el("div", { class: "start-bar" }, el("div", { class: "start-bar-inner" }, count, start)),
+    );
+  }
+
+  function startRun() {
+    // The Shortlist in the list's own order; the logic shuffles it.
+    run = VG.startRun(VALUES.filter((v) => ticked.has(v)), Math.random);
+    showRun();
+    window.scrollTo(0, 0);
+  }
+
+  function showRun() {
+    if (run.top3) showTop3(run.top3);
+    else showMatchup();
+  }
+
+  function showMatchup() {
+    const cards = run.matchup.map((value) => {
+      const card = el("button", { class: "card", type: "button", "data-choice": "" }, renderValue(value));
+      card.addEventListener("click", () => {
+        run = VG.choose(run, value);
+        showRun();
+      });
+      return card;
+    });
+    const done = (run.choice - 1) / run.atMost;
+    show(
+      el("h2", { text: "Which matters more?" }),
+      el("div", { class: "versus" }, ...cards, el("span", { class: "vs", "aria-hidden": "true", text: "vs" })),
+      el("div", { class: "progress", "aria-hidden": "true" }, el("div", { class: "progress-fill", style: `width: ${Math.min(100, done * 100)}%` })),
+      el("p", { class: "muted", text: `Choice ${run.choice} · at most ${run.atMost}` }),
+    );
+  }
+
+  function showTop3(top3) {
+    const items = top3.values.map((value, i) =>
+      el("li", { class: "ranked", "aria-label": `${i + 1}. ${value}` }, el("span", { class: "rank", "aria-hidden": "true", text: String(i + 1) }), renderValue(value)),
+    );
+    const again = el("button", { class: "ghost", type: "button", text: "Try again" });
+    again.addEventListener("click", () => {
+      ticked = new Set();
+      run = null;
+      showShortlist();
+      window.scrollTo(0, 0);
+    });
+    show(el("h2", { text: "Your top 3" }), el("ol", { class: "ranks" }, ...items), again);
+  }
+
+  showShortlist();
+})();
