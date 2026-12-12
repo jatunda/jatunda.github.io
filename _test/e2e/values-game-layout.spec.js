@@ -30,6 +30,11 @@ const SCREENS = {
     await button(page, "Wisdom").click();
     await expect(page.getByText("Your 10", { exact: true })).toBeVisible();
   },
+  "Make it 10": async (page) => {
+    // 3 in A lot, the rest in A little: all three groups, 72 tiles.
+    await sortCards(page, (v) => (TEN.slice(0, 3).includes(v) ? "lot" : "little"));
+    await expect(heading(page, "Make it 10")).toBeVisible();
+  },
   "Your 10": async (page) => {
     await sortCards(page, (v) => (TEN.includes(v) ? "lot" : "some"));
     await expect(heading(page, "Your 10")).toBeVisible();

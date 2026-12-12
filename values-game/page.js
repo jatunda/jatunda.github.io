@@ -1,7 +1,8 @@
 // The Values game page: draws each stage of a Run (the Sort, Narrow it
-// to 10, Your 10, the Order, Your top 10, and for now a stand-in for the
-// Top-up) and wires it to the logic module (window.ValuesGame) and the
-// list of Values (window.VALUES_LIST). A Run lives only in memory.
+// to 10, Make it 10, Your 10, the Order, Your top 10) and wires it to the
+// logic module (window.ValuesGame) and the list of Values
+// (window.VALUES_LIST). A Run lives only in memory; a finished Run's Top
+// 10 is saved in this browser for the next visit.
 (function () {
   "use strict";
 
@@ -16,6 +17,24 @@
   // every action pushes the Run it was given.
   let run;
   let history;
+
+  // The saved Top 10, under the one key the page uses. Storage can be
+  // blocked or full: every access is wrapped, and then nothing is saved.
+  const SAVED_KEY = "values-game:top10";
+  function readSaved() {
+    try {
+      return VG.top10FromText(localStorage.getItem(SAVED_KEY));
+    } catch {
+      return null;
+    }
+  }
+  function save(top10) {
+    try {
+      localStorage.setItem(SAVED_KEY, VG.top10ToText(top10));
+    } catch {
+      // Not saved; the Run still finishes.
+    }
+  }
 
   function newRun() {
     run = VG.startRun(VALUES, Math.random);
@@ -53,6 +72,8 @@
     history.push(run);
     const before = run.stage;
     run = next;
+    // A Run that finishes saves its Top 10, replacing any earlier one.
+    if (run.stage === "done") save(run.ranked);
     render(before, focus);
   }
 
@@ -72,7 +93,7 @@
   // brings the screen's top into view;
   // within a stage, focus goes to the control focus() gives, if any.
   function render(stageBefore, focus) {
-    const screens = { sort: drawSort, pare: drawPare, topup: drawStandIn, confirm: drawConfirm, order: drawOrder, done: drawDone };
+    const screens = { sort: drawSort, pare: drawPare, topup: drawTopup, confirm: drawConfirm, order: drawOrder, done: drawDone };
     app.replaceChildren(...screens[run.stage]());
     keepClearOf(app.querySelector(".foot"));
     const target = run.stage === stageBefore && focus ? focus() : null;
@@ -194,14 +215,48 @@
     return out;
   }
 
-  // The Top-up is still to come: a plain screen that says so, with Back.
-  function drawStandIn() {
-    return [
+  // A labelled group of tiles: its label above, the tiles under it.
+  function tileGroup(id, label, tiles, cls = "tiles") {
+    return [el("p", { class: "group-label", id, text: label }), el("div", { class: cls, role: "group", "aria-labelledby": id }, ...tiles)];
+  }
+
+  // The tile on screen for value, to keep focus on it after a redraw.
+  const tileFor = (value) => [...app.querySelectorAll(".tile")].find((t) => t.textContent === value);
+
+  // Make it 10 (the Top-up): A lot, then Some, and A little when those
+  // two make fewer than 10 (the logic module offers it then); each tile a
+  // toggle.
+  function drawTopup() {
+    const have = run.chosen.length;
+    const done = have === 10;
+    // At 10, the tiles not picked close.
+    const tile = (v) => {
+      const on = run.chosen.includes(v);
+      const t = el("button", { class: "tile", type: "button", "aria-pressed": String(on) }, renderValue(v));
+      t.disabled = done && !on;
+      t.addEventListener("click", () => act(VG.toggle(run, v), () => tileFor(v)));
+      return t;
+    };
+    const inPile = (pile) => run.values.filter((v) => run.pile[v] === pile);
+    const groups = [
+      ["lot", "Matter a lot"],
+      ["some", "Matter some"],
+    ];
+    if (inPile("lot").length + inPile("some").length < 10) groups.push(["little", "Matter a little"]);
+    const out = [
       stepLabel("Step 2 of 4"),
       el("h1", { class: "screen-title", text: "Make it 10" }),
-      el("p", { class: "muted", text: "This step is coming soon. Use Back to change your answers." }),
-      foot([], []),
+      el("p", { class: "muted", text: "Your top values are already picked. Add more until you have 10." }),
     ];
+    for (const [pile, label] of groups) {
+      const values = inPile(pile);
+      // At 10, the picked ones glow (the stylesheet's .complete).
+      if (values.length) out.push(...tileGroup(`group-${pile}`, label, values.map(tile), done ? "tiles complete" : "tiles"));
+    }
+    const go = button("primary", "Continue", () => act(VG.toContinue(run)));
+    go.disabled = !done;
+    out.push(foot([el("p", { class: "count", text: done ? "Your 10" : `${have} of 10 · add ${10 - have} more` })], [go]));
+    return out;
   }
 
   function drawConfirm() {
@@ -236,10 +291,12 @@
     return out;
   }
 
-  function drawDone() {
+  // A ranked Top 10 under title, with Try again: the end of a Run ("Your
+  // top 10"), or a returning visitor's saved one ("Your last top 10").
+  function drawTop10(title, ranked) {
     return [
-      el("h1", { class: "screen-title", id: "top10-heading", text: "Your top 10" }),
-      el("ol", { class: "top10", "aria-labelledby": "top10-heading" }, ...run.ranked.map(rankedItem)),
+      el("h1", { class: "screen-title", id: "top10-heading", text: title }),
+      el("ol", { class: "top10", "aria-labelledby": "top10-heading" }, ...ranked.map(rankedItem)),
       foot([], [
         button("ghost", "Try again", () => {
           newRun();
@@ -249,8 +306,12 @@
     ];
   }
 
-  // Every visit starts a new Run on the first card.
+  const drawDone = () => drawTop10("Your top 10", run.ranked);
+
+  // A visit opens on the saved Top 10, with no Run and so nothing to
+  // undo, or else on a new Run's first card.
+  const saved = readSaved();
   newRun();
-  app.replaceChildren(...drawSort());
+  app.replaceChildren(...(saved ? drawTop10("Your last top 10", saved) : drawSort()));
   keepClearOf(app.querySelector(".foot"));
 })();

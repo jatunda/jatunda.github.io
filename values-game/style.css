@@ -44,7 +44,7 @@
   --on-accent: #46263a;
   --card: #fefbfc;
   --shadow: rgb(70 38 58 / 0.08);
-  --picked-shadow: rgb(156 61 107 / 0.25); /* plum, under a picked tile */
+  --glow: rgb(156 61 107 / 0.25); /* the soft shadow of the 10 at 10 */
 }
 
 *,
@@ -306,7 +306,7 @@ button:focus-visible {
   align-content: start;
 }
 
-/* A group's label, such as "Let go". */
+/* A group's label: "Let go", "Matter a lot" and the like. */
 .group-label {
   margin: 18px 0 8px;
   color: var(--soft);
@@ -324,13 +324,30 @@ button:focus-visible {
 
 /* At 10, the 10 look picked: a plum edge, a blush ring, a soft shadow and
    a tick. */
-.complete .tile {
+.complete .tile.kept {
   border-color: var(--primary);
   background: var(--primary-bg);
-  box-shadow: 0 0 0 3px var(--accent), 0 6px 18px var(--picked-shadow);
+  box-shadow: 0 0 0 3px var(--accent), 0 6px 18px var(--glow);
 }
 
-.complete .tile::after {
+.complete .tile.kept::after {
+  content: "\2713" / "";
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* A picked tile: a plum edge and a tick. */
+.tile[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary-bg);
+}
+
+.tile[aria-pressed="true"]::after {
+  /* Empty alt text: aria-pressed already says it's picked. */
+  content: "\2713";
   content: "\2713" / "";
   position: absolute;
   top: 4px;
@@ -341,6 +358,16 @@ button:focus-visible {
 
 .complete .tile[aria-disabled="true"] {
   cursor: default;
+}
+
+/* At 10, the 10 look picked (a blush ring and a soft shadow), and the
+   rest close. */
+.complete .tile[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--accent), 0 6px 18px var(--glow);
+}
+
+.tile:disabled {
+  opacity: 0.4;
 }
 
 /* Your 10: the 10 in a two-column grid. */

@@ -1,8 +1,7 @@
 // The Values game's Sort (values-game/): one card at a time, the next one
 // waiting underneath, three answers, and the fixed foot's progress bar
-// and "N of 72". Then where the last card leads with fewer than 10 in
-// A lot: for now a stand-in for the step to come, with Back. Each test
-// ends with no console errors and no request outside the page's own origin.
+// and "N of 72". Each test ends with no console errors and no request
+// outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
 const { guardValuesGame, currentCard, sortCards } = require("./helpers");
@@ -53,22 +52,3 @@ test("the Sort shows the question, the three answers left to right, the next car
   await expect(under(page)).toHaveCount(0);
   await expect(page.locator('[data-card="top"]')).toBeVisible();
 });
-
-// The Run's route by the number in A lot: the stand-in's heading.
-for (const [lot, name] of [[7, "Make it 10"]])
-  test(`${lot} in A lot leads to a stand-in, "${name}", saying the step is coming; Back returns to the last card`, async ({ page }) => {
-    await page.goto("/values-game/");
-    const VALUES = require("../../values-game/values.js");
-    const chosen = VALUES.slice(20, 20 + lot);
-    await sortCards(page, (v) => (chosen.includes(v) ? "lot" : "some"), 71);
-    const last = await currentCard(page);
-    await sortCards(page, (v) => (chosen.includes(v) ? "lot" : "some"), 1);
-    await expect(heading(page, name)).toBeVisible();
-    await expect(page.getByText("Step 2 of 4", { exact: true })).toBeVisible();
-    await expect(page.getByText("This step is coming soon.", { exact: false })).toBeVisible();
-    await button(page, "Back").click();
-    await expect(heading(page, "How much does this matter to you?")).toBeVisible();
-    expect(await currentCard(page)).toBe(last);
-    await expect(page.getByText("72 of 72", { exact: true })).toBeVisible();
-    await expect(button(page, "Undo")).toBeEnabled();
-  });

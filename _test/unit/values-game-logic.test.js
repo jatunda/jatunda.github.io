@@ -291,3 +291,73 @@ test("letting go, bringing back and continuing leave the Run they were given alo
   next = VG.letGo(next, lot[8]);
   leavesAlone(next, VG.toContinue);
 });
+
+// A Run on the Top-up: lot in A lot, some in Some, the rest in A little.
+const topupRun = (lot, some) => sortAll(VG.startRun(VALUES, seeded(11)), sorter(lot, some));
+
+test("toggle picks an unpicked Value and unpicks a picked one, preselected or not", () => {
+  const lot = first(6, 10), some = first(15, 40);
+  let run = VG.toggle(topupRun(lot, some), some[2]);
+  assert.equal(run.stage, "topup");
+  assert.deepEqual(run.chosen, [...lot, some[2]]);
+  run = VG.toggle(run, lot[1]);
+  assert.deepEqual(run.chosen, [lot[0], ...lot.slice(2), some[2]]);
+  run = VG.toggle(run, some[2]);
+  assert.deepEqual(run.chosen, [lot[0], ...lot.slice(2)]);
+});
+
+test("at 10 picked, a pick past 10 is refused, and unpicking still works", () => {
+  const lot = first(6, 10), some = first(15, 40);
+  let run = topupRun(lot, some);
+  for (const v of some.slice(0, 4)) run = VG.toggle(run, v);
+  assert.equal(run.chosen.length, 10);
+  assert.throws(() => VG.toggle(run, some[4]), /10/);
+  assert.equal(VG.toggle(run, some[0]).chosen.length, 9);
+});
+
+test("toggle is refused off the Top-up", () => {
+  assert.throws(() => VG.toggle(confirmRun(), "Honesty"), /Top-up/);
+  assert.throws(() => VG.toggle(VG.startRun(VALUES, seeded(1)), "Honesty"), /Top-up/);
+});
+
+test("toggle is refused on a Value the Top-up doesn't offer: made up, or from A little while A lot and Some make 10 or more", () => {
+  const lot = first(6, 10), some = first(4, 40);
+  const run = topupRun(lot, some);
+  const little = VALUES.find((v) => !lot.includes(v) && !some.includes(v));
+  assert.throws(() => VG.toggle(run, "Nothing"), /Nothing/);
+  assert.throws(() => VG.toggle(VG.toggle(run, lot[0]), little), new RegExp(little));
+  // With A lot and Some under 10, A little is offered.
+  const short = topupRun(first(4, 10), first(3, 40));
+  assert.deepEqual(VG.toggle(short, little).chosen, [...first(4, 10), ...first(3, 40), little]);
+});
+
+test("continuing from the Top-up is refused below 10", () => {
+  const lot = first(6, 10), some = first(15, 40);
+  let run = topupRun(lot, some);
+  assert.throws(() => VG.toContinue(run), /10/);
+  for (const v of some.slice(0, 3)) run = VG.toggle(run, v);
+  assert.throws(() => VG.toContinue(run), /10/);
+});
+
+test("continuing from the Top-up at 10 goes to Confirm with the 10 picked, in the list's own order", () => {
+  // lot and some are runs of the list, so the list's own order is by index.
+  const lot = first(6, 10), some = first(15, 40);
+  let run = topupRun(lot, some);
+  for (const v of [some[7], some[1], lot[2], some[9], some[4], some[0]]) run = VG.toggle(run, v);
+  run = VG.toContinue(run);
+  assert.equal(run.stage, "confirm");
+  assert.deepEqual(run.ten, [lot[0], lot[1], lot[3], lot[4], lot[5], some[0], some[1], some[4], some[7], some[9]]);
+});
+
+test("continuing is refused off the Top-up", () => {
+  assert.throws(() => VG.toContinue(confirmRun()), /Top-up/);
+  assert.throws(() => VG.toContinue(VG.startRun(VALUES, seeded(1))), /Top-up/);
+});
+
+test("toggle and continuing leave the Run they were given alone", () => {
+  const lot = first(6, 10), some = first(15, 40);
+  let run = leavesAlone(topupRun(lot, some), (r) => VG.toggle(r, lot[0]));
+  run = leavesAlone(run, (r) => VG.toggle(r, lot[0]));
+  for (const v of some.slice(0, 4)) run = leavesAlone(run, (r) => VG.toggle(r, v));
+  leavesAlone(run, VG.toContinue);
+});
