@@ -1,10 +1,11 @@
 // The Values game's layout and accessibility basics (values-game/): every
-// screen fits a phone and a desktop window, with no sideways scroll, every
-// control at least 44px, the content column centred, the fixed foot's
-// contents lined up with it and the foot in view scrolled to the top and
-// the bottom, and axe finding nothing in light or dark mode; the Top 10
-// fits above the foot in every window at least 480px tall. Each test ends
-// with no console errors and no request outside the page's own origin.
+// screen fits a phone, a desktop window and a window narrower than any
+// phone, with no sideways scroll, every control at least 44px, the content
+// column centred, the fixed foot's contents lined up with it and the foot
+// in view scrolled to the top and the bottom, and axe finding nothing in
+// light or dark mode; the Top 10 fits above the foot in every window at
+// least 480px tall. Each test ends with no console errors and no request
+// outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES, label } = require("./sizes");
 const { guardValuesGame, sortCards, tapInTurn, motionSettled, checkAxe } = require("./helpers");
@@ -67,7 +68,7 @@ const SCREENS = {
   },
 };
 
-for (const size of [SIZES.phoneSmall, SIZES.desktop])
+for (const size of [SIZES.tiny, SIZES.phoneSmall, SIZES.desktop])
   for (const [screen, reach] of Object.entries(SCREENS))
     test(`${screen} at ${label(size)}: no sideways scroll, every control at least 44px, the column centred, the foot in view, axe finds nothing`, async ({ page }) => {
       await page.setViewportSize(size);
@@ -159,3 +160,50 @@ test("the Top 10's heading and all 10 rows fit above the foot without scrolling 
     await page.evaluate(() => window.scrollTo(0, 0));
   }
 });
+
+// The Values with the longest single words, which cannot wrap: on the
+// smallest phone and in a window narrower than any phone they still fit
+// 2 to a row in Narrow it to 10's columns and Your 10's grid, each word
+// whole on one line, with no sideways scroll and no tile over another
+// (QA: at tiny they ran past the window's edge). The first 10 are kept.
+const LONG_WORDS = ["Self-expression", "Self-discipline", "Self-awareness", "Responsibility", "Collaboration", "Inclusiveness", "Nonconformity", "Assertiveness", "Vulnerability", "Genuineness", "Spirituality", "Independence", "Self-respect", "Contribution", "Forgiveness", "Mindfulness"];
+
+for (const size of [SIZES.tiny, SIZES.phoneSmall])
+  test(`the longest words fit Narrow it to 10 and Your 10 at ${label(size)}, with no sideways scroll and no two tiles touching`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto("/values-game/");
+    await sortCards(page, (v) => (LONG_WORDS.includes(v) ? "lot" : "little"));
+    await expect(heading(page, "Narrow it to 10")).toBeVisible();
+    // Each box inside the window, and apart from every other.
+    const fits = async (selector) => {
+      await motionSettled(page);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), "page width").toBeLessThanOrEqual(size.width);
+      const boxes = await page.locator(selector).evaluateAll((els) => els.map((e) => [e.textContent, e.getBoundingClientRect().toJSON()]));
+      expect(boxes.length).toBeGreaterThan(0);
+      // A word split across lines draws in two boxes.
+      const split = await page.locator(selector).evaluateAll((els) =>
+        els.flatMap((e) => {
+          const text = e.querySelector(".value").firstChild;
+          const words = [...text.data.matchAll(/[^\s-]+/g)];
+          return words
+            .filter((w) => {
+              const r = document.createRange();
+              r.setStart(text, w.index);
+              r.setEnd(text, w.index + w[0].length);
+              return r.getClientRects().length > 1;
+            })
+            .map((w) => w[0]);
+        }),
+      );
+      expect(split, "words split across lines").toEqual([]);
+      for (const [name, b] of boxes) expect(b.right, name).toBeLessThanOrEqual(size.width);
+      for (const [a, p] of boxes)
+        for (const [b, q] of boxes) if (a !== b) expect(p.right <= q.left || q.right <= p.left || p.bottom <= q.top || q.bottom <= p.top, `${a} and ${b} apart`).toBe(true);
+    };
+    await fits(".cols .tile");
+    await tapInTurn(page, LONG_WORDS.slice(10));
+    await fits(".tile");
+    await button(page, "Continue").click();
+    await expect(heading(page, "Your 10")).toBeVisible();
+    await fits(".confirm-list li");
+  });

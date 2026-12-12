@@ -377,6 +377,24 @@ button:focus-visible {
   text-align: center;
 }
 
+/* The longest word (Nonconformity) fits 2 to a row, whole: in a window
+   under 340px wide the tiles and Your 10's Values have less padding at
+   the sides, and under 320px (narrower than any phone) smaller text. */
+@media (max-width: 339px) {
+  .tile,
+  .confirm-list li {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+}
+
+@media (max-width: 319px) {
+  .tile,
+  .confirm-list li {
+    font-size: 15px;
+  }
+}
+
 /* The Order's placed list and Your top 10: numbered rows. */
 .placed,
 .top10 {
