@@ -1,6 +1,6 @@
 # 01: UI prototype and owner feedback
 
-Status: ready-for-agent
+Status: claimed
 
 Parent: `.scratch/values-game/spec.md`
 
@@ -16,3 +16,11 @@ The chosen look is then written down where the build tickets will read it. It go
 - [ ] Each round of the owner's feedback is noted under `## Comments` here, with what changed.
 - [ ] The owner approves a look.
 - [ ] The spec's **Look** decision, and any affected user story or ticket (02 to 05), is updated to match. Screenshots of the approved screens at a phone size and a desktop size from `sizes.js` are kept with the spec.
+
+## Comments
+
+**Round 1** (prototype `dff8b01` on `prototype/values-game-ui`): three looks, built phone-first. Published privately at https://claude.ai/artifact/WU2obx3wJChhhdtu6uKWns. It runs the real method from the spec over the placeholder Values.
+- A · List: checklist rows; two big stacked buttons with "or" between; a numbered list.
+- B · Split: wrapping chips; the screen split into two tappable halves; a podium.
+- C · Cards: a 2-column tile grid; two cards side by side with "vs"; rank cards.
+Waiting for the owner's feedback.
