@@ -1,9 +1,11 @@
 // The Values game logic module (values-game/logic.js), through its
-// interface: start a Run from a Shortlist and a random source, then answer
-// each Matchup until the Top 3 comes out.
+// interface: a Run is plain data, and each action takes a Run and returns
+// a new one. Start a Run on the Sort, answer every card, and the Run moves
+// on to Pare-down, Top-up or Confirm; from Confirm, Order the 10.
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const VG = require("../../values-game/logic.js");
+const VALUES = require("../../values-game/values.js");
 
 // A seeded random source in [0, 1) (mulberry32), so a Run can be replayed.
 function seeded(seed) {
@@ -17,144 +19,155 @@ function seeded(seed) {
   };
 }
 
-// A Shortlist of n made-up Values, "V0" to "V(n-1)".
-const shortlistOf = (n) => Array.from({ length: n }, (_, i) => `V${i}`);
+test("a new Run is on the Sort, with every Value once in its deck", () => {
+  const run = VG.startRun(VALUES, seeded(1));
+  assert.equal(run.stage, "sort");
+  assert.equal(run.deck.length, VALUES.length);
+  assert.deepEqual([...run.deck].sort(), [...VALUES].sort());
+});
 
-// Plays a whole Run with a chooser that always picks the Value earlier in
-// its hidden preference order. Returns the Matchups shown and the Top 3.
-function play(shortlist, preference, random) {
-  const rank = new Map(preference.map((v, i) => [v, i]));
-  const matchups = [];
-  let run = VG.startRun(shortlist, random);
-  while (!run.top3) {
-    assert.ok(run.matchup, "a Run that isn't done shows a Matchup");
-    assert.ok(matchups.length <= shortlist.length * shortlist.length, "the Run ends");
-    const [a, b] = run.matchup;
-    matchups.push([a, b]);
-    run = VG.choose(run, rank.get(a) < rank.get(b) ? a : b);
-  }
-  return { matchups, top3: run.top3 };
+test("a different random source gives a different order, and the same one the same order", () => {
+  const a = VG.startRun(VALUES, seeded(1)).deck;
+  assert.notDeepEqual(a, VG.startRun(VALUES, seeded(2)).deck);
+  assert.notDeepEqual(a, VALUES);
+  assert.deepEqual(a, VG.startRun(VALUES, seeded(1)).deck);
+});
+
+// The columns the page has room for, in these tests.
+const COLUMNS = 3;
+
+// Answers every card of run, each by pileOf(value), and returns the Run
+// after the last card.
+function sortAll(run, pileOf) {
+  for (let n = 0; n < VALUES.length; n++) run = VG.answer(run, pileOf(run.deck[run.i]), COLUMNS);
+  return run;
 }
 
-// A hidden preference for a seed: the Shortlist in a seed-dependent order,
-// unrelated to the order the Run's random source gives.
-function preferenceFor(shortlist, seed) {
-  const random = seeded(seed * 7919 + 1);
-  const order = shortlist.slice();
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [order[i], order[j]] = [order[j], order[i]];
-  }
-  return order;
+// The first n Values of the list, and a sorter that puts them in "lot"
+// and the rest in rest (or, given some, the next ones in "some").
+const first = (n, from = 0) => VALUES.slice(from, from + n);
+const sorter = (lot, some = [], rest = "little") => (v) => (lot.includes(v) ? "lot" : some.includes(v) ? "some" : rest);
+
+test("each answer puts the card in its Pile and shows the next card", () => {
+  let run = VG.startRun(VALUES, seeded(3));
+  const [a, b] = run.deck;
+  run = VG.answer(run, "lot", COLUMNS);
+  assert.equal(run.stage, "sort");
+  assert.equal(run.i, 1);
+  assert.equal(run.deck[run.i], b);
+  assert.deepEqual(run.pile, { [a]: "lot" });
+  run = VG.answer(run, "little", COLUMNS);
+  assert.deepEqual(run.pile, { [a]: "lot", [b]: "little" });
+});
+
+test("exactly 10 in A lot goes to Confirm with those 10, in the list's own order", () => {
+  const ten = first(10, 30);
+  const run = sortAll(VG.startRun(VALUES, seeded(4)), sorter(ten));
+  assert.equal(run.stage, "confirm");
+  assert.deepEqual(run.ten, ten);
+});
+
+test("more than 10 in A lot goes to the Pare-down, dealt round-robin into the page's columns, none let go", () => {
+  const lot = first(14, 20);
+  const run = sortAll(VG.startRun(VALUES, seeded(5)), sorter(lot));
+  assert.equal(run.stage, "pare");
+  assert.deepEqual(run.cols, [
+    [lot[0], lot[3], lot[6], lot[9], lot[12]],
+    [lot[1], lot[4], lot[7], lot[10], lot[13]],
+    [lot[2], lot[5], lot[8], lot[11]],
+  ]);
+  assert.deepEqual(run.letGo, []);
+  // Two columns on a phone.
+  let two = VG.startRun(VALUES, seeded(5));
+  for (let n = 0; n < VALUES.length; n++) two = VG.answer(two, sorter(lot)(two.deck[two.i]), 2);
+  assert.deepEqual(two.cols.map((c) => c.length), [7, 7]);
+  assert.deepEqual(two.cols[1][0], lot[1]);
+});
+
+test("fewer than 10 in A lot goes to the Top-up with A lot picked, when A lot and Some make more than 10", () => {
+  const lot = first(6, 10), some = first(15, 40);
+  const run = sortAll(VG.startRun(VALUES, seeded(6)), sorter(lot, some));
+  assert.equal(run.stage, "topup");
+  assert.deepEqual(run.chosen, lot);
+});
+
+test("fewer than 10 in A lot goes to the Top-up with A lot and Some both picked, when they make 10 or fewer", () => {
+  const lot = first(4, 10), some = first(3, 40);
+  const run = sortAll(VG.startRun(VALUES, seeded(7)), sorter(lot, some));
+  assert.equal(run.stage, "topup");
+  assert.deepEqual(run.chosen, [...lot, ...some]);
+  // Exactly 10 together: both, still.
+  const run10 = sortAll(VG.startRun(VALUES, seeded(7)), sorter(first(4, 10), first(6, 40)));
+  assert.deepEqual(run10.chosen, [...first(4, 10), ...first(6, 40)]);
+});
+
+// A Run on Confirm with these 10 in A lot.
+const TEN = ["Honesty", "Family", "Courage", "Wisdom", "Kindness", "Health", "Love", "Growth", "Fun", "Purpose"];
+const confirmRun = () => sortAll(VG.startRun(VALUES, seeded(8)), sorter(TEN));
+
+test("Order starts with nothing placed, and places each tapped Value next", () => {
+  let run = VG.startOrder(confirmRun());
+  assert.equal(run.stage, "order");
+  assert.deepEqual(run.ranked, []);
+  run = VG.place(run, "Love");
+  run = VG.place(run, "Courage");
+  assert.equal(run.stage, "order");
+  assert.deepEqual(run.ranked, ["Love", "Courage"]);
+});
+
+test("the ninth place also places the tenth, and finishes the Run", () => {
+  let run = VG.startOrder(confirmRun());
+  const taps = ["Purpose", "Fun", "Growth", "Love", "Health", "Kindness", "Wisdom", "Courage"];
+  for (const v of taps) run = VG.place(run, v);
+  assert.equal(run.stage, "order");
+  run = VG.place(run, "Honesty");
+  assert.equal(run.stage, "done");
+  assert.deepEqual(run.ranked, [...taps, "Honesty", "Family"]);
+});
+
+// Calls act on run and checks that run is just as it was.
+function leavesAlone(run, act) {
+  const before = JSON.stringify(run);
+  const after = act(run);
+  assert.equal(JSON.stringify(run), before);
+  assert.notEqual(after, run);
+  return after;
 }
 
-const SIZES = Array.from({ length: 57 }, (_, i) => i + 4); // 4 to 60
-const SEEDS = Array.from({ length: 40 }, (_, i) => i + 1);
-
-test("a consistent chooser gets exactly its top three, ranked in order", () => {
-  for (const n of SIZES)
-    for (const seed of SEEDS) {
-      const shortlist = shortlistOf(n);
-      const preference = preferenceFor(shortlist, seed);
-      const { top3 } = play(shortlist, preference, seeded(seed));
-      assert.deepEqual(top3, { values: preference.slice(0, 3), ranked: true }, `n=${n}, seed=${seed}`);
-    }
-});
-
-test("different seeds give different Matchup orders", () => {
-  const shortlist = shortlistOf(20);
-  const preference = preferenceFor(shortlist, 1);
-  const orders = new Set(SEEDS.map((seed) => JSON.stringify(play(shortlist, preference, seeded(seed)).matchups)));
-  assert.equal(orders.size, SEEDS.length);
-});
-
-// The spec's proven bound for a Shortlist of n: n + 2m + ceil(log2 m) - 4,
-// with m = ceil(log2 n).
-function bound(n) {
-  const m = Math.ceil(Math.log2(n));
-  return n + 2 * m + Math.ceil(Math.log2(m)) - 4;
-}
-
-test("the bound is the spec's worked values", () => {
-  // From the spec's table: a check on the test's own formula.
-  assert.deepEqual([4, 5, 8, 10, 20, 30, 40, 50, 60].map(bound), [5, 9, 12, 16, 29, 39, 51, 61, 71]);
-});
-
-test("a Run never has more Matchups than the bound, and says the bound", () => {
-  for (const n of SIZES)
-    for (const seed of SEEDS) {
-      const shortlist = shortlistOf(n);
-      const run = VG.startRun(shortlist, seeded(seed));
-      assert.equal(run.atMost, bound(n), `n=${n}`);
-      const { matchups } = play(shortlist, preferenceFor(shortlist, seed), seeded(seed));
-      assert.ok(matchups.length <= bound(n), `n=${n}, seed=${seed}: ${matchups.length} Matchups, bound ${bound(n)}`);
-    }
-});
-
-test("Matchups are numbered from 1 as the Run goes", () => {
-  const shortlist = shortlistOf(10);
-  let run = VG.startRun(shortlist, seeded(3));
-  for (let choice = 1; run.matchup; choice++) {
-    assert.equal(run.choice, choice);
-    run = VG.choose(run, run.matchup[0]);
+test("no action changes the Run it was given", () => {
+  let run = leavesAlone(VG.startRun(VALUES, seeded(9)), (r) => VG.answer(r, sorter(TEN)(r.deck[0]), COLUMNS));
+  for (let n = 1; n < VALUES.length - 1; n++) run = VG.answer(run, sorter(TEN)(run.deck[run.i]), COLUMNS);
+  run = leavesAlone(run, (r) => VG.answer(r, sorter(TEN)(r.deck[r.i]), COLUMNS));
+  assert.equal(run.stage, "confirm");
+  run = leavesAlone(run, VG.startOrder);
+  for (const v of TEN.slice(0, 8)) run = leavesAlone(run, (r) => VG.place(r, v));
+  run = leavesAlone(run, (r) => VG.place(r, TEN[8]));
+  assert.equal(run.stage, "done");
+  // Routing to the Pare-down and the Top-up leaves the last Sort Run alone too.
+  for (const lot of [first(12), first(3)]) {
+    let r = VG.startRun(VALUES, seeded(9));
+    for (let n = 1; n < VALUES.length; n++) r = VG.answer(r, sorter(lot)(r.deck[r.i]), COLUMNS);
+    leavesAlone(r, (x) => VG.answer(x, sorter(lot)(x.deck[x.i]), COLUMNS));
   }
 });
 
-test("no pair of Values is shown twice, and every Matchup holds two Shortlist Values", () => {
-  for (const n of SIZES)
-    for (const seed of SEEDS) {
-      const shortlist = shortlistOf(n);
-      const { matchups } = play(shortlist, preferenceFor(shortlist, seed), seeded(seed));
-      const pairs = new Set();
-      for (const [a, b] of matchups) {
-        assert.ok(shortlist.includes(a) && shortlist.includes(b) && a !== b, `n=${n}, seed=${seed}: ${a} vs ${b}`);
-        const key = [a, b].sort().join("|");
-        assert.ok(!pairs.has(key), `n=${n}, seed=${seed}: ${key} shown twice`);
-        pairs.add(key);
-      }
-    }
+test("an answer is refused past the Sort, and an answer that is not a Pile is refused", () => {
+  const run = confirmRun();
+  assert.throws(() => VG.answer(run, "lot", COLUMNS), /Sort/);
+  assert.throws(() => VG.answer(VG.startRun(VALUES, seeded(1)), "none", COLUMNS), /Pile/);
 });
 
-test("a Shortlist of exactly 3 gives those 3 as an unranked Top 3, with no Matchups", () => {
-  const run = VG.startRun(["Peace", "Fun", "Trust"], seeded(1));
-  assert.equal(run.matchup, null);
-  assert.deepEqual(run.top3, { values: ["Peace", "Fun", "Trust"], ranked: false });
+test("the last answer is refused with fewer than 2 columns when the Pare-down opens", () => {
+  const lot = first(12);
+  let run = VG.startRun(VALUES, seeded(10));
+  for (let n = 1; n < VALUES.length; n++) run = VG.answer(run, sorter(lot)(run.deck[run.i]), COLUMNS);
+  for (const columns of [1, undefined, 2.5]) assert.throws(() => VG.answer(run, sorter(lot)(run.deck[run.i]), columns), /columns/);
 });
 
-test("a Shortlist of fewer than 3 is rejected", () => {
-  for (const n of [0, 1, 2]) assert.throws(() => VG.startRun(shortlistOf(n), seeded(1)), RangeError, `n=${n}`);
-});
-
-test("only a Value in the current Matchup can win it", () => {
-  const run = VG.startRun(shortlistOf(6), seeded(1));
-  const outsider = shortlistOf(6).find((v) => !run.matchup.includes(v));
-  assert.throws(() => VG.choose(run, outsider), /is not in this Matchup/);
-  assert.throws(() => VG.choose(run, "Nope"), /is not in this Matchup/);
-});
-
-test("a finished Run takes no more choices", () => {
-  let run = VG.startRun(shortlistOf(4), seeded(1));
-  while (run.matchup) run = VG.choose(run, run.matchup[0]);
-  assert.throws(() => VG.choose(run, run.top3.values[0]), /is not in this Matchup/);
-  const exactly3 = VG.startRun(shortlistOf(3), seeded(1));
-  assert.throws(() => VG.choose(exactly3, exactly3.top3.values[0]), /is not in this Matchup/);
-});
-
-test("the Shortlist passed in is left as it was", () => {
-  const shortlist = shortlistOf(8);
-  VG.startRun(shortlist, seeded(1));
-  assert.deepEqual(shortlist, shortlistOf(8));
-});
-
-test("any Shortlist Value can open the Run, in either place", () => {
-  const shortlist = shortlistOf(4);
-  const firstShown = Array.from({ length: 200 }, (_, seed) => VG.startRun(shortlist, seeded(seed)).matchup);
-  assert.deepEqual(new Set(firstShown.map((m) => m[0])), new Set(shortlist), "on the left");
-  assert.deepEqual(new Set(firstShown.map((m) => m[1])), new Set(shortlist), "on the right");
-});
-
-test("a Shortlist of 12 or more has a Strong pass; 11 or fewer go straight to the Matchups", () => {
-  assert.equal(VG.needsStrongPass(shortlistOf(11)), false);
-  assert.equal(VG.needsStrongPass(shortlistOf(12)), true);
-  assert.equal(VG.needsStrongPass(shortlistOf(72)), true);
+test("Order is refused off Confirm, and placing is refused off the Order or on a Value it doesn't hold", () => {
+  assert.throws(() => VG.startOrder(VG.startRun(VALUES, seeded(1))), /Confirm/);
+  assert.throws(() => VG.place(confirmRun(), "Honesty"), /Order/);
+  const order = VG.place(VG.startOrder(confirmRun()), "Honesty");
+  // Not one of the 10, made up, or placed already.
+  for (const value of ["Thrift", "Nothing", "Honesty"]) assert.throws(() => VG.place(order, value), new RegExp(value));
 });

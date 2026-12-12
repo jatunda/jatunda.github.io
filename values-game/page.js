@@ -1,5 +1,6 @@
-// The Values game page: draws the screens (Shortlist, Strong pass,
-// Matchup, Top 3) and wires them to the logic module (window.ValuesGame) and the
+// The Values game page: draws each stage of a Run (the Sort, Your 10, the
+// Order, Your top 10, and for now a stand-in for the Pare-down and the
+// Top-up) and wires it to the logic module (window.ValuesGame) and the
 // list of Values (window.VALUES_LIST). A Run lives only in memory.
 (function () {
   "use strict";
@@ -7,14 +8,19 @@
   const VG = window.ValuesGame;
   const VALUES = window.VALUES_LIST;
   const app = document.getElementById("app");
+  // Says the Sort's new card to a screen reader (the card itself is
+  // redrawn with each answer).
+  const announce = document.getElementById("announce");
 
-  // The one storage key the page writes: the latest Top 3.
-  const SAVED_KEY = "values-game:top3";
+  // The Run, and the stack of earlier Runs that Undo/Back returns to:
+  // every action pushes the Run it was given.
+  let run;
+  let history;
 
-  let ticked = new Set();
-  // The Values picked in the Strong pass, when there is one.
-  let strong = new Set();
-  let run = null;
+  function newRun() {
+    run = VG.startRun(VALUES, Math.random);
+    history = [];
+  }
 
   // An element: tag, attributes ({ class, text, and any attribute }) and
   // children.
@@ -29,187 +35,177 @@
     return node;
   }
 
+  function button(cls, text, onClick) {
+    const b = el("button", { class: cls, type: "button", text });
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
   // How a Value is drawn, wherever it shows: the one place to change for
   // a card look with pictures.
   function renderValue(value) {
     return el("span", { class: "value", text: value });
   }
 
-  function show(...nodes) {
-    app.replaceChildren(...nodes);
+  // Takes the action: next is the Run it gives. focus picks the control
+  // to focus when the stage stays the same.
+  function act(next, focus) {
+    history.push(run);
+    const before = run.stage;
+    run = next;
+    render(before, focus);
   }
 
-  // After a screen change the focused control is gone: focus moves to the
-  // new screen's heading, so a screen reader says where it is and Tab
-  // goes on from there.
-  function focusHeading() {
-    const heading = app.querySelector("h1");
-    heading.tabIndex = -1;
-    heading.focus();
-  }
-
-  // A screen of Value tiles to tick, with a fixed bar at the foot: a live
-  // count and the button to go on, held back below the minimum. The
-  // Shortlist and the Strong pass are both one.
-  // heading: the h1 ({ text, class }); line: the instruction; values: the
-  // tiles, in order; picked: the Set the ticks go into; words: { done,
-  // verb, go } as in "6 ticked", "tick at least 3 to start" and "Start";
-  // onGo: what the button does.
-  function showTicks({ heading, line, values, picked, words, onGo }) {
-    // "6 ticked", or, below the minimum, "2 ticked · tick at least 3 to start".
-    const countLine = () => {
-      const n = `${picked.size} ${words.done}`;
-      return picked.size < VG.MIN_SHORTLIST ? `${n} · ${words.verb} at least ${VG.MIN_SHORTLIST} to ${words.go.toLowerCase()}` : n;
-    };
-    const count = el("p", { class: "count", "aria-live": "polite", text: countLine() });
-    const go = el("button", { class: "primary", type: "button", text: words.go });
-    go.disabled = picked.size < VG.MIN_SHORTLIST;
-    go.addEventListener("click", onGo);
-    const grid = el("div", { class: "tiles" });
-    for (const value of values) {
-      const tile = el("button", { class: "tile", type: "button", "data-value": value, "aria-pressed": String(picked.has(value)) }, renderValue(value));
-      tile.addEventListener("click", () => {
-        if (picked.has(value)) picked.delete(value);
-        else picked.add(value);
-        tile.setAttribute("aria-pressed", String(picked.has(value)));
-        count.textContent = countLine();
-        go.disabled = picked.size < VG.MIN_SHORTLIST;
-      });
-      grid.append(tile);
-    }
-    const bar = el("div", { class: "start-bar" }, el("div", { class: "start-bar-inner" }, count, go));
-    show(el("h1", heading), el("p", { class: "muted", text: line }), grid, bar);
-    keepClearOf(bar);
-  }
-
-  function showShortlist() {
-    showTicks({
-      heading: { text: "Values game" },
-      line: "Pick any values that resonate with you.",
-      values: VALUES,
-      picked: ticked,
-      words: { done: "ticked", verb: "tick", go: "Start" },
-      onGo: afterShortlist,
+  // Undo (a tap on this screen) or Back (the screen before): the Run on
+  // top of the stack comes back.
+  function undo() {
+    const before = run.stage;
+    run = history.pop();
+    render(before, () => {
+      const b = app.querySelector(".undo");
+      return b.disabled ? null : b;
     });
   }
 
-  // A large Shortlist goes to the Strong pass; a smaller one straight to
-  // the Matchups.
-  function afterShortlist() {
-    // The Shortlist in the list's own order; the logic shuffles it.
-    const shortlist = VALUES.filter((v) => ticked.has(v));
-    if (VG.needsStrongPass(shortlist)) {
-      strong = new Set();
-      showTicks({
-        heading: { class: "screen-title", text: "Which strongly resonate?" },
-        line: `Pick at least ${VG.MIN_SHORTLIST} that strongly resonate with you.`,
-        values: shortlist,
-        picked: strong,
-        words: { done: "picked", verb: "pick", go: "Continue" },
-        onGo: () => startRun(shortlist.filter((v) => strong.has(v))),
-      });
-      focusHeading();
-      window.scrollTo(0, 0);
-    } else startRun(shortlist);
-  }
-
-  // Scrolling to a focused control (Tab) keeps it above the fixed bar:
-  // the stylesheet pads the page's scrolling at the foot by the bar's
-  // height, kept here.
-  // One observer, moved to each new bar, so none is left on a removed one.
-  const barObserver = new ResizeObserver(([entry]) => document.documentElement.style.setProperty("--start-bar-height", `${entry.target.getBoundingClientRect().height}px`));
-  function keepClearOf(bar) {
-    barObserver.disconnect();
-    barObserver.observe(bar);
-  }
-
-  // values: the ones the Matchups play, in the list's own order.
-  function startRun(values) {
-    run = VG.startRun(values, Math.random);
-    showRun();
-    window.scrollTo(0, 0);
-  }
-
-  function showRun() {
-    if (run.top3) {
-      saveTop3(run.top3);
-      showTop3(run.top3, "Your top 3");
-      focusHeading();
-    } else showMatchup();
-  }
-
-  // The saved Top 3, or null if there is none or storage can't be read.
-  function loadTop3() {
-    try {
-      return VG.top3FromText(localStorage.getItem(SAVED_KEY));
-    } catch {
-      return null;
+  // Draws the Run's stage. A change of stage puts focus on the new
+  // screen's heading (so a screen reader says where it is), which also
+  // brings the screen's top into view;
+  // within a stage, focus goes to the control focus() gives, if any.
+  function render(stageBefore, focus) {
+    const screens = { sort: drawSort, pare: drawStandIn, topup: drawStandIn, confirm: drawConfirm, order: drawOrder, done: drawDone };
+    app.replaceChildren(...screens[run.stage]());
+    keepClearOf(app.querySelector(".foot"));
+    const target = run.stage === stageBefore && focus ? focus() : null;
+    if (target) target.focus();
+    else {
+      const heading = app.querySelector("h1");
+      heading.tabIndex = -1;
+      heading.focus();
     }
   }
 
-  // Replaces the saved Top 3; a browser that blocks storage keeps none.
-  function saveTop3(top3) {
-    try {
-      localStorage.setItem(SAVED_KEY, VG.top3ToText(top3));
-    } catch {
-      // Nothing saved: the Run still shows its Top 3.
-    }
+  // Scrolling to a focused control (Tab) keeps it above the fixed foot:
+  // the stylesheet pads the page's scrolling at the foot by the foot's
+  // height, kept here. One observer, moved to each new foot.
+  const footObserver = new ResizeObserver(([entry]) => document.documentElement.style.setProperty("--foot-height", `${entry.target.getBoundingClientRect().height}px`));
+  function keepClearOf(foot) {
+    footObserver.disconnect();
+    footObserver.observe(foot);
   }
 
-  function showMatchup() {
-    const cards = run.matchup.map((value) => {
-      const card = el("button", { class: "card", type: "button", "data-choice": "" }, renderValue(value));
-      // One choice per press: the second click of a double-click, and the
-      // repeats of a held Enter or Space, would land on the next pair.
-      card.addEventListener("click", (e) => {
-        if (e.detail > 1) return;
-        run = VG.choose(run, value);
-        showRun();
-      });
-      card.addEventListener("keydown", (e) => {
-        if (e.repeat && (e.key === "Enter" || e.key === " ")) e.preventDefault();
-      });
-      return card;
-    });
-    const done = (run.choice - 1) / run.atMost;
-    show(
-      el("h1", { class: "screen-title", id: "matchup-question", text: "Which matters more?" }),
-      // The question names the pair, so a screen reader says it with each card.
-      el("div", { class: "versus", role: "group", "aria-labelledby": "matchup-question" }, ...cards, el("span", { class: "vs", "aria-hidden": "true", text: "vs" })),
-      el("div", { class: "progress", "aria-hidden": "true" }, el("div", { class: "progress-fill", style: `width: ${Math.min(100, done * 100)}%` })),
-      el("p", { class: "muted", text: `Choice ${run.choice} · at most ${run.atMost}` }),
+  // The Undo/Back button: "Undo" when the Run before is on this same
+  // stage, "Back" when it is on an earlier one, disabled with nothing to
+  // go back to.
+  function undoButton() {
+    const top = history[history.length - 1];
+    const b = button("undo", top && top.stage !== run.stage ? "Back" : "Undo", undo);
+    b.disabled = !top;
+    return b;
+  }
+
+  // Every screen's fixed foot: lines above (a count, the progress bar),
+  // then a row with Undo/Back and the screen's own controls.
+  function foot(above, beside) {
+    return el("div", { class: "foot" }, el("div", { class: "foot-inner" }, ...above, el("div", { class: "foot-row" }, undoButton(), ...beside)));
+  }
+
+  const stepLabel = (text) => el("p", { class: "step", text });
+
+  // The tile columns the page has room for, for the Pare-down: as many
+  // 9rem tiles, with 8px gaps, as fit the column, and at least 2.
+  function columns() {
+    const cs = getComputedStyle(app);
+    const width = app.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const tile = 9 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return Math.max(2, Math.floor((width + 8) / (tile + 8)));
+  }
+
+  const PILES = [
+    ["little", "A little"],
+    ["some", "Some"],
+    ["lot", "A lot"],
+  ];
+
+  function drawSort() {
+    const value = run.deck[run.i];
+    const next = run.deck[run.i + 1];
+    // The next card waits underneath the current one.
+    const stack = el("div", { class: "cardstack" });
+    if (next) stack.append(el("div", { class: "sortcard under", "data-card": "under", "aria-hidden": "true" }, renderValue(next)));
+    stack.append(el("div", { class: "sortcard", "data-card": "top" }, renderValue(value)));
+    const piles = PILES.map(([pile, name]) =>
+      button(`pile ${pile}`, name, () => {
+        act(VG.answer(run, pile, columns()), () => app.querySelector(`.pile.${pile}`));
+        if (run.stage === "sort") announce.textContent = run.deck[run.i];
+      }),
     );
-    // The chosen card is gone: a keyboard user carries on from the first
-    // of the new pair.
-    cards[0].focus();
+    const done = run.i / run.deck.length;
+    return [
+      el("h1", { class: "screen-title", text: "How much does this matter to you?" }),
+      stack,
+      el("div", { class: "piles" }, ...piles),
+      foot([el("div", { class: "progress", "aria-hidden": "true" }, el("div", { class: "progress-fill", style: `width: ${done * 100}%` }))], [el("span", { class: "step", text: `${run.i + 1} of ${run.deck.length}` })]),
+    ];
   }
 
-  // A ranked Top 3 shows its ranks 1 to 3; an unranked one (a Shortlist
-  // of exactly 3) shows none, and says why.
-  function showTop3(top3, heading) {
-    const items = top3.values.map((value, i) =>
-      top3.ranked
-        ? el("li", { class: "top3-item", "aria-label": `${i + 1}. ${value}` }, el("span", { class: "rank", "aria-hidden": "true", text: String(i + 1) }), renderValue(value))
-        : el("li", { class: "top3-item", "aria-label": value }, renderValue(value)),
-    );
-    const again = el("button", { class: "ghost", type: "button", text: "Try again" });
-    again.addEventListener("click", () => {
-      ticked = new Set();
-      strong = new Set();
-      run = null;
-      showShortlist();
-      focusHeading();
-      window.scrollTo(0, 0);
+  // The Pare-down and the Top-up are still to come: a plain screen that
+  // says so, with Back.
+  function drawStandIn() {
+    return [
+      stepLabel("Step 2 of 4"),
+      el("h1", { class: "screen-title", text: run.stage === "pare" ? "Narrow it to 10" : "Make it 10" }),
+      el("p", { class: "muted", text: "This step is coming soon. Use Back to change your answers." }),
+      foot([], []),
+    ];
+  }
+
+  function drawConfirm() {
+    return [
+      stepLabel("Step 3 of 4"),
+      el("h1", { class: "screen-title", id: "ten-heading", text: "Your 10" }),
+      el("p", { class: "muted", text: "Take a moment with these. Next you’ll put them in order." }),
+      el("ul", { class: "confirm-list", "aria-labelledby": "ten-heading" }, ...run.ten.map((v) => el("li", {}, renderValue(v)))),
+      foot([], [button("primary", "Put them in order", () => act(VG.startOrder(run)))]),
+    ];
+  }
+
+  // A numbered row: its rank badge and Value, named "1. Value".
+  const rankedItem = (value, i) => el("li", { "aria-label": `${i + 1}. ${value}` }, el("span", { class: "num", "aria-hidden": "true", text: String(i + 1) }), renderValue(value));
+
+  function drawOrder() {
+    const left = run.ten.filter((v) => !run.ranked.includes(v));
+    const n = run.ranked.length + 1;
+    const out = [
+      stepLabel("Step 4 of 4"),
+      el("h1", { class: "screen-title", text: n === 1 ? "Which matters most?" : `Which comes next? (#${n})` }),
+      el("p", { class: "muted", text: "Tap the one that matters most of those left." }),
+    ];
+    if (run.ranked.length) out.push(el("ol", { class: "placed", "aria-label": "Placed so far" }, ...run.ranked.map(rankedItem)));
+    const tiles = left.map((v) => {
+      const tile = el("button", { class: "tile", type: "button" }, renderValue(v));
+      // Focus moves to the first tile left.
+      tile.addEventListener("click", () => act(VG.place(run, v), () => app.querySelector(".tile")));
+      return tile;
     });
-    // The list is named by the heading above it.
-    const list = el(top3.ranked ? "ol" : "ul", { class: "ranks", "aria-labelledby": "top3-heading" }, ...items);
-    const note = top3.ranked ? [] : [el("p", { class: "muted", text: "You picked exactly 3, so they aren't ranked." })];
-    show(el("h1", { class: "screen-title", id: "top3-heading", text: heading }), list, ...note, again);
+    out.push(el("div", { class: "tiles" }, ...tiles), foot([el("p", { class: "count", text: `${run.ranked.length} of 10 placed` })], []));
+    return out;
   }
 
-  // A returning visitor opens on their latest Top 3; anyone else on the
-  // Shortlist.
-  const saved = loadTop3();
-  if (saved) showTop3(saved, "Your last top 3");
-  else showShortlist();
+  function drawDone() {
+    return [
+      el("h1", { class: "screen-title", id: "top10-heading", text: "Your top 10" }),
+      el("ol", { class: "top10", "aria-labelledby": "top10-heading" }, ...run.ranked.map(rankedItem)),
+      foot([], [
+        button("ghost", "Try again", () => {
+          newRun();
+          render(null);
+        }),
+      ]),
+    ];
+  }
+
+  // Every visit starts a new Run on the first card.
+  newRun();
+  app.replaceChildren(...drawSort());
+  keepClearOf(app.querySelector(".foot"));
 })();

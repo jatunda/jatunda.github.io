@@ -1,85 +1,73 @@
-// The Values game page (values-game/): a first Run from the Shortlist to
-// a ranked Top 3, the page's own font, and the home page's link to it.
-// Each test ends with no console errors and no request outside the
-// page's own origin.
+// The Values game page (values-game/): a Run along the straight path
+// (exactly 10 in A lot: Sort, Your 10, Order, Your top 10), the page's own
+// font, light only, and the home page's link to it. Each test ends with
+// no console errors and no request outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, pickByPreference } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
 guardValuesGame(test);
 
-// A Shortlist, listed in the hidden order this test's chooser prefers:
-// it always picks the Value earlier here.
-const PREFERENCE = ["Wisdom", "Courage", "Family", "Honesty", "Adventure", "Harmony", "Growth", "Loyalty", "Fun", "Education"];
-// The spec's bound for a Shortlist of 10 (its table: 16).
-const AT_MOST_FOR_10 = 16;
+const VALUES = require("../../values-game/values.js");
+// The 10 this test's visitor cares about a lot, in the list's own order.
+const TEN = ["Humor", "Curiosity", "Growth", "Compassion", "Kindness", "Honesty", "Integrity", "Health", "Family", "Love"];
+const straight = (v) => (TEN.includes(v) ? "lot" : "some");
 
-test("the page is titled Values game and lists the owner's Values, in order", async ({ page }) => {
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
+
+test("a full Run with exactly 10 in A lot ends on Your top 10 in the tapped order; Try again opens a fresh first card", async ({ page }) => {
   await page.goto("/values-game/");
   await expect(page).toHaveTitle("Values game");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Values game");
-  await expect(page.getByText("Pick any values that resonate with you.")).toBeVisible();
-  const names = await page.locator("[data-value]").allTextContents();
-  expect(names.map((n) => n.trim())).toEqual(require("../../values-game/values.js"));
-  // A word or short phrase each, once: "Courage", "Civic engagement", "Self-respect".
-  for (const name of names) expect(name.trim()).toMatch(/^[A-Z][a-z]+([ -][a-z]+)*$/);
-  expect(new Set(names).size).toBe(names.length);
+  await expect(heading(page, "How much does this matter to you?")).toBeVisible();
+  // Every Value is shown once.
+  const shown = [];
+  for (let k = 0; k < VALUES.length; k++) {
+    shown.push(await currentCard(page));
+    await sortCards(page, straight, 1);
+  }
+  expect([...shown].sort()).toEqual([...VALUES].sort());
+
+  // Your 10: the 10, in the list's own order.
+  await expect(heading(page, "Your 10")).toBeVisible();
+  await expect(page.getByText("Step 3 of 4", { exact: true })).toBeVisible();
+  await expect(page.getByText("Take a moment with these. Next you’ll put them in order.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("listitem")).toHaveText(TEN);
+  await button(page, "Put them in order").click();
+
+  // Order: tap them in, most important first; the tenth is placed after the ninth tap.
+  const order = ["Family", "Honesty", "Love", "Health", "Kindness", "Integrity", "Growth", "Compassion", "Humor"];
+  await expect(page.getByText("Step 4 of 4", { exact: true })).toBeVisible();
+  for (const [k, value] of order.entries()) {
+    await expect(heading(page, k === 0 ? "Which matters most?" : `Which comes next? (#${k + 1})`)).toBeVisible();
+    await expect(page.getByText(`${k} of 10 placed`, { exact: true })).toBeVisible();
+    await button(page, value).click();
+    if (k < order.length - 1) await expect(page.getByRole("list", { name: "Placed so far" }).getByRole("listitem")).toHaveText(order.slice(0, k + 1).map((v, i) => `${i + 1}${v}`));
+  }
+
+  await expect(heading(page, "Your top 10")).toBeVisible();
+  const ranked = [...order, "Curiosity"];
+  const items = page.getByRole("list", { name: "Your top 10" }).getByRole("listitem");
+  await expect(items).toHaveText(ranked.map((v, i) => `${i + 1}${v}`));
+  for (const [i, v] of ranked.entries()) await expect(items.nth(i)).toHaveAccessibleName(`${i + 1}. ${v}`);
+
+  await button(page, "Try again").click();
+  await expect(heading(page, "How much does this matter to you?")).toBeVisible();
+  await expect(page.getByText("1 of 72", { exact: true })).toBeVisible();
+  await expect(page.locator(".foot").getByRole("button").first()).toBeDisabled();
 });
 
-test("a full Run: tick a Shortlist, answer every Matchup, see the ranked Top 3", async ({ page }) => {
+test("the page opens on the Sort's first card: the old flow's Shortlist and Matchups are gone", async ({ page }) => {
   await page.goto("/values-game/");
-  const start = page.getByRole("button", { name: "Start" });
-  await expect(start).toBeDisabled();
-  // Tick in an order unlike the preference, and untick one on the way.
-  const [firstTick, ...rest] = [...PREFERENCE].reverse();
-  await page.getByRole("button", { name: firstTick, exact: true }).click();
-  await expect(page.getByText("1 ticked")).toBeVisible();
-  await expect(start).toBeDisabled();
-  for (const value of rest) await page.getByRole("button", { name: value, exact: true }).click();
-  await expect(start).toBeEnabled();
-  await page.getByRole("button", { name: "Harmony", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Harmony", exact: true })).toHaveAttribute("aria-pressed", "false");
-  await page.getByRole("button", { name: "Harmony", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Wisdom", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("10 ticked")).toBeVisible();
-  await start.click();
-
-  const heading = page.getByRole("heading", { name: "Which matters more?", exact: true });
-  const progress = page.locator(".progress-fill");
-  let choice = 0;
-  let lastWidth = -1;
-  while (await heading.isVisible()) {
-    choice++;
-    expect(choice).toBeLessThanOrEqual(AT_MOST_FOR_10);
-    await expect(page.getByText(`Choice ${choice} · at most ${AT_MOST_FOR_10}`)).toBeVisible();
-    const width = await progress.evaluate((el) => el.getBoundingClientRect().width);
-    expect(width).toBeGreaterThan(lastWidth);
-    lastWidth = width;
-    const cards = page.locator("[data-choice]");
-    await expect(cards).toHaveCount(2);
-    const [a, b] = (await cards.allTextContents()).map((t) => t.trim());
-    expect(PREFERENCE).toContain(a);
-    expect(PREFERENCE).toContain(b);
-    await page.getByRole("button", { name: await pickByPreference(page, PREFERENCE), exact: true }).click();
-    await expect(page.getByText(`Choice ${choice + 1} · at most`).or(page.getByRole("heading", { name: "Your top 3", exact: true }))).toBeVisible();
-  }
-  expect(choice).toBeGreaterThanOrEqual(PREFERENCE.length - 1);
-
-  await expect(page.getByRole("heading", { name: "Your top 3", exact: true })).toBeVisible();
-  const ranks = page.getByRole("listitem");
-  await expect(ranks).toHaveCount(3);
-  await expect(ranks.nth(0)).toHaveAccessibleName("1. Wisdom");
-  await expect(ranks.nth(1)).toHaveAccessibleName("2. Courage");
-  await expect(ranks.nth(2)).toHaveAccessibleName("3. Family");
-  await expect(ranks.locator(".rank")).toHaveText(["1", "2", "3"]);
-
-  // Try again starts a new Run from an empty Shortlist.
-  await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Values game");
-  await expect(page.locator('[data-value][aria-pressed="true"]')).toHaveCount(0);
-  await expect(start).toBeDisabled();
+  await expect(heading(page, "How much does this matter to you?")).toBeVisible();
+  await expect(page.getByText("1 of 72", { exact: true })).toBeVisible();
+  await expect(page.getByText("Pick any values that resonate with you.")).toHaveCount(0);
+  await expect(button(page, "Start")).toHaveCount(0);
+  // One card on top; the 72 are not laid out as tiles.
+  await expect(page.locator('[data-card="top"]')).toHaveCount(1);
+  await expect(page.getByRole("button")).toHaveText(["A little", "Some", "A lot", "Undo"]);
 });
 
 test("Quicksand is served from the page's own folder", async ({ page }) => {
@@ -88,7 +76,8 @@ test("Quicksand is served from the page's own folder", async ({ page }) => {
     if (r.resourceType() === "font") fonts.push(new URL(r.url()).pathname);
   });
   await page.goto("/values-game/");
-  await page.evaluate(() => document.fonts.ready);
+  // The first card shows no 400 text: load each weight, as a later screen would.
+  await page.evaluate(() => Promise.all(["400", "600", "700"].map((w) => document.fonts.load(`${w} 17px Quicksand`))));
   expect(await page.evaluate(() => ["400", "600", "700"].every((w) => document.fonts.check(`${w} 17px Quicksand`)))).toBe(true);
   expect(await page.getByRole("heading", { level: 1 }).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Quicksand"?,/);
   expect(fonts.length).toBeGreaterThan(0);
@@ -116,27 +105,4 @@ test("the home page links to the Values game in both of its page lists", async (
   await page.locator("#main_content").getByRole("link", { name: "Values game" }).click();
   await expect(page).toHaveURL(/\/values-game\/$/);
   await expect(page).toHaveTitle("Values game");
-});
-
-// Starts a Run on the whole PREFERENCE Shortlist: the Matchup shows Choice 1.
-async function startLongRun(page) {
-  await page.goto("/values-game/");
-  for (const value of PREFERENCE) await page.getByRole("button", { name: value, exact: true }).click();
-  await page.getByRole("button", { name: "Start" }).click();
-  await expect(page.getByText(`Choice 1 · at most ${AT_MOST_FOR_10}`)).toBeVisible();
-}
-
-test("a double-click on a Matchup card makes one choice, not two", async ({ page }) => {
-  await startLongRun(page);
-  await page.locator("[data-choice]").first().dblclick();
-  await expect(page.getByText(`Choice 2 · at most ${AT_MOST_FOR_10}`)).toBeVisible();
-});
-
-test("holding Enter on a Matchup card makes one choice, not one per repeat", async ({ page }) => {
-  await startLongRun(page);
-  await expect(page.locator("[data-choice]").first()).toBeFocused();
-  // The first keydown, then 5 repeats while the key is held.
-  for (let i = 0; i < 6; i++) await page.keyboard.down("Enter");
-  await page.keyboard.up("Enter");
-  await expect(page.getByText(`Choice 2 · at most ${AT_MOST_FOR_10}`)).toBeVisible();
 });

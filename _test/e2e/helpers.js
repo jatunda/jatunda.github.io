@@ -208,9 +208,6 @@ async function checkAxe(page, { include } = {}) {
 
 // The Values game (values-game/).
 
-// The one storage key the Values game writes: the saved Top 3.
-const VALUES_GAME_KEY = "values-game:top3";
-
 // The Values game specs' harness: registers a beforeEach that aborts and
 // counts every request outside the page's own origin and collects console
 // errors, and an afterEach that expects none of either. Returns the
@@ -236,11 +233,23 @@ function guardValuesGame(test) {
   return seen;
 }
 
-// The Value a chooser with this preference (a list, best first) picks
-// from the Matchup shown: the one earlier in the list.
-async function pickByPreference(page, preference) {
-  const [a, b] = (await page.locator("[data-choice]").allTextContents()).map((t) => t.trim());
-  return preference.indexOf(a) < preference.indexOf(b) ? a : b;
+// The Values game's Piles, by the names of their answer buttons.
+const PILE_BUTTONS = { little: "A little", some: "Some", lot: "A lot" };
+
+// The Value on the Sort's current card.
+async function currentCard(page) {
+  return (await page.locator('[data-card="top"]').textContent()).trim();
 }
 
-module.exports = { VALUES_GAME_KEY, guardValuesGame, pickByPreference, checkAxe, CAP_18, NO_SET_15, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };
+// Answers n cards of the Sort (by default all 72), each by reading the
+// current card's Value and tapping the answer pileOf(value) gives:
+// "little", "some" or "lot". A test makes its Run's route certain by
+// putting exactly the Values it wants in "lot".
+async function sortCards(page, pileOf, n = 72) {
+  for (let k = 0; k < n; k++) {
+    const value = await currentCard(page);
+    await page.getByRole("button", { name: PILE_BUTTONS[pileOf(value)], exact: true }).click();
+  }
+}
+
+module.exports = { guardValuesGame, currentCard, sortCards, checkAxe, CAP_18, NO_SET_15, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };
