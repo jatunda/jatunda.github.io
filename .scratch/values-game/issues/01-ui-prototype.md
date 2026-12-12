@@ -29,6 +29,8 @@ Waiting for the owner's feedback.
 
 **Round 2** (prototype `bd62bbd`): the owner asked for softer colours and fonts that suit a values game, and for the Shortlist instruction to say only "Pick any values that resonate with you." Look C kept; three soft palettes (Sage & clay, Lavender & peach, Sky & sand), each with a dark version, and a font menu (Nunito, Quicksand, DM Sans, Fraunces titles with Nunito, Figtree). Same link. Waiting for the owner's pick. The **Look** decision's colours and font are open until then.
 
+**Round 3** (prototype `3428f2a`): the owner chose **Quicksand** and asked for a **light-mode** palette, with ten to compare. Ten light palettes (each text colour 4.5:1 or more), with an overview of all ten (the screen menu's "All 10 palettes") and ‹ › to try each across the whole page. Same link. Waiting for the owner's pick. Note: light mode only drops the dark theme the spec had planned; confirm with the owner.
+
 ## Answer
 
 Look C ("Cards") for every screen; see the spec's **Look** decision. Prototype: branch `prototype/values-game-ui`, commit `dff8b01`.
