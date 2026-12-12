@@ -1,6 +1,6 @@
 # 01: UI prototype and owner feedback
 
-Status: resolved
+Status: claimed
 
 Parent: `.scratch/values-game/spec.md`
 
@@ -26,6 +26,8 @@ The chosen look is then written down where the build tickets will read it. It go
 Waiting for the owner's feedback.
 
 **Round 1 verdict:** the owner picked **look C ("Cards") for every screen**, with no changes. It is written into the spec's **Look** decision. Screenshots at the `phone` and `laptop` sizes from `sizes.js` are in `.scratch/values-game/look/`. One addition made while recording it: Figtree is served from the page's own folder, to keep ticket 05's "no outside requests".
+
+**Round 2** (prototype `bd62bbd`): the owner asked for softer colours and fonts that suit a values game, and for the Shortlist instruction to say only "Pick any values that resonate with you." Look C kept; three soft palettes (Sage & clay, Lavender & peach, Sky & sand), each with a dark version, and a font menu (Nunito, Quicksand, DM Sans, Fraunces titles with Nunito, Figtree). Same link. Waiting for the owner's pick. The **Look** decision's colours and font are open until then.
 
 ## Answer
 
