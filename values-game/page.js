@@ -8,6 +8,8 @@
 
   const VG = window.ValuesGame;
   const VALUES = window.VALUES_LIST;
+  // The size of a Top 10.
+  const GOAL = VG.GOAL;
   const app = document.getElementById("app");
   // Says the Sort's new card to a screen reader (the card itself is
   // redrawn with each answer, and with each Undo or Back to it).
@@ -395,7 +397,7 @@
   // brought back by a tap (focus follows it to its new place).
   function drawPare() {
     const left = run.cols.flat().length;
-    const atTen = left === 10;
+    const atTen = left === GOAL;
     // At 10 the 10 look picked and refuse taps, announced as unavailable
     // (aria-disabled, so each keeps its focus).
     // After letting one go, focus moves to the tile that now fills its
@@ -428,7 +430,7 @@
     if (run.letGo.length) out.push(...tileGroup("group-let-go", "Let go", run.letGo.map((v) => tile(v, "let-go", () => act(() => VG.bringBack(run, v), () => tileFor(v))))));
     const go = button("primary", "Continue", () => act(() => VG.toContinue(run)));
     go.disabled = !atTen;
-    out.push(foot([el("p", { class: "count", text: atTen ? "Your 10" : `${left} left · let go of ${left - 10} more` })], [go]));
+    out.push(foot([el("p", { class: "count", text: atTen ? "Your 10" : `${left} left · let go of ${left - GOAL} more` })], [go]));
     return out;
   }
 
@@ -448,12 +450,11 @@
   // The tile on screen for value, to keep focus on it after a redraw.
   const tileFor = (value) => [...app.querySelectorAll(".tile")].find((t) => t.textContent === value);
 
-  // Make it 10 (the Top-up): A lot, then Some, and A little when those
-  // two make fewer than 10 (the logic module offers it then); each tile a
-  // toggle.
+  // Make it 10 (the Top-up): the Values the logic module offers, in
+  // groups, A lot, then Some, then A little; each tile a toggle.
   function drawTopup() {
     const have = run.chosen.length;
-    const done = have === 10;
+    const done = have === GOAL;
     // At 10, the tiles not picked close.
     const pickTile = (v) => {
       const on = run.chosen.includes(v);
@@ -462,25 +463,25 @@
       t.disabled = done && !on;
       return t;
     };
-    const inPile = (pile) => run.values.filter((v) => run.pile[v] === pile);
+    const offered = VG.offered(run);
     const groups = [
       ["lot", "Matter a lot"],
       ["some", "Matter some"],
+      ["little", "Matter a little"],
     ];
-    if (inPile("lot").length + inPile("some").length < 10) groups.push(["little", "Matter a little"]);
     const out = [
       stepLabel("Step 2 of 4"),
       el("h1", { class: "screen-title", text: "Make it 10" }),
       el("p", { class: "muted", text: "Your top values are already picked. Add more until you have 10." }),
     ];
     for (const [pile, label] of groups) {
-      const values = inPile(pile);
+      const values = offered.filter((v) => run.pile[v] === pile);
       // At 10, the picked ones glow (the stylesheet's .complete).
       if (values.length) out.push(...tileGroup(`group-${pile}`, label, values.map(pickTile), done ? "tiles complete" : "tiles"));
     }
     const go = button("primary", "Continue", () => act(() => VG.toContinue(run)));
     go.disabled = !done;
-    out.push(foot([el("p", { class: "count", text: done ? "Your 10" : `${have} of 10 · add ${10 - have} more` })], [go]));
+    out.push(foot([el("p", { class: "count", text: done ? "Your 10" : `${have} of ${GOAL} · add ${GOAL - have} more` })], [go]));
     return out;
   }
 
@@ -508,7 +509,7 @@
     if (run.ranked.length) out.push(el("ol", { class: "placed", "aria-label": "Placed so far" }, ...run.ranked.map(rankedItem)));
     // Focus moves to the first tile left.
     const tiles = left.map((v) => tile(v, "", () => act(() => VG.place(run, v), () => app.querySelector(".tile"))));
-    out.push(el("div", { class: "tiles" }, ...tiles), foot([el("p", { class: "count", text: `${run.ranked.length} of 10 placed` })], []));
+    out.push(el("div", { class: "tiles" }, ...tiles), foot([el("p", { class: "count", text: `${run.ranked.length} of ${GOAL} placed` })], []));
     return out;
   }
 

@@ -168,5 +168,5 @@
     return saved;
   }
 
-  return { startRun, answer, letGo, bringBack, toggle, toContinue, startOrder, place, top10ToText, top10FromText };
+  return { GOAL, startRun, answer, letGo, bringBack, toggle, offered, toContinue, startOrder, place, top10ToText, top10FromText };
 });
