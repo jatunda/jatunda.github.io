@@ -161,7 +161,7 @@ for (const [size, columns] of [
   [SIZES.phone, 2],
   [SIZES.desktop, 4],
 ])
-  test(`the Values are dealt into ${columns} columns at ${size.width}x${size.height}`, async ({ page }) => {
+  test(`the Values are dealt into ${columns} columns at ${label(size)}`, async ({ page }) => {
     await page.setViewportSize(size);
     await openPare(page);
     const lefts = await kept(page).evaluateAll((ts) => ts.map((t) => Math.round(t.getBoundingClientRect().left)));

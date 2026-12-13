@@ -35,6 +35,7 @@ async function expectTop10(page, name, ranked) {
   await expect(items).toHaveCount(10);
   for (const [i, v] of ranked.entries()) await expect(items.nth(i)).toHaveAccessibleName(`${i + 1}. ${v}`);
   await expect(button(page, "Try again")).toBeVisible();
+  await expect(page.locator(".foot .undo")).toBeDisabled();
 }
 
 const A = ["Family", "Honesty", "Love", "Health", "Kindness", "Integrity", "Growth", "Compassion", "Humor", "Curiosity"];
@@ -45,7 +46,6 @@ test("after a finished Run, reloading shows Your last top 10 in the same order, 
   await finishRun(page, A);
   await page.reload();
   await expectTop10(page, "Your last top 10", A);
-  await expect(page.locator(".foot .undo")).toBeDisabled();
 });
 
 const storage = (page) => page.evaluate(() => ({ ...localStorage }));
