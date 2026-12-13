@@ -135,6 +135,15 @@ test("at 10 the 10 look picked and a tap on one changes nothing; Continue is ena
   await expect(button(page, LOT[9])).not.toHaveAttribute("aria-disabled", "true");
 });
 
+test("the kept tiles are a group named Matter a lot, and Your 10 at 10, so a screen reader hears the 10 are picked", async ({ page }) => {
+  await openPare(page);
+  await expect(page.getByRole("group", { name: "Matter a lot", exact: true }).getByRole("button")).toHaveCount(16);
+  await tapInTurn(page, LOT.slice(0, 6));
+  await expect(count(page)).toHaveText("Your 10");
+  await expect(page.getByRole("group", { name: "Your 10", exact: true }).getByRole("button")).toHaveText(await kept(page).allTextContents());
+  await expect(page.getByRole("group", { name: "Your 10", exact: true }).getByRole("button")).toHaveCount(10);
+});
+
 test("a disabled Continue looks greyed, not like the enabled one", async ({ page }) => {
   await openPare(page);
   const colours = () => button(page, "Continue").evaluate((b) => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color]);

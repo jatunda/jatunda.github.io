@@ -414,7 +414,9 @@
       if (atTen || holding) t.setAttribute("aria-disabled", "true");
       return t;
     };
-    const cols = el("div", { class: atTen ? "cols complete" : "cols", style: `grid-template-columns: repeat(${run.cols.length}, minmax(0, 1fr))` }, ...run.cols.map((col, c) => el("div", { class: "col" }, ...col.map((v, row) => keptTile(v, row, c)))));
+    // The columns are one group, named "Your 10" at 10, so a screen
+    // reader hears the 10 are picked and not only unavailable.
+    const cols = el("div", { class: atTen ? "cols complete" : "cols", role: "group", "aria-label": atTen ? "Your 10" : "Matter a lot", style: `grid-template-columns: repeat(${run.cols.length}, minmax(0, 1fr))` }, ...run.cols.map((col, c) => el("div", { class: "col" }, ...col.map((v, row) => keptTile(v, row, c)))));
     const out = [
       stepLabel("Step 2 of 4"),
       el("h1", { class: "screen-title", text: "Narrow it to 10" }),
