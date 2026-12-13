@@ -130,6 +130,24 @@ async function openLongTopup(page) {
   await motionSettled(page);
 }
 
+test(`Tab through Make it 10 at ${label(SIZES.phoneSmall)}: each focused tile ends fully above the foot`, async ({ page }) => {
+  await page.setViewportSize(SIZES.phoneSmall);
+  await openLongTopup(page);
+  const tiles = await page.locator(".tile").count();
+  expect(tiles).toBe(72);
+  const hidden = [];
+  for (let i = 0; i < tiles; i++) {
+    await page.keyboard.press("Tab");
+    const [name, top, bottom, footTop] = await page.evaluate(() => {
+      const box = document.activeElement.getBoundingClientRect();
+      return [document.activeElement.classList.contains("tile") ? document.activeElement.textContent : "", box.top, box.bottom, document.querySelector(".foot").getBoundingClientRect().top];
+    });
+    expect(name, `Tab ${i + 1} reaches a tile`).toBeTruthy();
+    if (top < 0 || bottom > footTop) hidden.push(`${name}: ${top}..${bottom}, foot at ${footTop}`);
+  }
+  expect(hidden).toEqual([]);
+});
+
 test(`a taller foot (large text) still lets Make it 10's last tile scroll clear of it at ${label(SIZES.phoneSmall)}`, async ({ page }) => {
   await page.setViewportSize(SIZES.phoneSmall);
   await openLongTopup(page);

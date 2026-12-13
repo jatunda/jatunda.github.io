@@ -320,8 +320,10 @@
 
   // Scrolling to a focused control (Tab) keeps it above the fixed foot:
   // the stylesheet pads the page's scrolling at the foot by the foot's
-  // height, kept here. One observer, moved to each new foot.
-  const footObserver = new ResizeObserver(([entry]) => document.documentElement.style.setProperty("--foot-height", `${entry.target.getBoundingClientRect().height}px`));
+  // height, kept here, rounded up to a whole pixel (scrolling is by whole
+  // pixels, so a fraction left a focused tile a fraction under the foot).
+  // One observer, moved to each new foot.
+  const footObserver = new ResizeObserver(([entry]) => document.documentElement.style.setProperty("--foot-height", `${Math.ceil(entry.target.getBoundingClientRect().height)}px`));
   function keepClearOf(foot) {
     footObserver.disconnect();
     footObserver.observe(foot);
