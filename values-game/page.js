@@ -171,15 +171,28 @@
     }
   }
 
+  // A copy of node for motion to move or fade: drawn over the page at
+  // box (node's box in the window), hidden from screen readers and taps,
+  // and no longer a tile or card the page finds. Added to parent: in the
+  // screen it scrolls with the page; on the body it stays where it is in
+  // the window.
+  function ghostOf(node, box, parent) {
+    const copy = node.cloneNode(true);
+    copy.removeAttribute("data-key");
+    copy.removeAttribute("data-card");
+    copy.setAttribute("aria-hidden", "true");
+    copy.inert = true;
+    const fixed = parent === document.body;
+    const [x, y] = fixed ? [0, 0] : [scrollX, scrollY];
+    Object.assign(copy.style, { position: fixed ? "fixed" : "absolute", left: `${box.left + x}px`, top: `${box.top + y}px`, width: `${box.width}px`, height: `${box.height}px`, margin: 0, pointerEvents: "none", zIndex: 1 });
+    parent.append(copy);
+    return copy;
+  }
+
   // The let-go tile's fade: a copy of it (of tile, at box) fades out where
   // it was, over the new screen, while the kept tiles ignore taps.
   function fadeOutInPlace(tile, box, still) {
-    const copy = tile.cloneNode(true);
-    copy.removeAttribute("data-key");
-    copy.setAttribute("aria-hidden", "true");
-    copy.inert = true;
-    Object.assign(copy.style, { position: "absolute", left: `${box.left + scrollX}px`, top: `${box.top + scrollY}px`, width: `${box.width}px`, height: `${box.height}px`, margin: 0, pointerEvents: "none", zIndex: 1 });
-    app.append(copy);
+    const copy = ghostOf(tile, box, app);
     copy
       .animate(still ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(0.94)" }], { duration: MOTION.letGoFade, easing: "ease" })
       .finished.then(() => {
@@ -194,12 +207,8 @@
   // reduced motion the copy fades out over the new card. The copy lives
   // outside the screen, so further answers redraw without stopping it.
   function toss(card, box, pile) {
-    const ghost = card.cloneNode(true);
-    ghost.removeAttribute("data-card");
-    ghost.setAttribute("aria-hidden", "true");
+    const ghost = ghostOf(card, box, document.body);
     ghost.classList.add("toss");
-    Object.assign(ghost.style, { position: "fixed", left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, margin: 0, pointerEvents: "none", zIndex: 1 });
-    document.body.append(ghost);
     const gone = () => ghost.remove();
     if (reducedMotion.matches) {
       ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MOTION.fade, easing: "ease" }).finished.then(gone);
