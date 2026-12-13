@@ -1,6 +1,6 @@
 # 01: Sort to Top 10, the straight path
 
-Status: ready-for-agent
+Status: resolved
 
 Parent: `.scratch/values-game-flow/spec.md`
 

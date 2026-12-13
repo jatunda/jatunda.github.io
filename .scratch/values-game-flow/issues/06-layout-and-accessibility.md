@@ -1,6 +1,6 @@
 # 06: Layout and accessibility
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 04, 05
 
 Parent: `.scratch/values-game-flow/spec.md`

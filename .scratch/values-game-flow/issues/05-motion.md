@@ -1,6 +1,6 @@
 # 05: Motion
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 02, 03
 
 Parent: `.scratch/values-game-flow/spec.md`

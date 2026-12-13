@@ -1,6 +1,6 @@
 # 04: Saved Top 10
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 01
 
 Parent: `.scratch/values-game-flow/spec.md`
