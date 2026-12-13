@@ -4,14 +4,12 @@
 // outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, button, heading } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
 guardValuesGame(test);
 
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
 const under = (page) => page.locator('[data-card="under"]');
 const fillWidth = (page) => page.locator(".progress-fill").evaluate((el) => el.getBoundingClientRect().width);
 

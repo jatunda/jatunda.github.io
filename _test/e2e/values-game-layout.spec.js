@@ -8,16 +8,12 @@
 // outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES, label } = require("./sizes");
-const { guardValuesGame, sortCards, tapInTurn, motionSettled, checkAxe } = require("./helpers");
+const { guardValuesGame, sortCards, tapInTurn, motionSettled, checkAxe, TEN, button, heading } = require("./helpers");
 
 // The content column's maximum width, 40rem at the page's 16px root.
 const COLUMN_MAX = 640;
 
 guardValuesGame(test);
-
-const TEN = ["Humor", "Curiosity", "Growth", "Compassion", "Kindness", "Honesty", "Integrity", "Health", "Family", "Love"];
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
 
 // Every screen of a Run, each reached from a fresh page: its name, and how to get there.
 const SCREENS = {

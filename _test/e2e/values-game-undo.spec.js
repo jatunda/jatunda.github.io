@@ -5,19 +5,13 @@
 // the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards, tapInTurn } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, tapInTurn, TEN, button, heading, undoBack } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
 guardValuesGame(test);
 
-const TEN = ["Humor", "Curiosity", "Growth", "Compassion", "Kindness", "Honesty", "Integrity", "Health", "Family", "Love"];
 const straight = (v) => (TEN.includes(v) ? "lot" : "little");
-
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
-// The Undo/Back button, whatever it reads.
-const undoBack = (page) => page.locator(".foot").getByRole("button", { name: /^(Undo|Back)$/ });
 
 test("Undo on the Sort takes back the last answer, and is disabled on the first card", async ({ page }) => {
   await page.goto("/values-game/");

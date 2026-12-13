@@ -236,6 +236,17 @@ function guardValuesGame(test) {
 // The Values game's Piles, by the names of their answer buttons.
 const PILE_BUTTONS = { little: "A little", some: "Some", lot: "A lot" };
 
+// The Values game's 10 for a straight path: a Run with exactly these in
+// A lot goes from the Sort to Your 10.
+const TEN = ["Humor", "Curiosity", "Growth", "Compassion", "Kindness", "Honesty", "Integrity", "Health", "Family", "Love"];
+
+// The Values game's button named name, its screen's heading (its one h1),
+// its foot's count line, and its Undo/Back button, whatever it reads.
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
+const count = (page) => page.locator(".foot .count");
+const undoBack = (page) => page.locator(".foot").getByRole("button", { name: /^(Undo|Back)$/ });
+
 // The Value on the Sort's current card.
 async function currentCard(page) {
   return (await page.locator('[data-card="top"]').textContent()).trim();
@@ -257,6 +268,15 @@ async function sortCards(page, pileOf, n = 72) {
 // page comes to rest.
 const motionSettled = (page) => page.waitForFunction(() => document.getAnimations().length === 0);
 
+// Sorts every card, the Values in lot in A lot and the rest in Some, and
+// opens Narrow it to 10, at rest.
+async function openPare(page, lot) {
+  await page.goto("/values-game/");
+  await sortCards(page, (v) => (lot.includes(v) ? "lot" : "some"));
+  await expect(heading(page, "Narrow it to 10")).toBeVisible();
+  await motionSettled(page);
+}
+
 // Taps the buttons named in names in turn, as a visitor who lets each
 // glide end: the page still first, so Playwright does not wait out a
 // moving tile on its slower retries (about 0.9s a tap, not 0.5s).
@@ -267,4 +287,4 @@ async function tapInTurn(page, names) {
   }
 }
 
-module.exports = { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, checkAxe, CAP_18, NO_SET_15, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };
+module.exports = { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, checkAxe, PILE_BUTTONS, TEN, button, heading, count, undoBack, openPare, CAP_18, NO_SET_15, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };

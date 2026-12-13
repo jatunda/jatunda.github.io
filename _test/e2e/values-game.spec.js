@@ -4,7 +4,7 @@
 // no console errors and no request outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards, tapInTurn } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, tapInTurn, TEN, button, heading } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
@@ -12,11 +12,7 @@ guardValuesGame(test);
 
 const VALUES = require("../../values-game/values.js");
 // The 10 this test's visitor cares about a lot, in the list's own order.
-const TEN = ["Humor", "Curiosity", "Growth", "Compassion", "Kindness", "Honesty", "Integrity", "Health", "Family", "Love"];
 const straight = (v) => (TEN.includes(v) ? "lot" : "some");
-
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
 
 test("a full Run with exactly 10 in A lot ends on Your top 10 in the tapped order; Try again opens a fresh first card", async ({ page }) => {
   await page.goto("/values-game/");

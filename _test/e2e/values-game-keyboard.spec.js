@@ -6,16 +6,11 @@
 // no request outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, currentCard, motionSettled } = require("./helpers");
+const { guardValuesGame, currentCard, motionSettled, PILE_BUTTONS, TEN, button, heading } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
 guardValuesGame(test);
-
-const PILE_BUTTONS = { little: "A little", some: "Some", lot: "A lot" };
-const TEN = ["Humor", "Curiosity", "Growth", "Compassion", "Kindness", "Honesty", "Integrity", "Health", "Family", "Love"];
-const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
-const button = (page, name) => page.getByRole("button", { name, exact: true });
 
 // The focused element's text, or "BODY" when focus is on the page body.
 const focused = (page) => page.evaluate(() => (document.activeElement === document.body ? "BODY" : document.activeElement.textContent.trim()));

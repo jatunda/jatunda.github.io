@@ -7,7 +7,7 @@
 // console errors and no request outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, button, heading, count, openPare } = require("./helpers");
 
 test.use({ viewport: SIZES.phone, reducedMotion: "no-preference" });
 
@@ -16,10 +16,6 @@ guardValuesGame(test);
 const VALUES = require("../../values-game/values.js");
 const LOT = VALUES.slice(20, 36);
 const sorter = (v) => (LOT.includes(v) ? "lot" : "some");
-
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
-const count = (page) => page.locator(".foot .count");
 
 // Taps the button named name inside the page and returns, at once, the
 // animations that are then running: each as the CSS properties it
@@ -55,16 +51,8 @@ test("several taps within one toss all count: the card number advances by the nu
   expect(await currentCard(page)).toBe(first);
 });
 
-// Sorts every card, LOT in A lot, and opens Narrow it to 10, at rest.
-async function openPare(page) {
-  await page.goto("/values-game/");
-  await sortCards(page, sorter);
-  await expect(heading(page, "Narrow it to 10")).toBeVisible();
-  await motionSettled(page);
-}
-
 test("a let-go starts motion: the tile fades out, and the column closing up moves", async ({ page }) => {
-  await openPare(page);
+  await openPare(page, LOT);
   const running = (await tapAndLook(page, LOT[2])).flat();
   expect(running).toContain("opacity");
   expect(running).toContain("transform");
@@ -72,7 +60,7 @@ test("a let-go starts motion: the tile fades out, and the column closing up move
 });
 
 test("during the let-go fade a second tap on a kept Value changes nothing; after it, a tap lets go", async ({ page }) => {
-  await openPare(page);
+  await openPare(page, LOT);
   // Both taps inside the 400ms fade, the second on the tile now on screen.
   const left = await page.evaluate(([a, b]) => {
     const tile = (v) => [...document.querySelectorAll(".cols .tile")].find((t) => t.textContent === v);
@@ -149,7 +137,7 @@ test("while a screen fades out, taps on it are ignored: a second answer to the l
 test("a tap during a glide first finishes it: a tile the tap does not move is in its new place at once", async ({ page }) => {
   // A desktop window: 4 columns, and nothing here scrolls the page.
   await page.setViewportSize(SIZES.desktop);
-  await openPare(page);
+  await openPare(page, LOT);
   // Let LOT[2] (third column) and LOT[3] (fourth) go: 4, 4, 3 and 3 kept.
   await button(page, LOT[2]).click();
   await button(page, LOT[3]).click();

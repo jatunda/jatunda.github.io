@@ -6,7 +6,7 @@
 // outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, button, heading, count, undoBack } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
@@ -14,11 +14,8 @@ guardValuesGame(test);
 
 const VALUES = require("../../values-game/values.js");
 
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
 // The tiles under a group's label, by the label's text.
 const group = (page, name) => page.getByRole("group", { name, exact: true }).getByRole("button");
-const count = (page) => page.locator(".foot .count");
 
 // A sorter: lot in A lot, some in Some, the rest in A little.
 const sorter = (lot, some) => (v) => (lot.includes(v) ? "lot" : some.includes(v) ? "some" : "little");
@@ -116,7 +113,6 @@ test("at 10 the unpicked tiles are disabled, the picked ones glow with a tick, a
 });
 
 test("Undo takes back each tap on Make it 10, and Back from its first screen returns to the last card", async ({ page }) => {
-  const undoBack = (page) => page.locator(".foot").getByRole("button", { name: /^(Undo|Back)$/ });
   await page.goto("/values-game/");
   await sortCards(page, sorter(LOT6, SOME), 71);
   const last = await currentCard(page);

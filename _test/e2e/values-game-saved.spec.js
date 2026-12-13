@@ -4,7 +4,7 @@
 // console errors and no request outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, sortCards, tapInTurn } = require("./helpers");
+const { guardValuesGame, sortCards, tapInTurn, button, heading } = require("./helpers");
 const VG = require("../../values-game/logic.js");
 
 test.use({ viewport: SIZES.phone });
@@ -14,8 +14,6 @@ guardValuesGame(test);
 // The one storage key the page uses.
 const KEY = "values-game:top10";
 
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
 const firstCard = (page) => heading(page, "How much does this matter to you?");
 
 // A whole Run on the straight path: exactly ten in A lot, then tapped

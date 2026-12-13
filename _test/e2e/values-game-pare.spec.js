@@ -6,7 +6,7 @@
 // page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES, label } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, button, heading, count, undoBack, openPare } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
@@ -17,22 +17,12 @@ const VALUES = require("../../values-game/values.js");
 const LOT = VALUES.slice(20, 36);
 const sorter = (v) => (LOT.includes(v) ? "lot" : "some");
 
-const button = (page, name) => page.getByRole("button", { name, exact: true });
-const heading = (page, name) => page.getByRole("heading", { level: 1, name, exact: true });
-const count = (page) => page.locator(".foot .count");
 // The kept tiles, in the columns, and the greyed ones under "Let go".
 const kept = (page) => page.locator(".cols").getByRole("button");
 const letGoGroup = (page) => page.getByRole("group", { name: "Let go" });
 
-// Sorts every card, LOT in A lot, and opens Narrow it to 10.
-async function openPare(page) {
-  await page.goto("/values-game/");
-  await sortCards(page, sorter);
-  await expect(heading(page, "Narrow it to 10")).toBeVisible();
-}
-
 test("a Run with 16 in A lot narrows to 10, continues to Your 10, and ends on a Top 10 of only those 10", async ({ page }) => {
-  await openPare(page);
+  await openPare(page, LOT);
   await expect(page.getByText("Step 2 of 4", { exact: true })).toBeVisible();
   await expect(page.getByText("These all matter a lot to you. Tap one to let it go, until 10 are left. Tap a greyed one to bring it back.", { exact: true })).toBeVisible();
   expect((await kept(page).allTextContents()).sort()).toEqual([...LOT].sort());
@@ -62,7 +52,7 @@ test("a Run with 16 in A lot narrows to 10, continues to Your 10, and ends on a 
 });
 
 test("a greyed Value brought back returns to the end of the shortest column, and the count follows every tap", async ({ page }) => {
-  await openPare(page);
+  await openPare(page, LOT);
   // Two columns on a phone: LOT's even ones in the first, odd in the second.
   const column = (c) => page.locator(".col").nth(c).getByRole("button");
   await expect(column(0)).toHaveText(LOT.filter((_, k) => k % 2 === 0));
@@ -95,7 +85,7 @@ const look = (locator) =>
 const PLUM = "rgb(156, 61, 107)";
 
 test("at 10 the 10 look picked and a tap on one changes nothing; Continue is enabled only at 10", async ({ page }) => {
-  await openPare(page);
+  await openPare(page, LOT);
   const notPicked = await look(kept(page).first());
   expect(notPicked.edge).not.toBe(PLUM);
   expect(notPicked.shadow).toBe("none");
@@ -136,7 +126,7 @@ test("at 10 the 10 look picked and a tap on one changes nothing; Continue is ena
 });
 
 test("the kept tiles are a group named Matter a lot, and Your 10 at 10, so a screen reader hears the 10 are picked", async ({ page }) => {
-  await openPare(page);
+  await openPare(page, LOT);
   await expect(page.getByRole("group", { name: "Matter a lot", exact: true }).getByRole("button")).toHaveCount(16);
   await tapInTurn(page, LOT.slice(0, 6));
   await expect(count(page)).toHaveText("Your 10");
@@ -145,7 +135,7 @@ test("the kept tiles are a group named Matter a lot, and Your 10 at 10, so a scr
 });
 
 test("a disabled Continue looks greyed, not like the enabled one", async ({ page }) => {
-  await openPare(page);
+  await openPare(page, LOT);
   const colours = () => button(page, "Continue").evaluate((b) => [getComputedStyle(b).backgroundColor, getComputedStyle(b).color]);
   await expect(button(page, "Continue")).toBeDisabled();
   const off = await colours();
@@ -163,7 +153,7 @@ for (const [size, columns] of [
 ])
   test(`the Values are dealt into ${columns} columns at ${label(size)}`, async ({ page }) => {
     await page.setViewportSize(size);
-    await openPare(page);
+    await openPare(page, LOT);
     const lefts = await kept(page).evaluateAll((ts) => ts.map((t) => Math.round(t.getBoundingClientRect().left)));
     expect(new Set(lefts).size).toBe(columns);
     // Each at least 9rem (144px) wide.
@@ -172,7 +162,7 @@ for (const [size, columns] of [
 
 test(`turned from ${label(SIZES.landscapeWide)} to ${label(SIZES.phoneTall)} mid Narrow it to 10, its 4 columns stay, their tiles shrink, and the page does not scroll sideways`, async ({ page }) => {
   await page.setViewportSize(SIZES.landscapeWide);
-  await openPare(page);
+  await openPare(page, LOT);
   const columns = () => kept(page).evaluateAll((ts) => new Set(ts.map((t) => Math.round(t.getBoundingClientRect().left))).size);
   expect(await columns()).toBe(4);
   await page.setViewportSize(SIZES.phoneTall);
@@ -184,8 +174,6 @@ test(`turned from ${label(SIZES.landscapeWide)} to ${label(SIZES.phoneTall)} mid
     expect(box.width).toBeGreaterThanOrEqual(44);
   }
 });
-
-const undoBack = (page) => page.locator(".foot").getByRole("button", { name: /^(Undo|Back)$/ });
 
 test("Undo takes back a let-go and a bring-back; Back from Narrow it to 10 returns to the last card", async ({ page }) => {
   await page.goto("/values-game/");
@@ -227,7 +215,7 @@ test("Undo takes back a let-go and a bring-back; Back from Narrow it to 10 retur
 });
 
 test("focus after letting go moves to the tile now in that place, or the column's last; after bringing back, to that tile", async ({ page }) => {
-  await openPare(page);
+  await openPare(page, LOT);
   const column = (c) => page.locator(".col").nth(c).getByRole("button");
   // [0 2 4 ... 14] [1 3 ... 15]: letting 4 go, 6 takes its place.
   await button(page, LOT[4]).focus();
