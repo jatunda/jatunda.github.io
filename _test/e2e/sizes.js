@@ -20,14 +20,14 @@ const SIZES = {
   phoneNarrow: size(360, 740, "the common Android width, the narrowest common phone: no sideways scroll, tap targets of 44px"),
   phoneShort: size(375, 667, "iPhone SE 2nd/3rd gen, the shortest common phone: Complete the Card fits without scrolling (QA: its board scrolled inside)"),
   phone: size(375, 740, "the everyday phone: 3 columns, the compact top bar, Full Game planned for 18 cards"),
-  phoneTall: size(390, 844, "iPhone 12 to 15: a tall phone; the rotation from landscapeWide during Game over (QA: cards ran off the board)"),
+  phoneTall: size(390, 844, "iPhone 12 to 15: a tall phone; the rotation from landscapeWide during Game over (QA: cards ran off the board); the Values game's turn mid Narrow it to 10 (review: its 4 columns scrolled sideways)"),
   // Phones on their side: under 520px tall, so the compact top bar.
   landscapeSmall: size(568, 320, "iPhone SE on its side: most Drills scroll (Find a Set and Set or No Set fit at Easy, with 48px cards); Complete the Card scrolls the page, not the board (QA)"),
   landscapeShort: size(740, 340, "a phone on its side with the browser's bars: the page scrolls, and a new layout keeps the scroll position (QA: Next went off screen)"),
   landscapeAndroid: size(640, 360, "an Android phone on its side: Complete the Card scrolls the page, not the board (QA)"),
   landscape: size(740, 375, "a phone on its side, wider than the sidebar's 700px: still the compact bar (QA: the sidebar showed); Complete the Card scrolls (QA)"),
   landscapeNotch: size(812, 375, "iPhone X to 11 Pro on its side: the compact bar with every control in view (QA: the sidebar showed)"),
-  landscapeWide: size(844, 390, "iPhone 12 to 15 on its side: the rotation to phoneTall during Game over (QA: cards ran off the board)"),
+  landscapeWide: size(844, 390, "iPhone 12 to 15 on its side: the rotation to phoneTall during Game over (QA: cards ran off the board); the Values game's Narrow it to 10 opened with 4 columns before that turn"),
   // Very short windows: Complete the Card under about 300px tall cannot
   // show the Values, Hint line and buttons at once with 44px Values, nor
   // can most of these show 3 lines of 44px cards with them; the board
@@ -36,7 +36,7 @@ const SIZES = {
   veryShort: size(480, 260, "a very short window: Complete the Card grows its board (QA: Values covered); Reveal answer wraps the buttons and the page follows Next (QA)"),
   veryShortWide: size(568, 240, "a very short, wide window: Complete the Card grows its board, the tray left of the Values (QA: Values covered)"),
   veryShortTallest: size(653, 280, "just under 300px tall: Complete the Card still grows its board (QA: Values covered)"),
-  tiny: size(280, 400, "narrower than any phone (a split screen): every Drill scrolls at Hard (below it some fit, with 44 to 48px cards); Complete the Card's Value grid outgrows the window; Reveal answer wraps the buttons (QA)"),
+  tiny: size(280, 400, "narrower than any phone (a split screen): every Drill scrolls at Hard (below it some fit, with 44 to 48px cards); Complete the Card's Value grid outgrows the window; Reveal answer wraps the buttons (QA); the Values game's longest words overflowed Narrow it to 10 and Your 10 (QA)"),
   // Bigger windows.
   smallWindow: size(500, 400, "a small desktop window: Full Game's 21 cards may be under 44px (spec exception)"),
   tablet: size(768, 1024, "iPad upright: the sidebar on a tall window; Full Game growth moves the grid only as far as it must"),

@@ -240,6 +240,11 @@ const PILE_BUTTONS = { little: "A little", some: "Some", lot: "A lot" };
 // A lot goes from the Sort to Your 10.
 const TEN = ["Humor", "Curiosity", "Growth", "Compassion", "Kindness", "Honesty", "Integrity", "Health", "Family", "Love"];
 
+// The Values game's 16 for a Pare-down: a Run with these in A lot (in the
+// list's own order) and the rest in Some opens Narrow it to 10 with 16.
+const LOT = require("../../values-game/values.js").slice(20, 36);
+const pareSorter = (v) => (LOT.includes(v) ? "lot" : "some");
+
 // The Values game's button named name, its screen's heading (its one h1),
 // its foot's count line, and its Undo/Back button, whatever it reads.
 const button = (page, name) => page.getByRole("button", { name, exact: true });
@@ -287,4 +292,4 @@ async function tapInTurn(page, names) {
   }
 }
 
-module.exports = { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, checkAxe, PILE_BUTTONS, TEN, button, heading, count, undoBack, openPare, CAP_18, NO_SET_15, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };
+module.exports = { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, checkAxe, PILE_BUTTONS, TEN, LOT, pareSorter, button, heading, count, undoBack, openPare, CAP_18, NO_SET_15, completer, stackTheDeck, WORDS, parse, isSet, wrongTrioText, findTrio, hasSet, findPairs, cardKey, pressCard, givenCards, spreadCards, names, cardNames, levelButton, chooseDrill, readStats, hintButton, revealButton, reveal, pageScrolls, afterLayout, dealDone, WRONG_FLASH_MS, TOAST_MS, autoAdvance };

@@ -133,12 +133,6 @@ button:focus-visible {
   font-size: 18px;
 }
 
-/* A disabled Continue: greyed, like a disabled Undo. */
-.primary:disabled {
-  background: var(--line);
-  color: var(--soft);
-}
-
 .ghost {
   min-height: 48px;
   padding: 0 20px;
@@ -258,7 +252,9 @@ button:focus-visible {
   font-size: 16px;
 }
 
-.undo:disabled {
+/* A disabled Undo or Continue: greyed. */
+.undo:disabled,
+.primary:disabled {
   background: var(--line);
   color: var(--soft);
 }

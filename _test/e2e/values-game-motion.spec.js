@@ -7,15 +7,13 @@
 // console errors and no request outside the page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, button, heading, count, openPare } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, button, heading, count, openPare, LOT, pareSorter } = require("./helpers");
 
 test.use({ viewport: SIZES.phone, reducedMotion: "no-preference" });
 
 guardValuesGame(test);
 
 const VALUES = require("../../values-game/values.js");
-const LOT = VALUES.slice(20, 36);
-const sorter = (v) => (LOT.includes(v) ? "lot" : "some");
 
 // Taps the button named name inside the page and returns, at once, the
 // animations that are then running: each as the CSS properties it
@@ -86,7 +84,7 @@ test("Undo starts no motion: on the Sort, mid-toss, and on Narrow it to 10, mid-
   expect(await tapAndLook(page, "Undo")).toEqual([]);
   expect(await currentCard(page)).toBe(first);
 
-  await sortCards(page, sorter);
+  await sortCards(page, pareSorter);
   await expect(heading(page, "Narrow it to 10")).toBeVisible();
   await motionSettled(page);
   expect(await tapAndLook(page, LOT[2])).not.toEqual([]);
@@ -177,7 +175,7 @@ test.describe("under reduced motion", () => {
     test.slow();
     await page.addInitScript(noteMotion);
     await page.goto("/values-game/");
-    await sortCards(page, sorter);
+    await sortCards(page, pareSorter);
     await expect(heading(page, "Narrow it to 10")).toBeVisible();
     await motionSettled(page);
     // A let-go: the tiles that close up the column fade in at their new

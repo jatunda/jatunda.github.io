@@ -95,6 +95,9 @@ test("after Undo on the Sort, and Back to it, the polite live region says the ca
   // Back from Your 10 to the last card, then Undo to the one before it.
   await sortCards(page, straight, 71);
   await expect(heading(page, "Your 10")).toBeVisible();
+  // The region still holds the last card from its answer; empty it so that
+  // only Back writing the card on screen can pass the check after it.
+  await live.evaluate((region) => { region.textContent = ""; });
   await undoBack(page).click();
   await expect(page.getByText("72 of 72", { exact: true })).toBeVisible();
   await expect(live).toHaveText(await currentCard(page));

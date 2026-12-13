@@ -6,16 +6,11 @@
 // page's own origin.
 const { test, expect } = require("@playwright/test");
 const { SIZES, label } = require("./sizes");
-const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, button, heading, count, undoBack, openPare } = require("./helpers");
+const { guardValuesGame, currentCard, sortCards, motionSettled, tapInTurn, button, heading, count, undoBack, openPare, LOT, pareSorter } = require("./helpers");
 
 test.use({ viewport: SIZES.phone });
 
 guardValuesGame(test);
-
-const VALUES = require("../../values-game/values.js");
-// This test's visitor cares about these 16 a lot, in the list's own order.
-const LOT = VALUES.slice(20, 36);
-const sorter = (v) => (LOT.includes(v) ? "lot" : "some");
 
 // The kept tiles, in the columns, and the greyed ones under "Let go".
 const kept = (page) => page.locator(".cols").getByRole("button");
@@ -177,9 +172,9 @@ test(`turned from ${label(SIZES.landscapeWide)} to ${label(SIZES.phoneTall)} mid
 
 test("Undo takes back a let-go and a bring-back; Back from Narrow it to 10 returns to the last card", async ({ page }) => {
   await page.goto("/values-game/");
-  await sortCards(page, sorter, 71);
+  await sortCards(page, pareSorter, 71);
   const last = await currentCard(page);
-  await sortCards(page, sorter, 1);
+  await sortCards(page, pareSorter, 1);
   await expect(heading(page, "Narrow it to 10")).toBeVisible();
   const column = (c) => page.locator(".col").nth(c).getByRole("button");
   const before = [await column(0).allTextContents(), await column(1).allTextContents()];
