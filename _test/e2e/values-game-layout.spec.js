@@ -122,6 +122,28 @@ test(`a new screen opens at the top, its step label in view: Back from the foot 
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });
 
+// Make it 10 with all three groups, 72 tiles: the longest screen.
+async function openLongTopup(page) {
+  await page.goto("/values-game/");
+  await sortCards(page, (v) => (TEN.slice(0, 3).includes(v) ? "lot" : "little"));
+  await expect(heading(page, "Make it 10")).toBeVisible();
+  await motionSettled(page);
+}
+
+test(`a taller foot (large text) still lets Make it 10's last tile scroll clear of it at ${label(SIZES.phoneSmall)}`, async ({ page }) => {
+  await page.setViewportSize(SIZES.phoneSmall);
+  await openLongTopup(page);
+  // Large text makes the foot taller than main's fallback room for it (134px).
+  await page.addStyleTag({ content: ".foot, .foot * { font-size: 40px; }" });
+  const footHeight = await page.evaluate(() => document.querySelector(".foot").getBoundingClientRect().height);
+  expect(footHeight, "the foot is taller than the stylesheet's 134px fallback").toBeGreaterThan(150);
+  await expect.poll(() => page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    const tiles = document.querySelectorAll(".tile");
+    return tiles[tiles.length - 1].getBoundingClientRect().bottom - document.querySelector(".foot").getBoundingClientRect().top;
+  })).toBeLessThanOrEqual(0);
+});
+
 // The Top 10's rows are its longest Values, so the widest rows: a
 // returning visitor's saved Top 10 opens on the same screen as a Run's.
 const LONGEST = ["Career excellence", "Civic engagement", "Social connection", "Self-expression", "Self-discipline", "Self-awareness", "Responsibility", "Nonconformity", "Inclusiveness", "Contribution"];
