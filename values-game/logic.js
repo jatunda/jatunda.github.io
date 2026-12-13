@@ -135,16 +135,14 @@
     return { ...run, chosen: run.chosen.concat(value) };
   }
 
-  // The Values each stage with a Continue keeps so far: the Pare-down's
-  // columns and the Top-up's picks. (The one place to add a stage that
-  // ends in Continue.)
-  const KEPT = { pare: (run) => run.cols.flat(), topup: (run) => run.chosen };
-
-  // From the Pare-down or the Top-up to Confirm, with the 10 kept in the
-  // list's own order; refused unless exactly 10 are kept.
+  // From the Pare-down or the Top-up to Confirm, with the 10 kept (the
+  // Pare-down's columns, or the Top-up's picks) in the list's own order;
+  // refused unless exactly 10 are kept.
   function toContinue(run) {
-    if (!KEPT[run.stage]) throw new Error(`Continuing is only allowed on ${Object.keys(KEPT).map((stage) => STAGE_NAMES[stage]).join(" or ")}, not on ${STAGE_NAMES[run.stage]}`);
-    const kept = KEPT[run.stage](run);
+    let kept;
+    if (run.stage === "pare") kept = run.cols.flat();
+    else if (run.stage === "topup") kept = run.chosen;
+    else throw new Error(`Continuing is only allowed on ${STAGE_NAMES.pare} or ${STAGE_NAMES.topup}, not on ${STAGE_NAMES[run.stage]}`);
     if (kept.length !== GOAL) throw new Error(`Continuing needs exactly ${GOAL}, not ${kept.length}`);
     return { ...run, stage: "confirm", ten: run.values.filter((v) => kept.includes(v)) };
   }
